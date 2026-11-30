@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "name": "د. أحمد حسين الفيلكاوي",
+  "role": "أستاذ تكنولوجيا التعليم والذكاء الاصطناعي",
+  "kicker": "أستاذ",
+  "links": [
+    { "title": "الموقع الرسمي", "symbol": "globe", "url": "https://dr-alfailakawi.com" },
+    { "title": "LinkedIn", "symbol": "person.crop.square", "url": "https://www.linkedin.com/in/dr-ahmad-alfailakawi" },
+    { "title": "X", "symbol": "xmark", "url": "https://x.com/drahmadkw" },
+    { "title": "Instagram", "symbol": "camera", "url": "https://www.instagram.com/drahmadkw/" },
+    { "title": "YouTube", "symbol": "play.rectangle", "url": "https://youtube.com/@drahmadalfailakawi" },
+    { "title": "Google Scholar", "symbol": "graduationcap", "url": "https://scholar.google.com/citations?user=WVAtInIAAAAJ&hl=en" }
+  ],
+  "booking": { "title": "احجز لقاءً", "url": "https://dr-alfailakawi.com/contact#booking-form" },
+  "cv": { "title": "السيرة الذاتية", "url": "https://dr-alfailakawi.com/cv" }
+}

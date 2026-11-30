@@ -54,7 +54,7 @@ struct CardConfig: Codable {
     static let fallback = CardConfig(
         name: "د. أحمد حسين الفيلكاوي",
         role: "أستاذ تكنولوجيا التعليم والذكاء الاصطناعي",
-        kicker: "أستاذ",
+        kicker: nil,
         links: [
             CardLink(title: "الموقع الرسمي", symbol: "globe", url: Brand.site),
             CardLink(title: "LinkedIn", symbol: "person.crop.square", url: URL(string: "https://www.linkedin.com/in/dr-ahmad-alfailakawi")!),

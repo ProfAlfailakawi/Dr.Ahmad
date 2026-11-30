@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import './card-luxe.css'
 import { Page, SocialIcon } from '../components/ui'
 import { useSeo } from '../components/seo'
-import { profile, socials, academicProfiles, links, site } from '../data'
+import { profile, socials, academicProfiles, site } from '../data'
 import { ArrowLeft, Check, Globe, UserPlus, Wallet } from 'lucide-react'
 
 /*
@@ -100,7 +100,7 @@ export default function Card() {
             </a>
             <p className="luxe-hint">تُضاف إلى جهات اتصال هاتفك مباشرةً مع الصورة والروابط.</p>
             {isApple && (
-              <a href="/card.pkpass?v=3" className="luxe-wallet">
+              <a href="/card.pkpass?v=4" className="luxe-wallet">
                 <Wallet aria-hidden size={17} strokeWidth={1.6} />
                 أضف إلى Apple Wallet
               </a>
@@ -135,8 +135,8 @@ export default function Card() {
           </div>
 
           <div className="in mt-8 flex flex-wrap justify-center gap-3" style={{ ['--i' as string]: 6 + profileLinks.length }}>
-            <a href={links.booking} target="_blank" rel="noreferrer" className="luxe-pill gold">احجز لقاءً</a>
-            <a href={links.cv} target="_blank" rel="noreferrer" className="luxe-pill ghost">السيرة الذاتية (PDF)</a>
+            <a href="/contact#booking-form" className="luxe-pill gold">احجز لقاءً</a>
+            <a href="/cv" className="luxe-pill ghost">السيرة الذاتية</a>
           </div>
           <p className="luxe-sign in" style={{ ['--i' as string]: 7 + profileLinks.length }}>DR-ALFAILAKAWI.COM</p>
         </div>

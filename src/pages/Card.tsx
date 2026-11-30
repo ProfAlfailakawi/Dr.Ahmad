@@ -14,6 +14,9 @@ import { ArrowLeft, Check, Globe, UserPlus, Wallet } from 'lucide-react'
    يفتحانه مباشرةً في معاينة «جهة اتصال جديدة»، بلا تنزيل ملف. */
 const VCARD_URL = '/card.vcf'
 
+/* سطر الصفة في البطاقة وWallet والـ App Clip. */
+const CARD_ROLE = 'أستاذ تكنولوجيا التعليم والذكاء الاصطناعي · باحث · مستشار'
+
 /* لافتة App Clip في Safari: تظهر أعلى الصفحة باسم البطاقة وزر «فتح». */
 const APP_CLIP_META = 'app-id=6834582484, app-clip-bundle-id=com.dralfailakawi.library.Clip, app-clip-display=card'
 
@@ -88,7 +91,7 @@ export default function Card() {
           </div>
           <h1 className="luxe-name in" style={{ ['--i' as string]: 1 }}>{profile.fullName}</h1>
           <div className="luxe-rule in" style={{ ['--i' as string]: 2 }} aria-hidden />
-          <p className="luxe-role in" style={{ ['--i' as string]: 2 }}>{profile.eyebrow}</p>
+          <p className="luxe-role in" style={{ ['--i' as string]: 2 }}>{CARD_ROLE}</p>
 
           <div className="in" style={{ ['--i' as string]: 3 }}>
             <a href={VCARD_URL} onClick={saveContact} className="luxe-save">
@@ -100,7 +103,7 @@ export default function Card() {
             </a>
             <p className="luxe-hint">تُضاف إلى جهات اتصال هاتفك مباشرةً مع الصورة والروابط.</p>
             {isApple && (
-              <a href="/card.pkpass?v=8" className="luxe-wallet">
+              <a href="/card.pkpass?v=9" className="luxe-wallet">
                 <Wallet aria-hidden size={17} strokeWidth={1.6} />
                 أضف إلى Apple Wallet
               </a>

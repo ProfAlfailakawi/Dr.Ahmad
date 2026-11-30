@@ -100,7 +100,7 @@ export default function Card() {
             </a>
             <p className="luxe-hint">تُضاف إلى جهات اتصال هاتفك مباشرةً مع الصورة والروابط.</p>
             {isApple && (
-              <a href="/card.pkpass?v=5" className="luxe-wallet">
+              <a href="/card.pkpass?v=6" className="luxe-wallet">
                 <Wallet aria-hidden size={17} strokeWidth={1.6} />
                 أضف إلى Apple Wallet
               </a>

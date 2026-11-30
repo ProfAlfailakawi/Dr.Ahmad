@@ -16,7 +16,7 @@
 ### Existing profile links (sameAs)
 - Google Scholar: https://scholar.google.com/citations?user=WVAtInIAAAAJ&hl=en
 - ResearchGate: https://www.researchgate.net/profile/Ahmad-Alfailakawi
-- LinkedIn: https://www.linkedin.com/in/prof-ahmad-alfailakawi-5922251a5
+- LinkedIn: https://www.linkedin.com/in/dr-ahmad-alfailakawi
 - X: https://twitter.com/drahmadkw
 - Instagram: https://www.instagram.com/DrAhmadkw/
 - Facebook: https://www.facebook.com/d.ahmd.alfylkawy

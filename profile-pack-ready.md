@@ -26,7 +26,7 @@ AI in Education · Educational Technology · E-Learning & LMS · AI Governance �
 - Website: https://dr-alfailakawi.com
 - ORCID: https://orcid.org/0000-0002-1767-4963
 - Google Scholar: https://scholar.google.com/citations?user=WVAtInIAAAAJ&hl=en
-- LinkedIn: https://www.linkedin.com/in/prof-ahmad-alfailakawi-5922251a5
+- LinkedIn: https://www.linkedin.com/in/dr-ahmad-alfailakawi
 - X: https://twitter.com/drahmadkw
 - Instagram: https://www.instagram.com/DrAhmadkw/
 - YouTube: https://youtube.com/@drahmadalfailakawi

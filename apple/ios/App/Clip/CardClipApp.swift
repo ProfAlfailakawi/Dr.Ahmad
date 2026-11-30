@@ -42,7 +42,7 @@ struct LinkItem: Identifiable {
 
 let profileLinks: [LinkItem] = [
     LinkItem(title: "الموقع الرسمي", symbol: "globe", url: Brand.site),
-    LinkItem(title: "LinkedIn", symbol: "person.crop.square", url: URL(string: "https://www.linkedin.com/in/prof-ahmad-alfailakawi-5922251a5")!),
+    LinkItem(title: "LinkedIn", symbol: "person.crop.square", url: URL(string: "https://www.linkedin.com/in/dr-ahmad-alfailakawi")!),
     LinkItem(title: "X", symbol: "xmark", url: URL(string: "https://x.com/drahmadkw")!),
     LinkItem(title: "Instagram", symbol: "camera", url: URL(string: "https://www.instagram.com/drahmadkw/")!),
     LinkItem(title: "YouTube", symbol: "play.rectangle", url: URL(string: "https://youtube.com/@drahmadalfailakawi")!),

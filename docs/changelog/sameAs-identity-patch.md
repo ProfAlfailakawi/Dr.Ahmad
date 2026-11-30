@@ -29,7 +29,7 @@
     'https://www.wikidata.org/wiki/Q141131823',
     'https://scholar.google.com/citations?user=WVAtInIAAAAJ&hl=en',
     'https://www.researchgate.net/profile/Ahmad-Alfailakawi',
-    'https://www.linkedin.com/in/prof-ahmad-alfailakawi-5922251a5',
+    'https://www.linkedin.com/in/dr-ahmad-alfailakawi',
     'https://twitter.com/drahmadkw',
     'https://www.instagram.com/DrAhmadkw/',
     'https://www.facebook.com/d.ahmd.alfylkawy',

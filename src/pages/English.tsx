@@ -186,7 +186,7 @@ export function EnglishHome() {
                   <Link to="/en/contact#booking-form" className="rounded-full bg-accent px-6 py-2.5 text-[.88rem] font-semibold text-canvas transition-colors duration-300 hover:bg-accent-deep">
                     Book a meeting
                   </Link>
-                  <a href="https://www.linkedin.com/in/prof-ahmad-alfailakawi-5922251a5" target="_blank" rel="noreferrer" className="rounded-full border border-hair px-6 py-2.5 text-[.88rem] font-medium text-ink transition-colors hover:border-accent hover:text-accent">
+                  <a href="https://www.linkedin.com/in/dr-ahmad-alfailakawi" target="_blank" rel="noreferrer" className="rounded-full border border-hair px-6 py-2.5 text-[.88rem] font-medium text-ink transition-colors hover:border-accent hover:text-accent">
                     LinkedIn
                   </a>
                 </div>

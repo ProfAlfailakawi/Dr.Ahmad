@@ -1152,7 +1152,7 @@ export function Footer() {
             <span className="site-footer__item"><MySpace variant="footer" /><span className="site-footer__caption">مساحتي</span></span>
             <span className="site-footer__item">
               <ClarifiedIconAction id="footer-cv-ar" label="السيرة الذاتية">
-                <a href={cv.ar} target="_blank" rel="noreferrer" aria-label="السيرة الذاتية" title="السيرة الذاتية" className="site-footer__icon-link"><SocialIcon name="CV" size={17} /></a>
+                <Link to="/cv" aria-label="السيرة الذاتية" title="السيرة الذاتية" className="site-footer__icon-link"><SocialIcon name="CV" size={17} /></Link>
               </ClarifiedIconAction>
               <span className="site-footer__caption">السيرة</span>
             </span>

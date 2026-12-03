@@ -1154,7 +1154,15 @@ export default function Home() {
         <ThresholdOverture articles={articles.length} books={books.length} papers={papers.length} />
       </Suspense>
 
-      <HumanCoreHero />
+      <HumanCoreHero
+        articleCount={articles.length}
+        paperCount={papers.length}
+        bookCount={books.length}
+        latest={articles[0]}
+        secondArticle={articles[1]}
+        latestPaper={papers[0] ? { slug: papers[0].slug, title: papers[0].titleAr || papers[0].title } : undefined}
+        topics={dynamicArticleCategories(articles, false).slice(0, 5).map(categoryLabel)}
+      />
 
       <div className="home-idea-thread relative">
         <div className="home-idea-thread-line" aria-hidden="true"><i /><i /><i /><i /></div>

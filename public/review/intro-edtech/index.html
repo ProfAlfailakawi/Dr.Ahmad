@@ -34,7 +34,7 @@ a{color:inherit}
 /* home */
 .hero{padding:clamp(40px,7vw,96px) 0 28px}
 .hero .k{color:var(--soft);font-size:15px}
-.hero h1{font-size:clamp(36px,6.4vw,68px);font-weight:800;margin:10px 0 14px;line-height:1.1}
+.hero h1{font-size:clamp(36px,6.4vw,68px);font-weight:800;margin:10px 0 18px;line-height:1.45}
 .hero .by{font-size:17px;color:var(--soft)}
 .stat{display:flex;gap:28px;flex-wrap:wrap;margin-top:26px}
 .stat b{font-family:Alexandria;font-size:34px;display:block;line-height:1}
@@ -135,7 +135,6 @@ a{color:inherit}
 .done{display:flex;justify-content:center;padding:10px 0 70px}
 .big{background:var(--u);color:#fff;border:0;border-radius:99px;padding:14px 30px;font-family:Alexandria;font-weight:700;font-size:17px;min-height:52px}
 .big.on{background:transparent;color:var(--u);border:2px solid var(--u)}
-.brief .d,.brief .c ul:not(.tiles),.brief .lab,.brief .steps ul{display:none}
 /* visual layer */
 .steps .tiles{clear:both}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:10px;margin:10px 0 0;padding:0;list-style:none}
@@ -319,7 +318,7 @@ a.big{text-decoration:none;display:inline-flex;align-items:center}
 <body>
 <header class="bar"><div class="wrap">
 <a class="t" href="#home">مقدمة في تكنولوجيا التعليم</a>
-<button class="chip" id="brief" aria-pressed="false" hidden>مراجعة خاطفة</button><button class="chip ico" id="so" aria-label="ابحث في المادة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
+<button class="chip ico" id="so" aria-label="ابحث في المادة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
 </div><div class="prog" id="prog"></div></header>
 <main id="app"></main>
 <div class="sr" id="sr" hidden role="dialog" aria-label="البحث في المادة"><div class="sr-box"><div class="sr-in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="si" type="search" placeholder="ابحث في المادة كلها…" autocomplete="off"><button class="chip" data-close>إغلاق</button></div><div class="sr-l" id="sl"></div></div></div>

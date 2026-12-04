@@ -340,12 +340,12 @@ let io;
 function route(){
  let k=(location.hash||'#home').slice(1);if(k==='quiz')return;
  if(k==='search'){history.replaceState(null,'','#home');k='home';setTimeout(openSearch,50)}
- const mm=/^mind(\d+)$/.exec(k);
- const VR=new Map(Object.entries(V).filter(e=>typeof e[1]==="function"));
- if(!VR.has(k)&&!(mm&&+mm[1]>=1&&+mm[1]<=10))k='home';
+ let mm=/^mind(\d+)$/.exec(k);
+ const RT=["home","exam","mistakes","u1","u2","u3","u4","u5","u6","u7","u8","u9","u10"];k=RT.find(n=>n===k)||(mm?k:"home");
+ if(mm&&!(+mm[1]>=1&&+mm[1]<=10)){mm=null;k="home"}
  const u=U.find(x=>'u'+x.n===k)||(mm?U[mm[1]-1]:null);CU=u&&!mm?u.n:0;
  document.documentElement.style.setProperty('--u',u?u.c:'#ff5d73');
- app.innerHTML=mm?V.mind(+mm[1]):VR.get(k)();CU=0;brief.hidden=!u||!!mm;brief.setAttribute('aria-pressed','false');app.classList.remove('brief');
+ app.innerHTML=mm?V.mind(+mm[1]):V[RT.find(n=>n===k)||"home"]();CU=0;brief.hidden=!u||!!mm;brief.setAttribute('aria-pressed','false');app.classList.remove('brief');
  scrollTo(0,0);
  if(io)io.disconnect();
  io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.08});

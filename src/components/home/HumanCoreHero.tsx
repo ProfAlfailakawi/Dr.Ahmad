@@ -70,13 +70,13 @@ export default function HumanCoreHero({ articleCount, paperCount, bookCount, lat
 
       <div className="hc2__grid relative z-10 mx-auto grid w-full max-w-shell items-center gap-12 md:grid-cols-[1.05fr_.95fr] md:gap-8 lg:gap-10">
         <div className="hc2__copy">
-          <motion.p className="hc2__kicker whitespace-nowrap" {...appear(.1)}>أستاذ تكنولوجيا التعليم والذكاء الاصطناعي · باحث · مستشار</motion.p>
           <h1 className="hc2__title font-display text-ink">
             <motion.span className="block" {...appear(.18)}>أُبقي <em>الإنسانَ</em></motion.span>
             <motion.span className="block" {...appear(.28)}>في قلبِ الآلة.</motion.span>
           </h1>
           <motion.div {...appear(.4)}>
             <p className="hc2__name font-display text-ink">{profile.name}</p>
+            <p className="hc2__kicker hc2__kicker--under">أستاذ تكنولوجيا التعليم والذكاء الاصطناعي · باحث · مستشار</p>
           </motion.div>
           <motion.div className="hc2__cta" {...appear(.5)}>
             <Link to="/articles" className="hc2__btn hc2__btn--primary">اقرأ أحدث الأفكار <span aria-hidden="true">←</span></Link>

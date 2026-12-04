@@ -341,7 +341,7 @@ function route(){
  let k=(location.hash||'#home').slice(1);if(k==='quiz')return;
  if(k==='search'){history.replaceState(null,'','#home');k='home';setTimeout(openSearch,50)}
  const mm=/^mind(\d+)$/.exec(k);
- if(!V[k]&&!(mm&&+mm[1]>=1&&+mm[1]<=10))k='home';
+ if(!(Object.prototype.hasOwnProperty.call(V,k)&&typeof V[k]==="function")&&!(mm&&+mm[1]>=1&&+mm[1]<=10))k='home';
  const u=U.find(x=>'u'+x.n===k)||(mm?U[mm[1]-1]:null);CU=u&&!mm?u.n:0;
  document.documentElement.style.setProperty('--u',u?u.c:'#ff5d73');
  app.innerHTML=mm?V.mind(+mm[1]):V[k]();CU=0;brief.hidden=!u||!!mm;brief.setAttribute('aria-pressed','false');app.classList.remove('brief');

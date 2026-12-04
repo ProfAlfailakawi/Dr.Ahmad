@@ -65,3 +65,6 @@
   .luxe *,.luxe::before{animation:none!important}
   .luxe .in{opacity:1;translate:0 0;scale:1;filter:none}
 }
+
+/* السطر التعريفي: توزيع متوازن حتى لا تبقى «· مستشار» وحيدةً في سطر. */
+.signature-page p.luxe-role, p.luxe-role { text-wrap: balance; }

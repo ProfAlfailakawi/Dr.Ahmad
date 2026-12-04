@@ -76,7 +76,7 @@ export default function HumanCoreHero({ articleCount, paperCount, bookCount, lat
           </h1>
           <motion.div {...appear(.4)}>
             <p className="hc2__name font-display text-ink">{profile.name}</p>
-            <p className="hc2__kicker hc2__kicker--under">أستاذ تكنولوجيا التعليم والذكاء الاصطناعي · باحث · مستشار</p>
+            <p className="hc2__kicker hc2__kicker--under sm:whitespace-nowrap">أستاذ تكنولوجيا التعليم والذكاء الاصطناعي · باحث · مستشار</p>
           </motion.div>
           <motion.div className="hc2__cta" {...appear(.5)}>
             <Link to="/articles" className="hc2__btn hc2__btn--primary">اقرأ أحدث الأفكار <span aria-hidden="true">←</span></Link>

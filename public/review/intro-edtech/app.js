@@ -1,3 +1,4 @@
+
 {
 const U=[
 {n:1,c:'#f4a259',t:'المفاهيم الأساسية',on:1},
@@ -335,7 +336,7 @@ u10(){const u=U[9];
  ${quiz([['ما هي الشبكات الاجتماعية','برمجيات تسمى بالشبكات التفاعلية ، مجموعة من الأفراد يطلق عليهم أصدقاء ، استخدام تقنية الويب للوصول للأفراد'],['لماذا يجب على المدرسة استخدام الشبكات الاجتماعية','تسهل أمور كثيرة + أنشطة'],['سلبيات Facebook','سرقة المعلومات ، عدم إمكانية إلغاء البيانات ، التجسس ، عدم استغلال الوقت في أشياء مفيدة'],['مميزات YouTube','رفع ومشاهدة الفيديوهات ومشاركتها ، خدمة البث المباشر ، الرقابة الأبوية'],['ما هي المدونة','شبكة + تسجيل — يطلق عليه لقب المجلة الإلكترونية'],['أنواع المدونات','المتخصصة ، العامة ، المدموجة'],['تطبيقات المدونات في التعليم والتربية','مجلة إلكترونية ، ملف إنجازي ، مناظرات ، لعب أدوار ، تلخيص ، متحف إلكتروني'],['منصة X لماذا في التعليم؟','السرعة ، الاختصار ، المعلم موجود وكذلك المعلمون']])}${doneBtn(10)}</div>`}});
 
 
-const app=document.getElementById('app'),brief=document.getElementById('brief'),prog=document.getElementById('prog');
+const app=document.getElementById('app'),prog=document.getElementById('prog');
 let io;
 function route(){
  let k=(location.hash||'#home').slice(1);if(k==='quiz')return;
@@ -345,7 +346,7 @@ function route(){
  if(mm&&!(+mm[1]>=1&&+mm[1]<=10)){mm=null;k="home"}
  const u=U.find(x=>'u'+x.n===k)||(mm?U[mm[1]-1]:null);CU=u&&!mm?u.n:0;
  document.documentElement.style.setProperty('--u',u?u.c:'#ff5d73');
- app.innerHTML=mm?V.mind(+mm[1]):V[RT.find(n=>n===k)||"home"]();CU=0;brief.hidden=!u||!!mm;brief.setAttribute('aria-pressed','false');app.classList.remove('brief');
+ app.innerHTML=mm?V.mind(+mm[1]):V[RT.find(n=>n===k)||"home"]();CU=0;
  scrollTo(0,0);
  if(io)io.disconnect();
  io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.08});
@@ -401,7 +402,6 @@ app.addEventListener('click',e=>{
  else if(b.classList.contains('fc'))b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');
  else if(b.dataset.done){const n=b.dataset.done;store['u'+n]=!store['u'+n];save();b.classList.toggle('on',!!store['u'+n]);b.textContent=store['u'+n]?'✓ راجعت هذه الوحدة':'أنهيت مراجعة هذه الوحدة'}
 });
-brief.addEventListener('click',()=>{const on=brief.getAttribute('aria-pressed')!=='true';brief.setAttribute('aria-pressed',on);app.classList.toggle('brief',on)});
 addEventListener('scroll',()=>{const h=document.documentElement;prog.style.width=(h.scrollTop/Math.max(1,h.scrollHeight-h.clientHeight)*100)+'%'},{passive:true});
 let sx=0,sy=0,cur=0;
 app.addEventListener('touchstart',e=>{const t=e.touches[0];sx=t.clientX;sy=t.clientY},{passive:true});

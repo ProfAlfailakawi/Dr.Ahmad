@@ -49,7 +49,27 @@
     if (meta) meta.setAttribute('content', dark ? '#111215' : '#FCFCFA');
   }
 
-  applyTheme(readThemeChoice() === 'dark');
+  /* بلا اختيارٍ صريح يتبع الموقع مظهر الجهاز (فاتح/داكن) ويتغيّر معه حيّاً؛
+     الاختيار الصريح بالزر يبقى غالباً ومحفوظاً. */
+  var deviceDark = null;
+  try { deviceDark = window.matchMedia('(prefers-color-scheme: dark)'); } catch (error) { /* قديم */ }
+  function resolveDark() {
+    var choice = readThemeChoice();
+    if (choice) return choice === 'dark';
+    return !!(deviceDark && deviceDark.matches);
+  }
+  applyTheme(resolveDark());
+  if (deviceDark) {
+    var onDeviceChange = function () {
+      if (readThemeChoice()) return;
+      if (document.documentElement.classList.contains('reader-paper')) return;
+      var dark = resolveDark();
+      applyTheme(dark);
+      try { window.dispatchEvent(new CustomEvent('reader:theme-changed', { detail: { dark: dark } })); } catch (error) { /* noop */ }
+    };
+    if (deviceDark.addEventListener) deviceDark.addEventListener('change', onDeviceChange);
+    else if (deviceDark.addListener) deviceDark.addListener(onDeviceChange);
+  }
 
   var html = document.documentElement;
   html.classList.add('js');

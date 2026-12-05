@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 /**
- * قاعدة السمة: «النهار هو الأصل دائماً، والليل فقط إن بدّله الزائر بنفسه».
- * تفضيل جهاز الزائر (prefers-color-scheme: dark) يجب ألا يتسرّب إلى الموقع بأيّ طريق:
- * لا في boot.js قبل أوّل رسم، ولا في المبدّل، ولا في القارئ، ولا في صور إقلاع iOS، ولا في CSS.
+ * قاعدة السمة (تحديث 2026-12-05 بطلب المالك): بلا اختيار صريح يتبع الموقع مظهر الجهاز،
+ * والاختيار الصريح بالزر يغلبه. boot.js وحده يقرأ مظهر الجهاز؛ لا media بتفضيل الألوان في CSS.
  * (السلوك الحيّ يُفحص في المتصفح: scripts/test-day-default-browser.mjs، اختياري.)
  */
 import assert from 'node:assert/strict'
@@ -23,8 +22,8 @@ const reader = read('src/components/ArticleReader.tsx')
 const toggle = extras.slice(extras.indexOf('export function ThemeToggle'), extras.indexOf('export function ThemeToggle') + 3600)
 
 /* boot.js: النهار ما لم يوجد اختيار صريح dark */
-ok(/applyTheme\(readThemeChoice\(\) === 'dark'\)/.test(boot), 'boot.js: الليل فقط باختيار صريح')
-ok(!/prefers-color-scheme/.test(code(boot)), 'boot.js لا يذكر prefers-color-scheme في الشيفرة')
+ok(/if \(choice\) return choice === 'dark'/.test(boot), 'boot.js: الاختيار الصريح يغلب مظهر الجهاز')
+ok(/readThemeChoice\(\)/.test(code(boot)) && /prefers-color-scheme: dark/.test(code(boot)), 'boot.js وحده يتبع مظهر الجهاز، والاختيار الصريح يغلبه')
 ok(!/localStorage\.setItem\(THEME_LEGACY_KEY, dark/.test(boot), 'boot.js لا يكتب سمة الجهاز في المفتاح القديم')
 ok(!/system-changed/.test(boot), 'لا متابعة حيّة لتغيّر الجهاز')
 
@@ -47,4 +46,4 @@ const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => e
 const offenders = [...walk(resolve(ROOT, 'src')), resolve(ROOT, 'public/boot.css')].filter((f) => /prefers-color-scheme\s*:\s*dark|matchMedia\(['"`]\(prefers-color-scheme/.test(readFileSync(f, 'utf8')))
 ok(offenders.length === 0, `لا media بتفضيل الألوان في CSS/الشيفرة: ${offenders.join(', ')}`)
 
-console.log(`✓ النهار هو الأصل ولا يتسرّب تفضيل الجهاز: ${checks} فحصاً`)
+console.log(`✓ السمة تتبع الجهاز والاختيار الصريح يغلب: ${checks} فحصاً`)

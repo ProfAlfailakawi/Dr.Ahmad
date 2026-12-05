@@ -18,7 +18,7 @@ html {
 
   --c-canvas: 252 252 250;      /* #FCFCFA */
   --c-ink: 21 22 26;            /* #15161A */
-  --c-soft: 94 101 112;         /* #5E6570 — أوضح للنصوص الثانوية الصغيرة */
+  --c-soft: 78 84 94;           /* #4E545E — نص ثانوي أثقل وأعلى تبايناً (7:1) */
   --c-accent: 62 92 120;        /* #3E5C78 */
   --c-accent-deep: 51 80 107;   /* #33506B */
   --c-wash: 244 245 243;        /* #F4F5F3 */
@@ -37,7 +37,7 @@ html {
 html.dark {
   --c-canvas: 15 17 21;         /* مساء أعمق وأدفأ من الأسود الصريح */
   --c-ink: 236 234 228;         /* عاجي خافت بدل الأبيض الحاد */
-  --c-soft: 181 184 190;        /* أوضح قليلاً للنصوص الثانوية الصغيرة */
+  --c-soft: 196 199 204;        /* نص ثانوي أوضح ليلاً */
   --c-accent: 132 169 202;      /* أزرق مسائي */
   --c-accent-deep: 164 194 220;
   --c-wash: 23 26 31;           /* سطح داكن بطبقة مختلفة */
@@ -848,11 +848,8 @@ html[data-reader-popular="off"] .reader-popular-note {
 }
 
 .reader-xray-term {
-  text-decoration-line: underline;
-  text-decoration-style: dotted;
-  text-decoration-thickness: 1px;
-  text-decoration-color: rgb(var(--c-accent) / .45);
-  text-underline-offset: .22em;
+  /* بلا خط منقّط تحت الجملة: المصطلح يُعرف عند المرور/التركيز فقط */
+  text-decoration: none;
   cursor: help;
 }
 .reader-xray-term:hover,
@@ -4787,7 +4784,7 @@ a:hover .journey--dots .journey__item[data-state="pending"] .journey__node { bor
 .atlas-night {
   --c-canvas: 15 17 21;
   --c-ink: 236 234 228;
-  --c-soft: 181 184 190;
+  --c-soft: 196 199 204;
   --c-accent: 132 169 202;
   --c-accent-deep: 164 194 220;
   --c-wash: 23 26 31;
@@ -7293,7 +7290,7 @@ html.dark {
 .atlas-night {
   --c-canvas: 15 17 21;
   --c-ink: 236 234 228;
-  --c-soft: 181 184 190;
+  --c-soft: 196 199 204;
   --c-accent: 132 169 202;
   --c-accent-deep: 164 194 220;
   --c-wash: 23 26 31;

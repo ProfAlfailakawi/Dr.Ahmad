@@ -716,7 +716,7 @@ function StudentArchive({ a, articles, books, papers }: { a: ArticleRecord; arti
           <div>
             <p className="text-[.76rem] font-semibold text-accent">للإحالة السريعة</p>
             {quickPath ? (
-              <Link to={quickPath.to} className="mt-2 inline-block text-[.9rem] leading-relaxed text-soft transition-colors hover:text-accent">
+              <Link to={quickPath.to} className="mt-2 inline-flex min-h-[44px] items-center text-[.9rem] leading-relaxed text-soft transition-colors hover:text-accent">
                 {quickPath.label}<Arrow />
               </Link>
             ) : (

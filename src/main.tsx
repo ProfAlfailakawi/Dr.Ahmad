@@ -18,6 +18,7 @@ import './components/elevation-2.css'
 import './polish.css'
 import './beauty.css'
 import './duo.css'
+import './design/signature.css' // «توقيع الفيلكاوي»: keep last
 import { installPolishReveal } from './lib/polish-reveal'
 
 /* شفاء الحزم اليتيمة: هاتفٌ فتح رابطاً بهيكلٍ قديم أثناء نشرةٍ جديدة يطلب

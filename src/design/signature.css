@@ -1,0 +1,12 @@
+/* «توقيع الفيلكاوي» — the last calm layer (presentation only). */
+
+/* Phones: nothing floats over the reading. «مساحتي» lives in the footer and the
+   bottom tabs already bring you home; the floating stack stays for wider windows. */
+@media (max-width:767px){
+  html:not([data-device="duo"]) .floating-actions{display:none!important}
+}
+
+/* Inside the Apple app the tab bar and sidebar are native (NativeShell.swift). */
+html[data-native-shell] .bottom-tabs,
+html[data-native-shell] .floating-actions{display:none!important}
+html[data-native-shell].has-tabbar body{padding-bottom:env(safe-area-inset-bottom,0px)!important}

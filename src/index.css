@@ -4433,7 +4433,7 @@ html, body, #root { max-inline-size: 100%; }
   border-color: rgb(var(--c-accent) / .26);
 }
 .grove-box:hover { border-color: rgb(var(--c-accent) / .55); }
-.grove-kind { font-size: .68rem; color: rgb(var(--c-accent)); }
+.grove-kind { font-size: .75rem; color: rgb(var(--c-accent)); }
 .grove-title {
   font-family: "El Messiri", "Tajawal", serif;
   font-weight: 600;

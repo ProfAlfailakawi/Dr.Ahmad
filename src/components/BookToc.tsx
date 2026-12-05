@@ -95,7 +95,7 @@ function TocDisclosure({ group, groupIndex, bookSlug }: { group: TocGroup; group
           return (
             <li key={`${entry.index}-${entry.label}`} className="grid min-w-0 grid-cols-[2.2rem_minmax(0,1fr)_auto] items-baseline gap-3 border-b border-hair py-3.5 last:border-b-0">
               <span className="font-display text-[.68rem] tabular-nums text-accent">{String(entry.index).padStart(2, '0')}</span>
-              <Link to={`/publications/${bookSlug}#${anchor}`} aria-label={`انتقل إلى ${entry.label} داخل الكتاب`} className="min-w-0 break-words text-[.82rem] leading-[1.8] text-ink transition-colors hover:text-accent">{entry.label}</Link>
+              <Link to={`/publications/${bookSlug}#${anchor}`} aria-label={`انتقل إلى ${entry.label} داخل الكتاب`} className="inline-block min-w-0 py-2 break-words text-[.82rem] leading-[1.8] text-ink transition-colors hover:text-accent">{entry.label}</Link>
               {entry.page && <span className="shrink-0 text-[.68rem] tabular-nums text-soft">ص {entry.page}</span>}
             </li>
           )

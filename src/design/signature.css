@@ -10,3 +10,6 @@
 html[data-native-shell] .bottom-tabs,
 html[data-native-shell] .floating-actions{display:none!important}
 html[data-native-shell].has-tabbar body{padding-bottom:env(safe-area-inset-bottom,0px)!important}
+
+/* «صدى الفكرة»: النقطة صغيرة عمدًا (23px)، لكن مساحة اللمس حولها 35px دون تحريك النص. */
+.concept-echo-dot::before{content:"";position:absolute;inset:-6px;border-radius:50%}

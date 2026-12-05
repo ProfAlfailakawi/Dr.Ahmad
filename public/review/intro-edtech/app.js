@@ -338,6 +338,8 @@ u10(){const u=U[9];
 
 const app=document.getElementById('app'),prog=document.getElementById('prog');
 let io;
+const PG={"المفاهيم الأساسية": 27, "التدريس": 27, "التعليم": 29, "التعلم": 32, "التكنولوجيا": 34, "تكنولوجيا التدريس": 36, "فوائد تكنولوجيا التعليم": 81, "تاريخ الفصول التكنولوجية": 66, "عناصر الاتصال التعليمي": 108, "دورة الاتصال": 111, "العناصر الستة": 112, "التغذية الراجعة": 131, "الوسائل التعليمية": 102, "الألعاب التعليمية": 312, "أهمية اللعب في التعليم": 313, "أنواع الألعاب التعليمية": 318, "التلعيب واللوعبة في التعليم": 319, "التلعيب و اللوعبة": 319, "ما هو أساس التلعيب": 320, "فوائد التلعيب في التعليم": 321, "الكمبيوتر": 224, "الأساسيات": 226, "تشريح الكمبيوتر": 228, "الكمبيوتر في التعليم": 232, "مميزات استخدام الحاسوب في التعليم": 233, "الواقع المتخيل": 293, "التعليم الإلكتروني": 240, "ما هو التعليم الإلكتروني": 242, "مكونات التعلم الإلكتروني": 248, "متطلبات التعليم الإلكتروني": 248, "أنواع التعلم الإلكتروني": 249, "التعليم الإلكتروني المتزامن": 249, "التعليم الإلكتروني غير المتزامن": 250, "التعليم الجوال أو النقال": 378, "الشبكات الاجتماعية": 340, "ما هي الشبكات الاجتماعية": 340, "Facebook": 346, "منصة X": 341, "YouTube": 332, "المدونات": 363, "ما هي المدونة": 363};
+function pages(){const seen=new Set();app.querySelectorAll('h1,h2,h3').forEach(h=>{const t=h.textContent.trim();const p=PG[t];if(!p||seen.has(t)||h.querySelector('.pg'))return;seen.add(t);const s=document.createElement('span');s.className='pg';s.textContent='ص '+p;h.append(s)})}
 function route(){
  let k=(location.hash||'#home').slice(1);if(k==='quiz')return;
  if(k==='search'){history.replaceState(null,'','#home');k='home';setTimeout(openSearch,50)}
@@ -351,7 +353,7 @@ function route(){
  if(io)io.disconnect();
  io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.08});
  app.querySelectorAll('.reveal').forEach(el=>io.observe(el));
- tabify(k);
+ tabify(k);pages();
  app.querySelectorAll('.mcq').forEach(buildMCQ);
  app.querySelectorAll('.si[data-ic]').forEach(e=>{e.innerHTML=svg(pick(e.nextElementSibling.textContent))});
  if(k==='u3')showC(0);if(k==='u8')showP('cpu');

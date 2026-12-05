@@ -313,12 +313,13 @@ a.big{text-decoration:none;display:inline-flex;align-items:center}
 .reveal{opacity:0;transform:translateY(14px);transition:opacity .6s,transform .6s}.reveal.in{opacity:1;transform:none}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}html{scroll-behavior:auto}}
 @media print{.bar,.tools,.done,.quiz-sec{display:none}.reveal{opacity:1;transform:none}body{background:#fff;color:#000}}
+.pg{font:200 11px/1 -apple-system,'Helvetica Neue',sans-serif;letter-spacing:.3px;opacity:.5;margin-inline-start:8px;vertical-align:middle;white-space:nowrap}.hero h1 .pg,h1 .pg{font-size:12px}.site{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;opacity:.55;color:inherit}.site:hover{opacity:1}.site svg{width:16px;height:16px}
 </style>
 </head>
 <body>
 <header class="bar"><div class="wrap">
 <a class="t" href="#home">مقدمة في تكنولوجيا التعليم</a>
-<button class="chip ico" id="so" aria-label="ابحث في المادة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
+<a class="site" href="https://dr-alfailakawi.com/" aria-label="موقع د. أحمد الفيلكاوي" title="موقع د. أحمد الفيلكاوي"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></a><button class="chip ico" id="so" aria-label="ابحث في المادة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
 </div><div class="prog" id="prog"></div></header>
 <main id="app"></main>
 <div class="sr" id="sr" hidden role="dialog" aria-label="البحث في المادة"><div class="sr-box"><div class="sr-in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="si" type="search" placeholder="ابحث في المادة كلها…" autocomplete="off"><button class="chip" data-close>إغلاق</button></div><div class="sr-l" id="sl"></div></div></div>

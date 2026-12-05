@@ -1,0 +1,36 @@
+import { useEffect } from 'react'
+import { Link, useLocation } from 'react-router'
+
+/* شريط تبويب سفلي زجاجي على الجوال فقط (يختفي من md فما فوق حيث الترويسة كاملة).
+   اختصارات إلى أقسام موجودة أصلاً؛ القائمة الكاملة في الترويسة تبقى كما هي. */
+const TABS: { to: string; label: string; match: (p: string) => boolean; d: string }[] = [
+  { to: '/', label: 'الرئيسية', match: (p) => p === '/', d: 'M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z' },
+  { to: '/articles', label: 'المقالات', match: (p) => p.startsWith('/articles'), d: 'M6 3.5h9l3.5 3.5V20a.5.5 0 0 1-.5.5H6a.5.5 0 0 1-.5-.5V4a.5.5 0 0 1 .5-.5zM9 10h7M9 13.5h7M9 17h4.5' },
+  { to: '/publications', label: 'الكتب', match: (p) => p.startsWith('/publications') || p.startsWith('/research'), d: 'M4 5.5c2.8-1 5.5-1 8 .8v14c-2.5-1.8-5.2-1.8-8-.8zM20 5.5c-2.8-1-5.5-1-8 .8v14c2.5-1.8 5.2-1.8 8-.8z' },
+  { to: '/listen', label: 'استمع', match: (p) => p.startsWith('/listen') || p.startsWith('/radio') || p.startsWith('/media'), d: 'M4.5 14v-1.5a7.5 7.5 0 0 1 15 0V14M4.5 14h2.5v6H5.5a1 1 0 0 1-1-1zM19.5 14H17v6h1.5a1 1 0 0 0 1-1z' },
+  { to: '/search', label: 'بحث', match: (p) => p.startsWith('/search') || p.startsWith('/ask'), d: 'M10.5 17.5a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM15.5 15.5 20.5 20.5' },
+]
+
+export default function BottomTabs() {
+  const { pathname } = useLocation()
+  const hidden = pathname === '/en' || pathname.startsWith('/en/')
+  useEffect(() => {
+    const root = document.documentElement
+    root.classList.toggle('has-tabbar', !hidden)
+    return () => root.classList.remove('has-tabbar')
+  }, [hidden])
+  if (hidden) return null
+  return (
+    <nav aria-label="التبويبات" className="bottom-tabs reader-hide-focus md:hidden">
+      {TABS.map((t) => {
+        const active = t.match(pathname)
+        return (
+          <Link key={t.to} to={t.to} aria-current={active ? 'page' : undefined} className={`bottom-tab ${active ? 'is-active' : ''}`}>
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth={active ? 1.9 : 1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={t.d} /></svg>
+            <span>{t.label}</span>
+          </Link>
+        )
+      })}
+    </nav>
+  )
+}

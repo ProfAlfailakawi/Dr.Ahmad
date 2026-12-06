@@ -21,15 +21,18 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)
         // Launched from a Home Screen quick action or a Spotlight result (see ShellModel).
         if let item = connectionOptions.shortcutItem { _ = ShellModel.handle(shortcut: item) }
-        for activity in connectionOptions.userActivities { _ = ShellModel.handle(activity: activity) }
+        for url in connectionOptions.urlContexts { _ = DrCompanion.shared.handle(url: url.url) }
+        for activity in connectionOptions.userActivities { _ = DrCompanion.shared.handle(activity: activity) || ShellModel.handle(activity: activity) }
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
-        SceneDelegateProxy.shared.scene(scene, openURLContexts: URLContexts)
+        // drahmad://open/<screen> and drahmad://article/<slug> (widget) are the shell's own; every other URL goes on as before.
+        let others = URLContexts.filter { !DrCompanion.shared.handle(url: $0.url) }
+        if !others.isEmpty { SceneDelegateProxy.shared.scene(scene, openURLContexts: others) }
     }
 
     func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
-        if ShellModel.handle(activity: userActivity) { return }
+        if DrCompanion.shared.handle(activity: userActivity) || ShellModel.handle(activity: userActivity) { return }
         SceneDelegateProxy.shared.scene(scene, continue: userActivity)
     }
 

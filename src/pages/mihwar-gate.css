@@ -6,3 +6,10 @@
 @media (max-height:480px){.mihwar-login{padding:22px 26px}.mihwar-login h1{margin-top:6px}.mihwar-login label{margin:10px 0}}
 /* ركن الودجت (iPhone Duo): بطاقة الدخول تحجز يمين الشاشة الفيزيائي؛ الصفر خارج Duo. */
 .mihwar-gate{padding-right:max(24px,env(safe-area-inset-right,0px),var(--duo-widget-inset,0px))}
+/* الوضع الليلي: البوابة تتبع «المظهر» (html.dark) فلا تبقى بطاقة بيضاء وحقول داكنة فوقها. */
+html.dark .mihwar-frame,html.dark .mihwar-gate{background:#111215;color:#ecebe4}
+html.dark .mihwar-login{background:#17191e;border-color:#2a2e35}
+html.dark .mihwar-kicker{color:#6fd1b8}
+html.dark .mihwar-login p{color:#b4bcc4}
+html.dark .mihwar-login input{background:#0f1115;color:#ecebe4;border-color:#343a42}
+html.dark .mihwar-login button{background:#1b7f6b}

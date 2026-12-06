@@ -133,6 +133,8 @@ main h3 { text-wrap: balance; }
   -webkit-tap-highlight-color: transparent; transition: color .2s ease;
 }
 .bottom-tab.is-active { color: rgb(var(--c-accent)); font-weight: 700; }
+/* القائمة الكاملة نافذة مشروطة: لا يغطي الشريط أسفلها (حجز موعد و«المظهر» وروابط التواصل). */
+html:has(#site-menu-dialog) .bottom-tabs { display: none; }
 @media (max-width: 767.98px) {
   html.has-tabbar body { padding-bottom: calc(3.75rem + env(safe-area-inset-bottom)); }
   /* الأزرار العائمة والمشغّل ترتفع فوق الشريط ولا تغطّي المحتوى ولا بعضها */

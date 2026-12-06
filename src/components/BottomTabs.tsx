@@ -1,6 +1,7 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { publishNativeNav } from '../native/nativeNav'
+import { THEME_PREF_EVENT, readThemePref, type ThemePref } from '../lib/theme-pref'
 
 /* شريط تبويب سفلي زجاجي على الجوال فقط (يختفي من md فما فوق حيث الترويسة كاملة).
    اختصارات إلى أقسام موجودة أصلاً؛ القائمة الكاملة في الترويسة تبقى كما هي. */
@@ -18,18 +19,26 @@ export default function BottomTabs() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const hidden = pathname === '/en' || pathname.startsWith('/en/')
+  /* «المظهر» (تلقائي/نهاري/ليلي) يُعلن للغلاف الأصلي كي تتبعه أشرطته. */
+  const [themePref, setThemePref] = useState<ThemePref>(() => readThemePref())
+  useEffect(() => {
+    const sync = () => setThemePref(readThemePref())
+    window.addEventListener(THEME_PREF_EVENT, sync)
+    window.addEventListener('storage', sync)
+    return () => { window.removeEventListener(THEME_PREF_EVENT, sync); window.removeEventListener('storage', sync) }
+  }, [])
   // تطبيق Apple (NativeShell.swift): التبويبات نفسها تُعرض شريطاً أصلياً، واختيارها ينادي التنقّل نفسه.
   useEffect(() => {
-    if (hidden) { publishNativeNav(null); return }
+    if (hidden) { publishNativeNav({ items: [], themePref }); return }
     const active = TABS.find((t) => t.match(pathname))?.to ?? null
     publishNativeNav(
       {
         items: TABS.map((t) => ({ id: t.to, label: t.label, symbol: SYMBOLS[t.to] ?? 'circle', tab: t.to !== '/search', group: t.to === '/search' ? 'الموقع' : undefined })),
-        active, themePref: null, search: true,
+        active, themePref, search: true,
       },
       { open: (id) => navigate(id), search: () => navigate('/search') },
     )
-  }, [hidden, pathname, navigate])
+  }, [hidden, pathname, navigate, themePref])
   useEffect(() => {
     const root = document.documentElement
     root.classList.toggle('has-tabbar', !hidden)

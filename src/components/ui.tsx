@@ -594,7 +594,7 @@ function Overlay({ close, openSearch }: { close: () => void; openSearch: () => v
             احجز موعداً مباشراً
           </Link>
           <div className="site-menu-footer__tools flex flex-wrap items-center justify-center gap-2.5 text-soft md:justify-start md:gap-3">
-            <ThemeToggle className="h-11 w-11" />
+            <ThemeToggle />
             {SHOW_EN_TOGGLE && (
               <Link to="/en" onClick={close} className="flex h-11 w-11 items-center justify-center rounded-full border border-hair text-[.66rem] font-semibold">EN</Link>
             )}
@@ -651,7 +651,7 @@ function EnglishOverlay({ close, openSearch }: { close: () => void; openSearch: 
       </div>
       <div className="border-t border-hair px-6 py-4 md:px-11 md:py-6">
         <div className="mx-auto flex max-w-shell items-center justify-between gap-4">
-          <div className="flex items-center gap-2"><ThemeToggle className="h-11 w-11" /><Link to={AR_OF[loc.pathname] || '/'} onClick={close} className="flex h-11 min-w-11 items-center justify-center rounded-full border border-hair px-3 text-[.76rem] font-semibold text-soft">العربية</Link></div>
+          <div className="flex flex-wrap items-center gap-2"><ThemeToggle lang="en" /><Link to={AR_OF[loc.pathname] || '/'} onClick={close} className="flex h-11 min-w-11 items-center justify-center rounded-full border border-hair px-3 text-[.76rem] font-semibold text-soft">العربية</Link></div>
           <Link to="/en/contact#booking-form" onClick={close} className="rounded-full bg-accent px-5 py-2.5 text-[.82rem] font-semibold text-canvas">Book a meeting</Link>
         </div>
       </div>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion, useScroll } from 'framer-motion'
 import { createPortal } from 'react-dom'
-import { Check, Copy, Download, Moon, Pause, PenLine, Play, Sun } from 'lucide-react'
+import { Check, Copy, Download, Moon, Pause, PenLine, Play, Sun, SunMoon } from 'lucide-react'
 import { EASE } from './motion'
 import { SocialIcon, Arrow } from './icons'
 import { ClarifiedIconAction } from './ClarifiedIconAction'
@@ -10,6 +10,7 @@ import audioManifest from '../data/audio.json'
 import { AudioPlayer, openAudioPlayer } from './AudioPlayer'
 import { firebaseEnabled, getDb } from '../lib/firebase'
 import { trackShare } from '../lib/views'
+import { THEME_PREF_EVENT, deviceIsDark, readThemePref, storeThemePref, type ThemePref } from '../lib/theme-pref'
 import { useAdminAuth } from '../lib/admin-auth'
 import { Link as RouterLink, useLocation } from 'react-router'
 import { MySpace } from './MySpace'
@@ -534,22 +535,35 @@ export function CiteButton({
   )
 }
 
-/* ---------- مبدّل الوضع الليلي ---------- */
-export function ThemeToggle({ className = '' }: { className?: string }) {
+/* ---------- «المظهر»: تلقائي / نهاري / ليلي ---------- */
+const THEME_OPTIONS: { pref: ThemePref; ar: string; en: string }[] = [
+  { pref: 'auto', ar: 'تلقائي', en: 'Auto' },
+  { pref: 'light', ar: 'نهاري', en: 'Light' },
+  { pref: 'dark', ar: 'ليلي', en: 'Dark' },
+]
+
+export function ThemeToggle({ className = '', lang = 'ar' }: { className?: string; lang?: 'ar' | 'en' }) {
   const [dark, setDark] = useState(() => typeof document !== 'undefined' && document.documentElement.classList.contains('dark'))
+  const [pref, setPref] = useState<ThemePref>(() => typeof window === 'undefined' ? 'auto' : readThemePref())
 
   useEffect(() => {
-    /* النهار هو الأصل دائماً — الليل فقط باختيارٍ صريح من الزائر (`theme-choice`). السمة الفعلية حُسمت
-       على <html> قبل أوّل رسم (public/boot.js) وقد يعدّلها القارئ (الورقي نهاريّ)؛ فالمبدّل يقرأها
-       ولا يكتب على <html> عند التركيب، وإنما عند النقر فقط. */
+    /* «تلقائي» هو الأصل: يتبع مظهر الجهاز. السمة الفعلية حُسمت على <html> قبل أول رسم
+       (public/boot.js) وقد يعدّلها القارئ (الورقي نهاري)؛ فالمبدّل يقرأها ولا يكتب على <html>
+       عند التركيب، وإنما عند الاختيار فقط. */
     setDark(document.documentElement.classList.contains('dark'))
+    setPref(readThemePref())
     const syncFromReader = (event: Event) => setDark(Boolean((event as CustomEvent<{ dark?: boolean }>).detail?.dark))
+    const syncPref = () => setPref(readThemePref())
     window.addEventListener('reader:theme-changed', syncFromReader)
-    return () => window.removeEventListener('reader:theme-changed', syncFromReader)
+    window.addEventListener(THEME_PREF_EVENT, syncPref)
+    return () => {
+      window.removeEventListener('reader:theme-changed', syncFromReader)
+      window.removeEventListener(THEME_PREF_EVENT, syncPref)
+    }
   }, [])
 
-  const toggle = (event: { currentTarget: HTMLButtonElement }) => {
-    const on = !dark
+  const choose = (next: ThemePref, event: { currentTarget: HTMLButtonElement }) => {
+    if (next === pref) return
     const root = document.documentElement
     const rect = event.currentTarget.getBoundingClientRect()
     const x = rect.left + rect.width / 2
@@ -560,12 +574,12 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
     root.style.setProperty('--theme-radius', `${Math.ceil(radius)}px`)
 
     const apply = () => {
+      /* الاختيار يُحفظ ويبقى عبر الزيارات؛ «تلقائي» يمحو المفتاح فيعود الموقع لمظهر الجهاز. */
+      const on = storeThemePref(next)
+      setPref(next)
       setDark(on)
       root.classList.toggle('dark', on)
       root.classList.remove('reader-paper')
-      /* اختيارٌ صريح: يُحفظ ويبقى عبر الزيارات (والمفتاح القديم `theme` مرآته للنسخ القديمة المخزّنة). */
-      try { localStorage.setItem('theme-choice', on ? 'dark' : 'light') } catch { /* noop */ }
-      try { localStorage.setItem('theme', on ? 'dark' : 'light') } catch { /* noop */ }
       document.querySelector('meta[name="theme-color"]')?.setAttribute('content', on ? '#111215' : '#FCFCFA')
       try {
         const raw = localStorage.getItem('reader:preferences:v2')
@@ -574,37 +588,45 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
       window.dispatchEvent(new CustomEvent('reader:preferences-changed'))
     }
 
-    /* إن كان المتصفح يدعم View Transitions ينتشر الوضع الجديد من موضع الزر
-       نفسه. لا طبقة إضافية ولا عنصرٌ جديد؛ وفي reduced-motion يبقى التبديل فورياً. */
+    /* إن كان المتصفح يدعم View Transitions ينتشر الوضع الجديد من موضع الزر نفسه،
+       وفي reduced-motion يبقى التبديل فوريا. */
+    const willBeDark = next === 'auto' ? deviceIsDark() : next === 'dark'
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const transitionDocument = document as Document & { startViewTransition?: (update: () => void) => { finished: Promise<unknown> } }
-    if (!reduced && transitionDocument.startViewTransition) {
+    if (!reduced && willBeDark !== dark && transitionDocument.startViewTransition) {
       root.dataset.themeTransition = 'radial'
       const transition = transitionDocument.startViewTransition(apply)
       void transition.finished.finally(() => { delete root.dataset.themeTransition })
     } else apply()
   }
 
+  const title = lang === 'en' ? 'Appearance' : 'المظهر'
   return (
-    <button
-      onClick={toggle}
-      aria-label={dark ? 'الوضع النهاري' : 'الوضع الليلي'}
-      title={dark ? 'الوضع النهاري' : 'الوضع الليلي'}
-      className={`relative flex h-9 w-9 items-center justify-center rounded-full border border-hair text-ink transition-colors duration-300 hover:border-accent hover:text-accent ${className}`}
-    >
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.span
-          key={dark ? 'sun' : 'moon'}
-          initial={{ opacity: 0, rotate: -35, scale: 0.7 }}
-          animate={{ opacity: 1, rotate: 0, scale: 1 }}
-          exit={{ opacity: 0, rotate: 35, scale: 0.7 }}
-          transition={{ duration: 0.28, ease: EASE }}
-          className="text-[.95rem] leading-none"
-        >
-          {dark ? <Sun aria-hidden="true" size="1em" strokeWidth={1.6} /> : <Moon aria-hidden="true" size="1em" strokeWidth={1.6} />}
-        </motion.span>
-      </AnimatePresence>
-    </button>
+    <div role="radiogroup" aria-label={title} className={`theme-pref inline-flex items-center gap-1 rounded-full border border-hair p-1 text-ink ${className}`}>
+      <span className="px-2 text-[.74rem] font-semibold text-soft" aria-hidden="true">{title}</span>
+      {THEME_OPTIONS.map((option) => {
+        const active = option.pref === pref
+        const label = lang === 'en' ? option.en : option.ar
+        return (
+          <button
+            key={option.pref}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            onClick={(event) => choose(option.pref, event)}
+            title={`${title}: ${label}`}
+            className={`flex h-9 min-w-9 items-center justify-center gap-1 rounded-full px-2.5 text-[.74rem] font-semibold transition-colors duration-300 ${active ? 'bg-accent text-canvas' : 'text-soft hover:text-accent'}`}
+          >
+            {option.pref === 'auto'
+              ? <SunMoon aria-hidden="true" size="1em" strokeWidth={1.6} />
+              : option.pref === 'dark'
+                ? <Moon aria-hidden="true" size="1em" strokeWidth={1.6} />
+                : <Sun aria-hidden="true" size="1em" strokeWidth={1.6} />}
+            <span>{label}</span>
+          </button>
+        )
+      })}
+    </div>
   )
 }
 

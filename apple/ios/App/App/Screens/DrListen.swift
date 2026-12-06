@@ -21,6 +21,7 @@ final class DrPlayer: ObservableObject {
     private var statusObserver: NSKeyValueObservation?
     private var lastSaved: Double = 0
     private var remoteReady = false
+    private var interruptionObserver: NSObjectProtocol?
 
     var source: String? { current.map { $0.source(kuwaiti: kuwaiti) } }
 
@@ -79,12 +80,31 @@ final class DrPlayer: ObservableObject {
         if let r = resumeAt, r > 0 { p.seek(to: CMTime(seconds: r, preferredTimescale: 600)) }
         p.play(); isPlaying = true
         setupRemote()
+        observeInterruptions()
         pushNowPlaying()
+    }
+
+    /// A call or another app took the audio: the screen says paused, and nothing resumes by itself.
+    private func observeInterruptions() {
+        guard interruptionObserver == nil else { return }
+        interruptionObserver = NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] n in
+            let began = (n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue
+            Task { @MainActor in
+                guard let self, began, self.isPlaying else { return }
+                self.player?.pause(); self.isPlaying = false; self.saveNow(); self.pushNowPlaying()
+            }
+        }
     }
 
     func toggle() {
         guard let p = player else { return }
-        if isPlaying { p.pause(); isPlaying = false; saveNow() } else { p.play(); isPlaying = true }
+        if isPlaying { p.pause(); isPlaying = false; saveNow() }
+        else {
+            // After the end (or a failed load) a tap starts the recording again from the beginning.
+            if failed, let e = current { play(e, kuwaiti: kuwaiti, resumeAt: nil); return }
+            if duration > 0, position >= duration - 0.5 { p.seek(to: .zero); position = 0 }
+            p.play(); isPlaying = true
+        }
         pushNowPlaying()
     }
 

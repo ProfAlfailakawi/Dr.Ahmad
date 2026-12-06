@@ -121,8 +121,14 @@ final class DrNative: ObservableObject {
     }
 
     /// The same submission the web form makes (`/api/contact`, then the direct write as the fallback).
+    /// One send at a time, app-wide: leaving the screen and coming back, or a second tap, never sends the message twice.
+    @Published private(set) var contactSending = false
+
     func sendContact(name: String, email: String, topic: String, message: String, reference: String) async throws {
+        guard !contactSending else { throw KitError.server(0, "رسالتك قيد الإرسال الآن، انتظر قليلاً.") }
         guard let webView = ShellModel.shared.bridge.webView else { throw KitError.offline }
+        contactSending = true
+        defer { contactSending = false }
         let js = """
         const nd = window.__nativeData;
         if (!nd) return 'offline';

@@ -358,7 +358,7 @@ private struct PaperDetail: View {
                     }.kitCard()
                 }
                 Button { KitHaptics.tap(); openWeb("/research/" + (paper.s.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? paper.s)) } label: {
-                    Label("جواز البحث كاملاً في الويب", systemImage: "doc.text.magnifyingglass").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 12)
+                    Label("صفحة البحث كاملة في الويب", systemImage: "doc.text.magnifyingglass").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 12)
                 }
                 .buttonStyle(KitPress()).foregroundStyle(Color.white)
                 .background(KitTheme.brand, in: RoundedRectangle(cornerRadius: KitTheme.Radius.m, style: .continuous))
@@ -389,6 +389,8 @@ struct ContactScreen: View {
     @State private var topic: String?
     @State private var state: SendState = .idle
     @State private var showProblems = false
+    /// The same reference is kept until a send succeeds: a retry after an unclear failure is recognisable as the same message.
+    @State private var pendingReference: String?
     @FocusState private var focus: Field?
     enum Field { case name, email, message }
     enum SendState: Equatable { case idle, sending, done(String), failed(String) }
@@ -460,7 +462,7 @@ struct ContactScreen: View {
                         Spacer()
                     }
                 }
-                .disabled(state == .sending)
+                .disabled(state == .sending || native.contactSending)
                 if case .failed(let m) = state { Label(m, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(KitTheme.danger) }
             } footer: { Text("تصل الرسالة إلى الدكتور مباشرة. لا يُحفظ بريدك إلا لأجل الرد.") }
         }
@@ -487,17 +489,20 @@ struct ContactScreen: View {
 
     private func send() {
         focus = nil
+        guard state != .sending, !native.contactSending else { return }
         let last = UserDefaults.standard.object(forKey: "dr.contact.last") as? Date
         let wait = DrContact.wait(lastSend: last)
         guard wait == 0 else { state = .failed("أرسلت رسالة قبل قليل. انتظر \(wait) ثانية ثم أعد المحاولة."); KitHaptics.warning(); return }
         guard problems.isEmpty else { showProblems = true; state = .idle; KitHaptics.warning(); return }
         state = .sending
-        let ref = DrContact.reference()
+        let ref = pendingReference ?? DrContact.reference()
+        pendingReference = ref
         let (n, e, t, m) = (name, email, topic ?? "أخرى", message)
         Task {
             do {
                 try await native.sendContact(name: n, email: e, topic: t, message: m, reference: ref)
                 UserDefaults.standard.set(Date(), forKey: "dr.contact.last")
+                pendingReference = nil
                 name = ""; email = ""; message = ""
                 KitHaptics.success()
                 state = .done(ref)

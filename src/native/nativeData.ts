@@ -105,11 +105,17 @@ export function publishNativeData(source: Source | null) {
         body: JSON.stringify(payload),
       }).catch(() => null)
       if (!res?.ok) {
+        // Offline: a queued direct write would be delivered later, after the person was told it failed and tried again (a duplicate).
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return false
         const { getDb } = await import('../lib/firebase')
         const db = await getDb()
         if (!db) return false
         const { collection, addDoc, serverTimestamp } = await import('firebase/firestore')
-        await addDoc(collection(db, 'messages'), { ...payload, createdAt: serverTimestamp() })
+        const written = await Promise.race([
+          addDoc(collection(db, 'messages'), { ...payload, createdAt: serverTimestamp() }).then(() => true),
+          new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 20000)),
+        ])
+        if (!written) return false
       }
       try { localStorage.setItem('contact:last-submit', String(Date.now())) } catch { /* private mode */ }
       return true

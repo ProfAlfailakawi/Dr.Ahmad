@@ -3,7 +3,7 @@ import { AnimatePresence } from 'framer-motion'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router'
 import { Footer, Nav, ThoughtTrace } from './components/ui'
 import { FloatingActions } from './components/extras'
-import BottomTabs from './components/BottomTabs'
+import BottomTabs, { NativeNavPublisher } from './components/BottomTabs'
 import { CmsProvider } from './lib/content'
 import { useTrackJourney, useTrackView } from './lib/views'
 import { PersistentAudioDock, PersistentAudioProvider } from './lib/persistent-audio'
@@ -894,6 +894,7 @@ function RoutedApplication() {
         <StaggerRevealGuard />
         <ReadingMemoryGuard />
         <PwaResumeHome />
+        <NativeNavPublisher />
         <RouteJourneyTracker />
         <RouteViewTracker />
         <RouteScrollManager />

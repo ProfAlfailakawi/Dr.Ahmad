@@ -40,7 +40,7 @@ ok(!toggle.includes("localStorage.getItem('theme')"), 'المبدّل لا يق�
 ok(toggle.includes('storeThemePref(next)') && /removeItem\('theme-choice'\)/.test(pref) && /setItem\('theme-choice', pref\)/.test(pref), 'الاختيار يُحفظ: نهاري أو ليلي صريح، و«تلقائي» يمحو المفتاح فيعود الموقع لمظهر الجهاز')
 ok(["'auto'", "'light'", "'dark'", "'تلقائي'", "'نهاري'", "'ليلي'", "'المظهر'"].every((t) => extras.includes(t)) && toggle.includes('role="radiogroup"') && toggle.includes('aria-checked={active}'), '«المظهر» ثلاثة خيارات: تلقائي ونهاري وليلي، والمختار معلَن لقارئ الشاشة')
 ok(/return 'auto'/.test(pref), 'الأصل «تلقائي» حين لا اختيار محفوظ')
-ok(/themePref, search: true/.test(tabs) && /THEME_PREF_EVENT/.test(tabs), 'التفضيل يُعلن للغلاف الأصلي themePref (auto|light|dark)')
+ok(/themePref,\s*\n\s*search: !en/.test(read('src/native/navDestinations.ts')) && /nativeNavFor\(pathname, themePref\)/.test(tabs) && /THEME_PREF_EVENT/.test(tabs), 'التفضيل يُعلن للغلاف الأصلي themePref (auto|light|dark)')
 ok(!reader.includes("localStorage.getItem('theme')") && !reader.includes("localStorage.setItem('theme'"), 'القارئ لا يقرأ ولا يكتب مفتاح السمة')
 ok(!/classList\.toggle\('dark'/.test(code(reader)), 'القارئ لا يبدّل dark')
 ok(reader.includes("theme: stored.theme === 'paper' ? 'paper' : siteTheme"), 'تفضيل القارئ المحفوظ (dark/light) لا يفرض ليلاً؛ الورقي وحده')

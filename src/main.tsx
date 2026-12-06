@@ -20,6 +20,9 @@ import './beauty.css'
 import './duo.css'
 import './design/signature.css' // «توقيع الفيلكاوي»: keep last
 import { installPolishReveal } from './lib/polish-reveal'
+import { publishNativeNav } from './native/nativeNav'
+import { nativeNavFor } from './native/navDestinations'
+import { readThemePref } from './lib/theme-pref'
 
 /* شفاء الحزم اليتيمة: هاتفٌ فتح رابطاً بهيكلٍ قديم أثناء نشرةٍ جديدة يطلب
    حزمةً تغيّر اسمها فتغيب المتون (صفحة «قيد الإضافة» الزائفة). فشلُ التحميل
@@ -139,6 +142,9 @@ function AppBoot() {
 
 const root = document.getElementById('root')
 if (!root) throw new Error('Missing application root')
+
+/* وجهات القشرة الأصلية قبل أول رسم: لا تظهر الصفحة «عارية» أثناء تحميل الحزمة (يكمّلها NativeNavPublisher). */
+try { publishNativeNav(nativeNavFor(window.location.pathname, readThemePref())) } catch { /* اختياري */ }
 
 ReactDOM.createRoot(root).render(
   <React.StrictMode>

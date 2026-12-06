@@ -44,12 +44,15 @@ struct DrTodayWidget: Widget {
 }
 
 private extension View {
+    /// iOS 17+: خلفية الودجت عبر containerBackground (المطلوبة وإلا تظهر «Please adopt containerBackground API»).
+    /// أحجام شاشة القفل تأخذ خلفية شفافة (النظام يرسم الخلفية). iOS 16: خلفية عادية للأحجام الرئيسية فقط.
     @ViewBuilder func fieldBackground(_ family: WidgetFamily) -> some View {
-        switch family {
-        case .accessoryRectangular, .accessoryInline, .accessoryCircular: self
-        default:
-            if #available(iOS 17.0, *) { self.containerBackground(for: .widget) { DrPalette.field } }
-            else { self.background(DrPalette.field) }
+        let isAccessory = family == .accessoryRectangular || family == .accessoryInline || family == .accessoryCircular
+        if #available(iOS 17.0, *) {
+            if isAccessory { self.containerBackground(for: .widget) { Color.clear } }
+            else { self.containerBackground(for: .widget) { DrPalette.field } }
+        } else {
+            if isAccessory { self } else { self.background(DrPalette.field) }
         }
     }
 }

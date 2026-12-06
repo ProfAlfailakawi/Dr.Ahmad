@@ -26,7 +26,7 @@ const copy = {
   },
 }
 
-function contactInsight(topic: TopicKey | null, message: string) {
+export function contactInsight(topic: string | null, message: string) {
   const text = message.toLowerCase()
   const hasDate = /\d{4}|يناير|فبراير|مارس|أبريل|ابريل|مايو|يونيو|يوليو|أغسطس|اغسطس|سبتمبر|أكتوبر|اكتوبر|نوفمبر|ديسمبر|january|february|march|april|may|june|july|august|september|october|november|december/.test(text)
   const hasOrg = /جامعة|مدرسة|وزارة|هيئة|مؤتمر|ملتقى|شركة|كلية|مركز|university|school|ministry|authority|conference|company|college|centre|center/.test(text)

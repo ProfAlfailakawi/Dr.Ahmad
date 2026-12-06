@@ -15,6 +15,8 @@ const AR: Dest[] = [
   { id: '/publications', label: 'الكتب', symbol: 'books.vertical', tab: true, match: (p) => p.startsWith('/publications') || p.startsWith('/research') },
   { id: '/listen', label: 'استمع', symbol: 'headphones', tab: true, match: (p) => p.startsWith('/listen') || p.startsWith('/radio') || p.startsWith('/media') },
   { id: '/search', label: 'بحث', symbol: 'magnifyingglass', tab: false, group: 'الموقع', match: (p) => p.startsWith('/search') || p.startsWith('/ask') },
+  { id: '/contact', label: 'تواصل', symbol: 'envelope', tab: false, group: 'الموقع', match: (p) => p.startsWith('/contact') },
+  { id: '/card', label: 'البطاقة', symbol: 'person.crop.rectangle', tab: false, group: 'الموقع', match: (p) => p === '/card' },
 ]
 
 const EN: Dest[] = [

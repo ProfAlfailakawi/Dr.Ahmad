@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { publishNativeNav } from '../native/nativeNav'
+import { publishNativeData, notifyNativeData } from '../native/nativeData'
+import { useCmsContent } from '../lib/content'
 import { isEnglishPath, nativeNavFor } from '../native/navDestinations'
 import { THEME_PREF_EVENT, readThemePref, type ThemePref } from '../lib/theme-pref'
 
@@ -32,6 +34,21 @@ export function NativeNavPublisher() {
       search: () => navigate('/search'),
     })
   }, [pathname, navigate, themePref])
+  return null
+}
+
+/* قراءة الشاشات الأصلية (apple/ios/App/App/Screens): المقالات والكتب والأبحاث والحلقات كما تعرضها الصفحة الآن.
+   لا يُبنى شيء حتى يطلبه التطبيق؛ الإشعار أدناه يخبر القشرة فقط أن المحتوى تحرّك. في المتصفح وأندرويد لا أثر له. */
+export function NativeDataPublisher() {
+  const navigate = useNavigate()
+  const content = useCmsContent()
+  const ref = useRef(content)
+  ref.current = content
+  useEffect(() => {
+    publishNativeData({ content: () => ref.current, navigate: (path) => navigate(path) })
+    return () => publishNativeData(null)
+  }, [navigate])
+  useEffect(() => { notifyNativeData() }, [content.articles.length, content.books.length, content.papers.length])
   return null
 }
 

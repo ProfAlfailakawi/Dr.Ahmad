@@ -27,6 +27,22 @@
 		BED86A6F05E4EA98FF599AC8 /* OfflineBanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CEE3A01CC0DC2267B3D9593 /* OfflineBanner.swift */; };
 		D0016ED1216357275A7F6F3E /* Clip.app in Embed App Clips */ = {isa = PBXBuildFile; fileRef = 23FD6AAF56A67C942DC6A5A3 /* Clip.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		F9055E6F81A9DF2357204558 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 12F5FF64FEDC8DDA91A9F105 /* Foundation.framework */; };
+		AD72849706D5D5112929EA03 /* KitAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCFD4DC1A81108CC5A7C5E46 /* KitAPI.swift */; };
+		81BA1EACDE89AD60F6BFE19C /* KitConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCB5B093A73ECA4CD724168A /* KitConfig.swift */; };
+		199948381591B6D62012F3DE /* KitMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94ACC52F4CAB44228AE55D7B /* KitMotion.swift */; };
+		65262ABECE1B11DF38863FE4 /* KitSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = F64D7F2E861EA1615F34101E /* KitSession.swift */; };
+		4994B0DD59A7E602BF3AE48E /* KitStates.swift in Sources */ = {isa = PBXBuildFile; fileRef = 337251884543A19A095C2EE5 /* KitStates.swift */; };
+		7803254EA2F36CD8DD60488F /* KitStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFCDDA58F07BD28491C89DDC /* KitStore.swift */; };
+		84DA826C63D423C25A7F3167 /* KitTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E4CD13E3F6DFE12DE6CFCBA /* KitTheme.swift */; };
+		C92DF48237BAB99500CF027E /* DrNative.swift in Sources */ = {isa = PBXBuildFile; fileRef = 910E10BE0D3736ECC63233AD /* DrNative.swift */; };
+		64EAF143D82F7F83BB3C4664 /* DrScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BB2EC56F5C7A27B6C4C68DE /* DrScreens.swift */; };
+		090E0D58FFCAA1F6E07B373E /* DrListen.swift in Sources */ = {isa = PBXBuildFile; fileRef = D32AC5C42C167110EB8BEB59 /* DrListen.swift */; };
+		39405E3348943A0549A9B221 /* DrCompanion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94004D572EF1256D8B7A6860 /* DrCompanion.swift */; };
+		E90E15FE5CCA89CDA554EF4B /* DrLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C9A8D16D33D43E235289C2C /* DrLogic.swift */; };
+		C03B52B3F85908F125876FFD /* DrWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = D46CF8922165F94B5728A65B /* DrWidgets.swift */; };
+		8E1F596B273C4678E38A2FCB /* DrShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 316F107FD9D3C1144F86AAD5 /* DrShared.swift */; };
+		E14C69B1912B44BBAF0EE593 /* DrShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 316F107FD9D3C1144F86AAD5 /* DrShared.swift */; };
+		9703A7ECBE829F86598F9F9B /* DrWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 33489F52B71380A004D99559 /* DrWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -36,6 +52,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 73EA34E4EBC55704C1A27778;
 			remoteInfo = Clip;
+		};
+		3376899977BE3875A7719AD9 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 2CD9ED53FDEB46BB0ADD7ED1;
+			remoteInfo = DrWidgets;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -49,6 +72,17 @@
 				D0016ED1216357275A7F6F3E /* Clip.app in Embed App Clips */,
 			);
 			name = "Embed App Clips";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BB93B5499FF62DC46B169BEB /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				9703A7ECBE829F86598F9F9B /* DrWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXCopyFilesBuildPhase section */
@@ -79,6 +113,23 @@
 		A1B2C3D4E5F60718293A4B5C /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		B24299A0DE0CA8C8500D8621 /* NativeBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeBridge.swift; sourceTree = "<group>"; };
 		D1DC8DA552BC244FD7FC5B7E /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		DCFD4DC1A81108CC5A7C5E46 /* KitAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KitAPI.swift; sourceTree = "<group>"; };
+		CCB5B093A73ECA4CD724168A /* KitConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KitConfig.swift; sourceTree = "<group>"; };
+		94ACC52F4CAB44228AE55D7B /* KitMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KitMotion.swift; sourceTree = "<group>"; };
+		F64D7F2E861EA1615F34101E /* KitSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KitSession.swift; sourceTree = "<group>"; };
+		337251884543A19A095C2EE5 /* KitStates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KitStates.swift; sourceTree = "<group>"; };
+		CFCDDA58F07BD28491C89DDC /* KitStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KitStore.swift; sourceTree = "<group>"; };
+		0E4CD13E3F6DFE12DE6CFCBA /* KitTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KitTheme.swift; sourceTree = "<group>"; };
+		910E10BE0D3736ECC63233AD /* DrNative.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrNative.swift; sourceTree = "<group>"; };
+		1BB2EC56F5C7A27B6C4C68DE /* DrScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrScreens.swift; sourceTree = "<group>"; };
+		D32AC5C42C167110EB8BEB59 /* DrListen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrListen.swift; sourceTree = "<group>"; };
+		94004D572EF1256D8B7A6860 /* DrCompanion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrCompanion.swift; sourceTree = "<group>"; };
+		8C9A8D16D33D43E235289C2C /* DrLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrLogic.swift; sourceTree = "<group>"; };
+		D46CF8922165F94B5728A65B /* DrWidgets.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DrWidgets.swift; sourceTree = "<group>"; };
+		316F107FD9D3C1144F86AAD5 /* DrShared.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DrShared.swift; sourceTree = "<group>"; };
+		A42F1073B96C0906F83F5460 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		BF6B75901242A88E4F968545 /* DrWidgets.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = DrWidgets.entitlements; sourceTree = "<group>"; };
+		33489F52B71380A004D99559 /* DrWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = DrWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -98,6 +149,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B9F22A8FC6ADE305C546BE3C /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -109,6 +167,8 @@
 				504EC3051FED79650016851F /* Products */,
 				D213E5ACA3230BFA1CE6D7FA /* Frameworks */,
 				897BD330EF7CC107AD149601 /* Clip */,
+				718C77FF465AC3648B0637DE /* DrWidgets */,
+				015641BF869B10AFCB3572B1 /* Shared */,
 			);
 			sourceTree = "<group>";
 		};
@@ -117,6 +177,7 @@
 			children = (
 				504EC3041FED79650016851F /* App.app */,
 				23FD6AAF56A67C942DC6A5A3 /* Clip.app */,
+				33489F52B71380A004D99559 /* DrWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -140,6 +201,8 @@
 				504EC3131FED79650016851F /* Info.plist */,
 				2FAD9762203C412B000D30F8 /* config.xml */,
 				50B271D01FEDC1A000F3C39B /* public */,
+				EC7FF95C733CEED4F1497EF1 /* NativeKit */,
+				9D333768C58B2AFE8F3FACBB /* Screens */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -173,6 +236,60 @@
 			name = Frameworks;
 			sourceTree = "<group>";
 		};
+		EC7FF95C733CEED4F1497EF1 /* NativeKit */ = {
+			isa = PBXGroup;
+			children = (
+				DCFD4DC1A81108CC5A7C5E46 /* KitAPI.swift */,
+				CCB5B093A73ECA4CD724168A /* KitConfig.swift */,
+				94ACC52F4CAB44228AE55D7B /* KitMotion.swift */,
+				F64D7F2E861EA1615F34101E /* KitSession.swift */,
+				337251884543A19A095C2EE5 /* KitStates.swift */,
+				CFCDDA58F07BD28491C89DDC /* KitStore.swift */,
+				0E4CD13E3F6DFE12DE6CFCBA /* KitTheme.swift */,
+			);
+			path = NativeKit;
+			sourceTree = "<group>";
+		};
+		9D333768C58B2AFE8F3FACBB /* Screens */ = {
+			isa = PBXGroup;
+			children = (
+				910E10BE0D3736ECC63233AD /* DrNative.swift */,
+				1BB2EC56F5C7A27B6C4C68DE /* DrScreens.swift */,
+				D32AC5C42C167110EB8BEB59 /* DrListen.swift */,
+				94004D572EF1256D8B7A6860 /* DrCompanion.swift */,
+				1E22AEDB55AB812C457E8E27 /* Logic */,
+			);
+			path = Screens;
+			sourceTree = "<group>";
+		};
+		1E22AEDB55AB812C457E8E27 /* Logic */ = {
+			isa = PBXGroup;
+			children = (
+				8C9A8D16D33D43E235289C2C /* DrLogic.swift */,
+			);
+			path = Logic;
+			sourceTree = "<group>";
+		};
+		718C77FF465AC3648B0637DE /* DrWidgets */ = {
+			isa = PBXGroup;
+			children = (
+				D46CF8922165F94B5728A65B /* DrWidgets.swift */,
+				A42F1073B96C0906F83F5460 /* Info.plist */,
+				BF6B75901242A88E4F968545 /* DrWidgets.entitlements */,
+			);
+			name = DrWidgets;
+			path = DrWidgets;
+			sourceTree = "<group>";
+		};
+		015641BF869B10AFCB3572B1 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				316F107FD9D3C1144F86AAD5 /* DrShared.swift */,
+			);
+			name = Shared;
+			path = Shared;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -184,11 +301,13 @@
 				504EC3011FED79650016851F /* Frameworks */,
 				504EC3021FED79650016851F /* Resources */,
 				D9AA9DB06A9571A119932829 /* Embed App Clips */,
+				BB93B5499FF62DC46B169BEB /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				FA22D8C8DE17ADD5C39A6E50 /* PBXTargetDependency */,
+				3195C5AAE114B784471236AF /* PBXTargetDependency */,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -215,6 +334,22 @@
 			productReference = 23FD6AAF56A67C942DC6A5A3 /* Clip.app */;
 			productType = "com.apple.product-type.application.on-demand-install-capable";
 		};
+		2CD9ED53FDEB46BB0ADD7ED1 /* DrWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EC951F76E04AF9E7482C6724 /* Build configuration list for PBXNativeTarget "DrWidgets" */;
+			buildPhases = (
+				7CFC935635EE9892CDA2A16A /* Sources */,
+				B9F22A8FC6ADE305C546BE3C /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = DrWidgets;
+			productName = DrWidgets;
+			productReference = 33489F52B71380A004D99559 /* DrWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -224,6 +359,9 @@
 				LastSwiftUpdateCheck = 0920;
 				LastUpgradeCheck = 0920;
 				TargetAttributes = {
+					2CD9ED53FDEB46BB0ADD7ED1 = {
+						ProvisioningStyle = Automatic;
+					};
 					504EC3031FED79650016851F = {
 						CreatedOnToolsVersion = 9.2;
 						LastSwiftMigration = 1100;
@@ -249,6 +387,7 @@
 			targets = (
 				504EC3031FED79650016851F /* App */,
 				73EA34E4EBC55704C1A27778 /* Clip */,
+				2CD9ED53FDEB46BB0ADD7ED1 /* DrWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -291,6 +430,19 @@
 				6CA183D59E46AD669B8E7186 /* MainViewController.swift in Sources */,
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,
+				AD72849706D5D5112929EA03 /* KitAPI.swift in Sources */,
+				81BA1EACDE89AD60F6BFE19C /* KitConfig.swift in Sources */,
+				199948381591B6D62012F3DE /* KitMotion.swift in Sources */,
+				65262ABECE1B11DF38863FE4 /* KitSession.swift in Sources */,
+				4994B0DD59A7E602BF3AE48E /* KitStates.swift in Sources */,
+				7803254EA2F36CD8DD60488F /* KitStore.swift in Sources */,
+				84DA826C63D423C25A7F3167 /* KitTheme.swift in Sources */,
+				C92DF48237BAB99500CF027E /* DrNative.swift in Sources */,
+				64EAF143D82F7F83BB3C4664 /* DrScreens.swift in Sources */,
+				090E0D58FFCAA1F6E07B373E /* DrListen.swift in Sources */,
+				39405E3348943A0549A9B221 /* DrCompanion.swift in Sources */,
+				E90E15FE5CCA89CDA554EF4B /* DrLogic.swift in Sources */,
+				E14C69B1912B44BBAF0EE593 /* DrShared.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -302,6 +454,15 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		7CFC935635EE9892CDA2A16A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C03B52B3F85908F125876FFD /* DrWidgets.swift in Sources */,
+				8E1F596B273C4678E38A2FCB /* DrShared.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -310,6 +471,12 @@
 			name = Clip;
 			target = 73EA34E4EBC55704C1A27778 /* Clip */;
 			targetProxy = D6332BABE9DEF95566C803FA /* PBXContainerItemProxy */;
+		};
+		3195C5AAE114B784471236AF /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = DrWidgets;
+			target = 2CD9ED53FDEB46BB0ADD7ED1 /* DrWidgets */;
+			targetProxy = 3376899977BE3875A7719AD9 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -553,6 +720,61 @@
 			};
 			name = Debug;
 		};
+		E92B6A405A14ED8A59A38DC3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = DrWidgets/DrWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 15;
+				DEVELOPMENT_TEAM = 55V8UB9X3H;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = DrWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.8;
+				PRODUCT_BUNDLE_IDENTIFIER = com.dralfailakawi.library.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		24247853ECF0A515C248CA40 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = DrWidgets/DrWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 15;
+				DEVELOPMENT_TEAM = 55V8UB9X3H;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = DrWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.8;
+				PRODUCT_BUNDLE_IDENTIFIER = com.dralfailakawi.library.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -579,6 +801,15 @@
 			buildConfigurations = (
 				96AC312FAEDA182DD0D33267 /* Release */,
 				F4BB1A1B6512F2EC31A0D24B /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		EC951F76E04AF9E7482C6724 /* Build configuration list for PBXNativeTarget "DrWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E92B6A405A14ED8A59A38DC3 /* Release */,
+				24247853ECF0A515C248CA40 /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

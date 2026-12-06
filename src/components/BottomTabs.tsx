@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { publishNativeNav } from '../native/nativeNav'
+import { isEnglishPath, nativeNavFor } from '../native/navDestinations'
 import { THEME_PREF_EVENT, readThemePref, type ThemePref } from '../lib/theme-pref'
 
 /* شريط تبويب سفلي زجاجي على الجوال فقط (يختفي من md فما فوق حيث الترويسة كاملة).
@@ -13,13 +14,11 @@ const TABS: { to: string; label: string; match: (p: string) => boolean; d: strin
   { to: '/search', label: 'بحث', match: (p) => p.startsWith('/search') || p.startsWith('/ask'), d: 'M10.5 17.5a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM15.5 15.5 20.5 20.5' },
 ]
 
-const SYMBOLS: Record<string, string> = { '/': 'house', '/articles': 'doc.text', '/publications': 'books.vertical', '/listen': 'headphones', '/search': 'magnifyingglass' }
-
-export default function BottomTabs() {
+/* يعلن وجهات القشرة الأصلية لكل مسار (حتى الاستقلاليّة والإنجليزية)، لا لمن يعرض الشريط السفلي فقط:
+   كل حالة تحصل على القشرة نفسها، والتبويب النشط يتبع المسار. */
+export function NativeNavPublisher() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
-  const hidden = pathname === '/en' || pathname.startsWith('/en/')
-  /* «المظهر» (تلقائي/نهاري/ليلي) يُعلن للغلاف الأصلي كي تتبعه أشرطته. */
   const [themePref, setThemePref] = useState<ThemePref>(() => readThemePref())
   useEffect(() => {
     const sync = () => setThemePref(readThemePref())
@@ -27,18 +26,18 @@ export default function BottomTabs() {
     window.addEventListener('storage', sync)
     return () => { window.removeEventListener(THEME_PREF_EVENT, sync); window.removeEventListener('storage', sync) }
   }, [])
-  // تطبيق Apple (NativeShell.swift): التبويبات نفسها تُعرض شريطاً أصلياً، واختيارها ينادي التنقّل نفسه.
   useEffect(() => {
-    if (hidden) { publishNativeNav({ items: [], themePref }); return }
-    const active = TABS.find((t) => t.match(pathname))?.to ?? null
-    publishNativeNav(
-      {
-        items: TABS.map((t) => ({ id: t.to, label: t.label, symbol: SYMBOLS[t.to] ?? 'circle', tab: t.to !== '/search', group: t.to === '/search' ? 'الموقع' : undefined })),
-        active, themePref, search: true,
-      },
-      { open: (id) => navigate(id), search: () => navigate('/search') },
-    )
-  }, [hidden, pathname, navigate, themePref])
+    publishNativeNav(nativeNavFor(pathname, themePref), {
+      open: (id) => navigate(id),
+      search: () => navigate('/search'),
+    })
+  }, [pathname, navigate, themePref])
+  return null
+}
+
+export default function BottomTabs() {
+  const { pathname } = useLocation()
+  const hidden = isEnglishPath(pathname)
   useEffect(() => {
     const root = document.documentElement
     root.classList.toggle('has-tabbar', !hidden)

@@ -217,7 +217,7 @@ struct DrHost<Content: View>: View {
                 native { toggle(true, path: $0) }
                     .background(KitTheme.background.ignoresSafeArea())
                     .safeAreaInset(edge: .bottom, spacing: 0) { if player.current != nil { MiniPlayer { showPlayer = true } } }
-                    .transition(.opacity)
+                    .transition(KitMotion.page(reduce: reduceMotion))
             }
         }
         .overlay(alignment: .bottomLeading) {
@@ -256,7 +256,7 @@ struct DrHost<Content: View>: View {
             // Back to the list: the page goes back to the section's own page so the tab it shows stays true.
             Task { await DrNative.shared.navigate(screen.webPath) }
         }
-        withAnimation(KitMotion.animation(KitMotion.quick, reduce: reduceMotion)) { showWeb = web }
+        withAnimation(KitMotion.animation(KitMotion.pageAnimation, reduce: reduceMotion)) { showWeb = web }
     }
 }
 
@@ -292,17 +292,24 @@ struct DrContent: View {
     var stopsAtBottomBar = false
     var ignoredEdges: Edge.Set = [.top, .bottom]
     var embedded = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        if let screen = DrScreen.screen(for: id) {
-            DrHost(screen: screen, placement: placement, stopsAtBottomBar: stopsAtBottomBar, ignoredEdges: ignoredEdges) { openWeb in
-                DrScreens.view(screen, openWeb: openWeb, embedded: embedded)
+        // A calm change between native and web (and between screens): a soft fade, none when Reduce Motion is on.
+        Group {
+            if let screen = DrScreen.screen(for: id) {
+                DrHost(screen: screen, placement: placement, stopsAtBottomBar: stopsAtBottomBar, ignoredEdges: ignoredEdges) { openWeb in
+                    DrScreens.view(screen, openWeb: openWeb, embedded: embedded)
+                }
+                .id(screen.webPath)
+                .transition(KitMotion.page(reduce: reduceMotion))
+            } else {
+                WebSlot(placement: placement, stopsAtBottomBar: stopsAtBottomBar)
+                    .ignoresSafeArea(edges: ignoredEdges)
+                    .transition(KitMotion.page(reduce: reduceMotion))
             }
-            .id(screen.webPath)
-        } else {
-            WebSlot(placement: placement, stopsAtBottomBar: stopsAtBottomBar)
-                .ignoresSafeArea(edges: ignoredEdges)
         }
+        .animation(KitMotion.animation(KitMotion.pageAnimation, reduce: reduceMotion), value: id)
     }
 }
 

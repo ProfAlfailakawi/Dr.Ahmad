@@ -129,6 +129,78 @@ enum DrShared {
     static func url(screen word: String) -> URL { URL(string: "\(scheme)://open/\(word)")! }
 }
 
+// MARK: - Live Activity (the recording the person is listening to now)
+
+/// What the Lock Screen and the Dynamic Island show while a recording plays: only what the player already shows on screen
+/// (the episode's public title, the dialect, how far it is). No account, no token, nothing of the person. Foundation only,
+/// so tests run it. The app starts, updates and ends it locally; nothing is pushed from a server.
+struct DrListenState: Codable, Hashable {
+    var title: String
+    var kuwaiti: Bool
+    /// Seconds. A recording of unknown length never starts a Live Activity.
+    var duration: Double
+    /// Where the recording was (seconds) at `anchor`.
+    var position: Double
+    var playing: Bool
+    var anchor: Date
+    var english: Bool = false
+
+    init(title: String, kuwaiti: Bool, duration: Double, position: Double, playing: Bool, anchor: Date = Date(), english: Bool = false) {
+        self.title = title; self.kuwaiti = kuwaiti; self.duration = duration; self.position = position
+        self.playing = playing; self.anchor = anchor; self.english = english
+    }
+
+    /// Longest title the Lock Screen gets (a very long question is cut at a word, never mid-letter).
+    static let titleLimit = 90
+
+    static func shortTitle(_ s: String) -> String {
+        let t = s.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+        guard t.count > titleLimit else { return t }
+        let cut = String(t.prefix(titleLimit))
+        if let i = cut.lastIndex(of: " "), cut.distance(from: cut.startIndex, to: i) > titleLimit / 2 { return String(cut[..<i]) + "…" }
+        return cut + "…"
+    }
+
+    /// A recording with a known length that has not already run out.
+    func isLive(at now: Date = Date()) -> Bool {
+        guard duration > 0, position >= 0 else { return false }
+        return !playing || now < endDate
+    }
+
+    /// The moment the recording reaches its end if it keeps playing from `position` at `anchor`.
+    var endDate: Date { anchor.addingTimeInterval(max(0, duration - position)) }
+    /// The moment a playing recording would have started if it had never been paused (the progress bar's origin).
+    var originDate: Date { anchor.addingTimeInterval(-position) }
+
+    func fraction(at now: Date = Date()) -> Double {
+        guard duration > 0 else { return 0 }
+        let elapsed = playing ? min(duration, position + max(0, now.timeIntervalSince(anchor))) : position
+        return min(1, max(0, elapsed / duration))
+    }
+
+    /// The system dims the activity after this: a playing recording at its end, a paused one after half an hour.
+    var staleDate: Date { playing ? endDate.addingTimeInterval(20) : anchor.addingTimeInterval(1800) }
+
+    /// `7:05` / `1:02:09`, always with Latin digits.
+    static func clock(_ seconds: Double) -> String {
+        let t = Int(max(0, seconds.isFinite ? seconds : 0).rounded(.down))
+        let h = t / 3600, m = (t % 3600) / 60, s = t % 60
+        return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
+    }
+}
+
+#if canImport(ActivityKit) && os(iOS)
+import ActivityKit
+
+/// Shared by the app (which starts it) and the widget extension (which draws it).
+@available(iOS 16.1, *)
+struct DrLiveAttributes: ActivityAttributes {
+    typealias ContentState = DrListenState
+    /// The episode's slug: only for telling one recording from the next.
+    var episode: String
+}
+#endif
+
 /// The site's own blue (`ShellBrand.primary`, #2B4C7E) and the shell's deep ground.
 enum DrPalette {
     static let blue = Color(red: 0.169, green: 0.298, blue: 0.494)

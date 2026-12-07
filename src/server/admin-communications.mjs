@@ -135,7 +135,7 @@ function sendApnsToToken(deviceToken, title, body, data = {}) {
   if (!jwt || !deviceToken) return Promise.resolve({ sent: false, reason: 'APNS_NOT_CONFIGURED' })
   const topic = process.env.APNS_BUNDLE_ID || 'com.dralfailakawi.library'
   const host = process.env.APNS_ENV === 'sandbox' ? 'https://api.sandbox.push.apple.com' : 'https://api.push.apple.com'
-  const payload = JSON.stringify({ aps: { alert: { title, body }, sound: 'default', 'thread-id': 'admin' }, ...data })
+  const payload = JSON.stringify({ aps: { alert: { title, body }, sound: 'default', category: 'DRAHMAD_ALERT', 'thread-id': 'admin' }, ...data })
   return new Promise((resolve) => {
     let settled = false
     const finish = (result) => {

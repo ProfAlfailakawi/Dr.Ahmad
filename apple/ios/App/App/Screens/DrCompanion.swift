@@ -104,6 +104,8 @@ final class DrCompanion {
             attrs.keywords = ["بحث", "الفيلكاوي"]
             items.append(CSSearchableItem(uniqueIdentifier: Self.paperPrefix + p.s, domainIdentifier: Self.spotlightDomain, attributeSet: attrs))
         }
+        // Public content only (no account, no name, nothing private). Every item expires, so a stale list fades out by itself.
+        for item in items { item.expirationDate = Date().addingTimeInterval(30 * 24 * 3600) }
         // The list is replaced as a whole: what the site removed leaves Spotlight too.
         CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: [Self.spotlightDomain]) { _ in
             if !items.isEmpty { CSSearchableIndex.default().indexSearchableItems(items) { _ in } }

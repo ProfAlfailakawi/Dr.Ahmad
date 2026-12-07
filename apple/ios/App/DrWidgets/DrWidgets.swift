@@ -188,8 +188,9 @@ private enum DrLiveText {
 private struct DrLiveClock: View {
     let state: DrListenState
     var body: some View {
-        if state.playing, state.endDate > Date() {
-            Text(timerInterval: Date()...state.endDate, pauseTime: nil, countsDown: true, showsHours: state.duration >= 3600)
+        let now = Date()   // one reading of the clock: a range whose start has passed its end would trap
+        if state.playing, state.endDate > now {
+            Text(timerInterval: now...state.endDate, pauseTime: nil, countsDown: true, showsHours: state.duration >= 3600)
                 .monospacedDigit().multilineTextAlignment(.trailing).latinDigits()
         } else {
             Text(DrListenState.clock(max(0, state.duration - state.position))).monospacedDigit()

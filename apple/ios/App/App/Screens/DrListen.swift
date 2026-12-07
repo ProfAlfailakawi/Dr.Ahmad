@@ -25,6 +25,7 @@ final class DrPlayer: ObservableObject {
     private var lastSaved: Double = 0
     private var remoteReady = false
     private var interruptionObserver: NSObjectProtocol?
+    private var routeObserver: NSObjectProtocol?
 
     var source: String? { current.map { $0.source(kuwaiti: kuwaiti) } }
 
@@ -93,6 +94,14 @@ final class DrPlayer: ObservableObject {
     /// A call or another app took the audio: the screen says paused, and nothing resumes by itself.
     private func observeInterruptions() {
         guard interruptionObserver == nil else { return }
+        // Unplugged headphones (or a lost Bluetooth route) pause the audio: the screen and the card must say so too.
+        routeObserver = NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] n in
+            let lost = (n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt) == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue
+            Task { @MainActor in
+                guard let self, lost, self.isPlaying else { return }
+                self.player?.pause(); self.isPlaying = false; self.saveNow(); self.pushNowPlaying(); self.syncLive()
+            }
+        }
         interruptionObserver = NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] n in
             let began = (n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue
             Task { @MainActor in
@@ -388,6 +397,8 @@ final class DrLive {
         let all = Activity<DrLiveAttributes>.activities
         // A different recording replaces the old card instead of stacking a second one.
         let same = all.first { $0.attributes.episode == episode && $0.activityState == .active }
+        // A pause or a seek never starts a card by itself (after the end, or once the person dismissed it): only playing does.
+        guard same != nil || state.playing else { return }
         for other in all where other.id != same?.id { Task { await other.end(nil, dismissalPolicy: .immediate) } }
         if let same { Task { await same.update(content) } }
         else { _ = try? Activity.request(attributes: DrLiveAttributes(episode: episode), content: content, pushType: nil) }

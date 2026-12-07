@@ -398,6 +398,13 @@ jobs:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           NEWSLETTER_UNSUBSCRIBE_SECRET: ${{ secrets.NEWSLETTER_UNSUBSCRIBE_SECRET }}
 
+      # Google fetches a page, then its /assets/*.js minutes later. Without the
+      # previous builds' files that second fetch is 404, the page renders blank,
+      # and AdSense reports "Site down or unavailable". Keep them 14 days.
+      - name: Keep retired asset files for crawlers
+        continue-on-error: true
+        run: node scripts/carry-over-retired-assets.mjs dist
+
       - name: Deploy to Firebase Hosting live
         run: |
           printf '%s' "$FIREBASE_HOSTING_SERVICE_ACCOUNT_JSON" > "$RUNNER_TEMP/firebase-hosting-service-account.json"

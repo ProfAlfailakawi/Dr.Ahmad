@@ -13,6 +13,9 @@ enum KitContinuity {
     /// `<bundle id>.browsing`, declared in Info.plist `NSUserActivityTypes`.
     static func activityType(bundleID: String) -> String { bundleID + ".browsing" }
 
+    /// Per-app additions to the deny list (set once at launch, e.g. an app's admin pages). Empty by default.
+    nonisolated(unsafe) static var extraDeny: [String] = []
+
     /// The address that may leave this device, or nil. Same host as the app, https, no credentials, no query,
     /// and a fragment only if it looks like a route («#/journey», «#overview»). Paths that name a secret are refused.
     static func safeURL(_ url: URL?, base: URL, deny: [String] = ["token", "secret", "password", "code=", "/share/", "/s/", "/board", "#board"]) -> URL? {
@@ -25,7 +28,7 @@ enum KitContinuity {
         }
         guard let out = c.url else { return nil }
         let lowered = out.absoluteString.lowercased()
-        if deny.contains(where: { lowered.contains($0.lowercased()) }) { return nil }
+        if (deny + extraDeny).contains(where: { lowered.contains($0.lowercased()) }) { return nil }
         return out
     }
 

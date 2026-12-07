@@ -17,6 +17,8 @@ enum DrConfig {
     /// Call once at launch, before anything reads `KitConfig.current` or `KitTheme`.
     /// The blue is the shell's own (`ShellBrand.primary` #2B4C7E); surfaces, ink and the evening blue are the site's.
     static func install() {
+        // The admin pages never travel by Handoff (nor are they opened from it).
+        KitContinuity.extraDeny = ["/admin", "/mihwar"]
         KitConfig.current = KitConfig(
             appName: "د. أحمد الفيلكاوي", baseURL: baseURL,
             accentLight: "#2B4C7E", accentDark: "#84A9CA",

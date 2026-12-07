@@ -45,4 +45,11 @@ final class KitContinuityTests: XCTestCase {
         XCTAssertNotNil(items.first?.expirationDate)
         XCTAssertTrue(items.first?.attributeSet.keywords?.contains("ميزان") ?? false)
     }
+
+    func testPerAppDenyListBlocksAdminPages() {
+        KitContinuity.extraDeny = ["/admin"]
+        defer { KitContinuity.extraDeny = [] }
+        XCTAssertNil(KitContinuity.safeURL(URL(string: "https://example.web.app/admin"), base: base))
+        XCTAssertNotNil(KitContinuity.safeURL(URL(string: "https://example.web.app/papers"), base: base))
+    }
 }

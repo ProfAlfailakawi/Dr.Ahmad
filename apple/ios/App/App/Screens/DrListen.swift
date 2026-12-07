@@ -265,7 +265,7 @@ private struct EpisodeRow: View {
             VStack(alignment: .leading, spacing: 5) {
                 Text(episode.q.isEmpty ? episode.t : episode.q).font(.headline).foregroundStyle(active ? DrConfig.ember : KitTheme.textPrimary).multilineTextAlignment(.leading)
                 if !episode.q.isEmpty { Text(episode.t).font(.footnote).foregroundStyle(KitTheme.textSecondary).lineLimit(1) }
-                HStack(spacing: 8) {
+                DrAdaptiveStack(spacing: 8) {
                     if !episode.c.isEmpty { Text(episode.c).font(.caption.weight(.semibold)).foregroundStyle(KitTheme.accent) }
                     if !episode.dt.isEmpty { Text(episode.dt).font(.caption).foregroundStyle(KitTheme.textSecondary) }
                     if episode.dur > 0 { Text(DrFormat.minutes(episode.dur)).font(.caption).foregroundStyle(KitTheme.textSecondary) }

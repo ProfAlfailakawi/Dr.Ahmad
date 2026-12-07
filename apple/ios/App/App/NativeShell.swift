@@ -65,6 +65,8 @@ final class ShellModel: ObservableObject {
     /// The web dock offers quick search (admin teachers).
     @Published private(set) var canSearch = false
     @Published var pageReady = false
+    /// The page is the English site (its destinations are «/en…»): the native chrome speaks English and reads left to right.
+    @Published private(set) var english = false
     @Published var request: ShellRequest?
 
     /// Signed in as a teacher = the web app renders its dock. Before that the page is shown bare.
@@ -84,8 +86,8 @@ final class ShellModel: ObservableObject {
     }
 
     func label(for id: String) -> String {
-        if id == ShellScript.accountID { return "الحساب والإعدادات" }
-        if id == ShellScript.searchID { return "بحث سريع" }
+        if id == ShellScript.accountID { return KitConfig.say("الحساب والإعدادات", "Account and settings") }
+        if id == ShellScript.searchID { return KitConfig.say("بحث سريع", "Quick search") }
         return destinations.first { $0.id == id }?.label ?? ShellBrand.name
     }
 
@@ -115,6 +117,10 @@ final class ShellModel: ObservableObject {
                                 tab: (d["tab"] as? Bool) ?? false, group: (d["group"] as? String) ?? "")
         }
         applyTheme(dict["themePref"] as? String)
+        if !list.isEmpty {
+            let en = list.contains { $0.id == "/en" }
+            if en != english { english = en; KitConfig.english = en; DispatchQueue.main.async { UIMenuSystem.main.setNeedsRebuild() } }
+        }
         ShellContinuity.shared.pageChanged()
         ShellNotifications.shared.installIfNeeded()
         let search = (dict["search"] as? Bool) ?? false
@@ -482,6 +488,7 @@ enum ShellSymbols {
 struct ShellRoot: View {
     @ObservedObject var model: ShellModel
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var curtain = true
 
@@ -498,22 +505,22 @@ struct ShellRoot: View {
             }
             if curtain {
                 LaunchCurtain()
-                    .transition(.asymmetric(insertion: .identity,
-                                            removal: .opacity.combined(with: .scale(scale: 1.08))))
+                    .transition(reduceMotion ? .opacity : .asymmetric(insertion: .identity,
+                                                                     removal: .opacity.combined(with: .scale(scale: 1.08))))
                     .zIndex(1)
             }
         }
         .onReceive(model.$pageReady) { ready in if ready { lift(after: 0.35) } }
         .onAppear { lift(after: 15) }   // never hold the page hostage
         .tint(Color("ShellAccent"))
-        .environment(\.layoutDirection, .rightToLeft)
-        .environment(\.locale, Locale(identifier: "ar"))
+        .environment(\.layoutDirection, model.english ? .leftToRight : .rightToLeft)
+        .environment(\.locale, Locale(identifier: model.english ? "en" : "ar-u-nu-latn"))
     }
 
     private func lift(after delay: Double) {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
             guard curtain else { return }
-            withAnimation(.spring(response: 0.6, dampingFraction: 0.9)) { curtain = false }
+            withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.6, dampingFraction: 0.9)) { curtain = false }
         }
     }
 }
@@ -554,7 +561,7 @@ struct TabsShell: View {
                     .badge(item.badge)
             }
             MoreView(model: model, path: $morePath)
-                .tabItem { Label("المزيد", systemImage: ShellSymbols.symbol(for: ShellScript.moreID)) }
+                .tabItem { Label(KitConfig.say("المزيد", "More"), systemImage: ShellSymbols.symbol(for: ShellScript.moreID)) }
                 .tag(ShellScript.moreID)
                 .badge(model.moreItems.reduce(0) { $0 + $1.badge })
         }
@@ -607,19 +614,19 @@ struct MoreView: View {
                 if model.canSearch {
                     Section {
                         NavigationLink(value: ShellScript.searchID) {
-                            ShellRow(item: ShellNavItem(id: ShellScript.searchID, label: "بحث سريع", badge: 0))
+                            ShellRow(item: ShellNavItem(id: ShellScript.searchID, label: KitConfig.say("بحث سريع", "Quick search"), badge: 0))
                         }
                     }
                 }
                 Section {
                     NavigationLink(value: ShellScript.accountID) {
-                        ShellRow(item: ShellNavItem(id: ShellScript.accountID, label: "الحساب والإعدادات", badge: 0), neutral: true)
+                        ShellRow(item: ShellNavItem(id: ShellScript.accountID, label: KitConfig.say("الحساب والإعدادات", "Account and settings"), badge: 0), neutral: true)
                     }
                 } footer: {
-                    Text("مساحتي والإعدادات — كما في الموقع.")
+                    Text(KitConfig.say("مساحتي والإعدادات — كما في الموقع.", "My space and settings, as on the site."))
                 }
             }
-            .navigationTitle("المزيد")
+            .navigationTitle(KitConfig.say("المزيد", "More"))
             .navigationDestination(for: String.self) { id in
                 DrContent(model: model, id: id, placement: .stack, stopsAtBottomBar: true, embedded: true)
                     .navigationTitle(DrScreen.screen(for: id) == nil ? model.label(for: id) : "")
@@ -650,7 +657,7 @@ struct ShellRow: View {
                     .padding(.horizontal, 7).padding(.vertical, 2)
                     .background(Capsule().fill(Color.accentColor))
                     .foregroundStyle(.white)
-                    .accessibilityLabel("\(item.badge) جديدة")
+                    .accessibilityLabel(KitConfig.say("\(item.badge) جديدة", "\(item.badge) new"))
             }
         }
     }
@@ -661,7 +668,7 @@ struct SidebarButton: View {
     let action: () -> Void
     var body: some View {
         Button(action: { selectionHaptic(); action() }) {
-            Image(systemName: "sidebar.right")
+            Image(systemName: "sidebar.leading")
                 .font(.system(size: 18, weight: .semibold))
                 .frame(width: 48, height: 48)
         }
@@ -669,8 +676,8 @@ struct SidebarButton: View {
         .foregroundStyle(Color("ShellAccent"))
         .modifier(GlassCircle())
         .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
-        .accessibilityLabel("القائمة")
-        .accessibilityHint("يُظهر الشريط الجانبي بكل الصفحات")
+        .accessibilityLabel(KitConfig.say("القائمة", "Menu"))
+        .accessibilityHint(KitConfig.say("يُظهر الشريط الجانبي بكل الصفحات", "Shows the sidebar with all pages"))
     }
 }
 
@@ -687,6 +694,7 @@ private struct GlassCircle: ViewModifier {
 /// iPad, Mac and Duo open: a sidebar with every destination.
 struct SplitShell: View {
     @ObservedObject var model: ShellModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var visibility: NavigationSplitViewVisibility = .all
     @State private var hingeSidebarWidth: CGFloat?
     @State private var width: CGFloat = 0
@@ -707,7 +715,7 @@ struct SplitShell: View {
                     }
                 }
                 Section {
-                    ShellRow(item: ShellNavItem(id: ShellScript.accountID, label: "الحساب والإعدادات", badge: 0), neutral: true)
+                    ShellRow(item: ShellNavItem(id: ShellScript.accountID, label: KitConfig.say("الحساب والإعدادات", "Account and settings"), badge: 0), neutral: true)
                         .tag(Optional(ShellScript.accountID))
                 }
             }
@@ -716,7 +724,7 @@ struct SplitShell: View {
                 if model.canSearch {
                     ToolbarItem(placement: .primaryAction) {
                         Button { model.openSearch() } label: { Image(systemName: "magnifyingglass") }
-                            .accessibilityLabel("بحث سريع")
+                            .accessibilityLabel(KitConfig.say("بحث سريع", "Quick search"))
                     }
                 }
             }
@@ -728,9 +736,9 @@ struct SplitShell: View {
                 .toolbar(.hidden, for: .navigationBar)
                 .overlay(alignment: .bottom) {
                     if visibility == .detailOnly {
-                        SidebarButton { withAnimation(.easeInOut(duration: 0.25)) { visibility = .all } }
+                        SidebarButton { withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) { visibility = .all } }
                             .padding(16)
-                            .transition(.scale.combined(with: .opacity))
+                            .transition(reduceMotion ? .opacity : .scale.combined(with: .opacity))
                     }
                 }
         }
@@ -765,7 +773,7 @@ struct SplitShell: View {
         if id != ShellScript.accountID && id == model.active { return }
         selectionHaptic()
         model.openDestination(id)
-        if overlaysPage { withAnimation(.easeInOut(duration: 0.25)) { visibility = .detailOnly } }
+        if overlaysPage { withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) { visibility = .detailOnly } }
     }
 }
 
@@ -866,13 +874,13 @@ enum ShellMenu {
         }
         var tools: [UIMenuElement] = []
         if model.canSearch {
-            tools.append(UIKeyCommand(title: "بحث سريع", image: UIImage(systemName: "magnifyingglass"),
+            tools.append(UIKeyCommand(title: KitConfig.say("بحث سريع", "Quick search"), image: UIImage(systemName: "magnifyingglass"),
                                       action: #selector(AppDelegate.shellOpen(_:)), input: "k",
                                       modifierFlags: .command, propertyList: ShellScript.searchID))
         }
-        tools.append(UICommand(title: "الحساب والإعدادات", image: UIImage(systemName: "person.crop.circle"),
+        tools.append(UICommand(title: KitConfig.say("الحساب والإعدادات", "Account and settings"), image: UIImage(systemName: "person.crop.circle"),
                                action: #selector(AppDelegate.shellOpen(_:)), propertyList: ShellScript.accountID))
-        let menu = UIMenu(title: "انتقال", identifier: identifier, children: [
+        let menu = UIMenu(title: KitConfig.say("انتقال", "Go"), identifier: identifier, children: [
             UIMenu(options: .displayInline, children: items),
             UIMenu(options: .displayInline, children: tools)
         ])

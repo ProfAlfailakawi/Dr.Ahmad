@@ -3,6 +3,20 @@ import PassKit
 
 // MARK: - Shared pieces
 
+/// A row that stacks under the accessibility text sizes: side by side while the type is ordinary,
+/// one under the other when it is large, so nothing is cut off or squeezed.
+struct DrAdaptiveStack<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var size
+    var spacing: CGFloat = 8
+    @ViewBuilder var content: () -> Content
+    var body: some View {
+        let layout = size.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: spacing))
+            : AnyLayout(HStackLayout(spacing: spacing))
+        layout { content() }
+    }
+}
+
 private struct DrCategoryChips: View {
     let all: [String]
     @Binding var selection: String?
@@ -108,11 +122,11 @@ private struct ArticleRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(article.t).font(.headline).foregroundStyle(KitTheme.textPrimary).multilineTextAlignment(.leading)
+                Text(article.t).font(.system(.headline, design: .serif)).foregroundStyle(KitTheme.textPrimary).multilineTextAlignment(.leading)
                 if !article.e.isEmpty {
                     Text(article.e).font(.subheadline).foregroundStyle(KitTheme.textSecondary).lineLimit(2).multilineTextAlignment(.leading)
                 }
-                HStack(spacing: 8) {
+                DrAdaptiveStack(spacing: 8) {
                     if !article.c.isEmpty { Text(article.c).font(.caption.weight(.semibold)).foregroundStyle(KitTheme.accent) }
                     if !article.dt.isEmpty { Text(article.dt).font(.caption).foregroundStyle(KitTheme.textSecondary) }
                 }
@@ -300,7 +314,7 @@ private struct BookDetail: View {
     @ViewBuilder
     private func fact(_ title: String, _ value: String, ltr: Bool = false) -> some View {
         if !value.isEmpty {
-            HStack {
+            DrAdaptiveStack(spacing: 4) {
                 Text(title).foregroundStyle(KitTheme.textSecondary)
                 Spacer()
                 Text(value).foregroundStyle(KitTheme.textPrimary).environment(\.layoutDirection, ltr ? .leftToRight : .rightToLeft)
@@ -327,7 +341,7 @@ private struct PaperRow: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(paper.t).font(.headline).foregroundStyle(KitTheme.textPrimary).lineLimit(4).multilineTextAlignment(.leading)
             if !paper.j.isEmpty { Text(paper.j).font(.footnote).foregroundStyle(KitTheme.textSecondary).lineLimit(2) }
-            HStack(spacing: 8) {
+            DrAdaptiveStack(spacing: 8) {
                 if !paper.y.isEmpty { KitChip(text: paper.y) }
                 if !paper.meta.isEmpty { Text(paper.meta).font(.caption).foregroundStyle(KitTheme.textSecondary).lineLimit(1) }
             }
@@ -345,7 +359,7 @@ private struct PaperDetail: View {
             VStack(alignment: .leading, spacing: KitTheme.Space.l) {
                 Text(paper.t).font(.title3.weight(.bold)).foregroundStyle(KitTheme.textPrimary).environment(\.layoutDirection, .leftToRight).frame(maxWidth: .infinity, alignment: .leading)
                 if !paper.ar.isEmpty { Text(paper.ar).font(.headline).foregroundStyle(KitTheme.textSecondary) }
-                HStack(spacing: 8) {
+                DrAdaptiveStack(spacing: 8) {
                     if !paper.y.isEmpty { KitChip(text: paper.y, filled: true) }
                     if !paper.meta.isEmpty { Text(paper.meta).font(.footnote).foregroundStyle(KitTheme.textSecondary) }
                 }
@@ -552,7 +566,7 @@ struct CardScreen: View {
                 .frame(maxWidth: .infinity).padding(28)
                 .background(DrPalette.field, in: RoundedRectangle(cornerRadius: KitTheme.Radius.l, style: .continuous))
                 .accessibilityElement(children: .combine)
-                HStack(spacing: 10) {
+                DrAdaptiveStack(spacing: 10) {
                     cardButton("حفظ جهة الاتصال", "person.crop.circle.badge.plus", key: "vcf") { await saveContact() }
                     if PKAddPassesViewController.canAddPasses() { cardButton("إضافة إلى Wallet", "wallet.pass", key: "wallet") { await addToWallet() } }
                 }

@@ -1,6 +1,9 @@
 import SwiftUI
 import AVFoundation
 import MediaPlayer
+#if canImport(ActivityKit)
+import ActivityKit
+#endif
 
 // MARK: - The player (recordings only: no speech synthesis anywhere)
 
@@ -22,6 +25,7 @@ final class DrPlayer: ObservableObject {
     private var lastSaved: Double = 0
     private var remoteReady = false
     private var interruptionObserver: NSObjectProtocol?
+    private var routeObserver: NSObjectProtocol?
 
     var source: String? { current.map { $0.source(kuwaiti: kuwaiti) } }
 
@@ -36,7 +40,7 @@ final class DrPlayer: ObservableObject {
         guard allowed, let url = resolved else {
             // Say so on screen instead of doing nothing.
             stopObserving(); current = episode; self.kuwaiti = kuwaiti; position = 0; duration = Double(episode.dur)
-            failed = true; isPlaying = false; return
+            failed = true; isPlaying = false; DrLive.shared.end(); return
         }
         stopObserving()
         saveNow()
@@ -53,11 +57,12 @@ final class DrPlayer: ObservableObject {
         statusObserver = item.observe(\.status, options: [.new]) { [weak self] item, _ in
             Task { @MainActor in
                 guard let self else { return }
-                if item.status == .failed { self.failed = true; self.isPlaying = false }
+                if item.status == .failed { self.failed = true; self.isPlaying = false; DrLive.shared.end() }
                 if item.status == .readyToPlay {
                     let d = item.duration.seconds
                     if d.isFinite, d > 0 { self.duration = d }
                     self.pushNowPlaying()
+                    self.syncLive()
                 }
             }
         }
@@ -75,6 +80,7 @@ final class DrPlayer: ObservableObject {
                 self.isPlaying = false; self.position = 0
                 if let s = self.source { DrNative.shared.saveAudioPosition(s, seconds: 0) }
                 self.pushNowPlaying()
+                DrLive.shared.end()
             }
         }
         if let r = resumeAt, r > 0 { p.seek(to: CMTime(seconds: r, preferredTimescale: 600)) }
@@ -82,16 +88,25 @@ final class DrPlayer: ObservableObject {
         setupRemote()
         observeInterruptions()
         pushNowPlaying()
+        syncLive()
     }
 
     /// A call or another app took the audio: the screen says paused, and nothing resumes by itself.
     private func observeInterruptions() {
         guard interruptionObserver == nil else { return }
+        // Unplugged headphones (or a lost Bluetooth route) pause the audio: the screen and the card must say so too.
+        routeObserver = NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] n in
+            let lost = (n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt) == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue
+            Task { @MainActor in
+                guard let self, lost, self.isPlaying else { return }
+                self.player?.pause(); self.isPlaying = false; self.saveNow(); self.pushNowPlaying(); self.syncLive()
+            }
+        }
         interruptionObserver = NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] n in
             let began = (n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue
             Task { @MainActor in
                 guard let self, began, self.isPlaying else { return }
-                self.player?.pause(); self.isPlaying = false; self.saveNow(); self.pushNowPlaying()
+                self.player?.pause(); self.isPlaying = false; self.saveNow(); self.pushNowPlaying(); self.syncLive()
             }
         }
     }
@@ -106,6 +121,7 @@ final class DrPlayer: ObservableObject {
             p.play(); isPlaying = true
         }
         pushNowPlaying()
+        syncLive()
     }
 
     func seek(to seconds: Double) {
@@ -113,6 +129,7 @@ final class DrPlayer: ObservableObject {
         position = target
         player?.seek(to: CMTime(seconds: target, preferredTimescale: 600))
         pushNowPlaying()
+        syncLive()
     }
 
     func skip(_ delta: Double) { seek(to: position + delta) }
@@ -121,6 +138,7 @@ final class DrPlayer: ObservableObject {
         saveNow(); stopObserving(); player?.pause(); player = nil
         current = nil; isPlaying = false; position = 0
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+        DrLive.shared.end()
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
@@ -134,6 +152,15 @@ final class DrPlayer: ObservableObject {
         if let t = timeObserver { player?.removeTimeObserver(t); timeObserver = nil }
         if let e = endObserver { NotificationCenter.default.removeObserver(e); endObserver = nil }
         statusObserver = nil
+    }
+
+    /// The Lock Screen / Dynamic Island card follows the player at the moments the person (or the system) changes it: a start,
+    /// a pause, a seek, an interruption. Its own clock and bar run by themselves in between, so nothing is sent every half second.
+    private func syncLive() {
+        guard let e = current, !failed, duration > 0 else { DrLive.shared.end(); return }
+        DrLive.shared.sync(DrListenState(title: DrListenState.shortTitle(e.q.isEmpty ? e.t : e.q), kuwaiti: kuwaiti,
+                                         duration: duration, position: position, playing: isPlaying, english: KitConfig.english),
+                           episode: e.s)
     }
 
     private func pushNowPlaying() {
@@ -351,4 +378,38 @@ struct NowPlayingSheet: View {
         }
         .presentationDetents([.large])
     }
+}
+
+// MARK: - Live Activity (Lock Screen and Dynamic Island)
+
+/// Starts, updates and ends the one Live Activity of the listening player, locally (no push, no server, no App Group).
+/// It exists only while a recording is loaded and has not ended; it carries the episode's public title and the progress, never speech.
+@MainActor
+final class DrLive {
+    static let shared = DrLive()
+
+    /// The person's own switch is the system's (Settings > this app > Live Activities); `areActivitiesEnabled` reads it.
+    #if canImport(ActivityKit)
+    func sync(_ state: DrListenState, episode: String) {
+        guard #available(iOS 16.2, *) else { return }
+        guard state.isLive(), ActivityAuthorizationInfo().areActivitiesEnabled else { end(); return }
+        let content = ActivityContent(state: state, staleDate: state.staleDate)
+        let all = Activity<DrLiveAttributes>.activities
+        // A different recording replaces the old card instead of stacking a second one.
+        let same = all.first { $0.attributes.episode == episode && $0.activityState == .active }
+        // A pause or a seek never starts a card by itself (after the end, or once the person dismissed it): only playing does.
+        guard same != nil || state.playing else { return }
+        for other in all where other.id != same?.id { Task { await other.end(nil, dismissalPolicy: .immediate) } }
+        if let same { Task { await same.update(content) } }
+        else { _ = try? Activity.request(attributes: DrLiveAttributes(episode: episode), content: content, pushType: nil) }
+    }
+
+    func end() {
+        guard #available(iOS 16.2, *) else { return }
+        for a in Activity<DrLiveAttributes>.activities { Task { await a.end(nil, dismissalPolicy: .immediate) } }
+    }
+    #else
+    func sync(_ state: DrListenState, episode: String) {}
+    func end() {}
+    #endif
 }

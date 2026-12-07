@@ -28,6 +28,8 @@ final class DrCompanion {
     // MARK: A new reading
 
     func update(from s: DrSnapshot) {
+        // A Live Activity left by a run that was killed while a recording played: nothing is playing now, so it goes.
+        if DrPlayer.shared.current == nil { DrLive.shared.end() }
         let pool = s.articles.sorted { $0.d > $1.d }.prefix(60).map {
             DrBriefing.Item(id: $0.s, title: $0.t, category: $0.c, date: $0.dt)
         }

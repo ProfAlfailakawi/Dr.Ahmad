@@ -1,0 +1,554 @@
+#!/usr/bin/env python3
+"""Builds the four profile documents (general, academic, training, media) as print-ready
+HTML from the site's own data (src/data.ts, research-papers.ts, fonts, portrait, covers).
+
+  pip install segno
+  python scripts/cv-kit/build.py [out_dir] [general academic training media]
+
+Then print each HTML to PDF (A4, no margins, backgrounds on), e.g.
+  "Google Chrome" --headless --no-pdf-header-footer --print-to-pdf=cv.pdf file:///.../academic.html
+and copy the results to files/: cv.pdf, Dr-Ahmad-Profile.pdf, Dr-Ahmad-Training-Profile.pdf,
+Dr-Ahmad-Media-Kit.pdf.
+"""
+import re, math, random, html, sys, pathlib
+import segno
+
+SITE = pathlib.Path(__file__).resolve().parents[2]
+OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 and pathlib.Path(sys.argv[1]).is_dir() else pathlib.Path(__file__).parent / 'out'; OUT.mkdir(exist_ok=True)
+e = html.escape
+
+# ---------------------------------------------------------------- data
+data_ts = (SITE / 'src/data.ts').read_text()
+papers_ts = (SITE / 'src/data/research-papers.ts').read_text()
+
+def field(block, name):
+    m = re.search(name + r":\s*(?:'((?:[^'\\]|\\.)*)'|\"((?:[^\"\\]|\\.)*)\")", block)
+    return (m.group(1) or m.group(2) or '').replace("\\'", "'") if m else ''
+
+papers = []
+for block in re.split(r"\n  \{\n", papers_ts.split('export const researchPapers')[1])[1:]:
+    t = field(block, 'title')
+    if not t:
+        continue
+    j = field(block, 'journal')
+    y = field(block, 'year') or (re.findall(r'(20\d\d)', j) or [''])[-1]
+    papers.append(dict(title=t, ar=field(block, 'titleAr'), journal=j, year=y, doi=field(block, 'doi')))
+papers.sort(key=lambda p: p['year'], reverse=True)
+
+books = []
+for m in re.finditer(r"\{ slug: '([^']+)',[^\n]*title: '([^']+)'.*?year: '(\d+)'.*?pageCount: '(\d+)'", data_ts, re.S):
+    books.append(dict(slug=m.group(1), title=m.group(2), year=m.group(3), pages=m.group(4)))
+books = books[:9]
+
+media = []
+for line in data_ts.split('export const media = [')[1].split(']')[0].splitlines():
+    if 'program:' in line:
+        media.append(dict(channel=field(line, 'channel'), program=field(line, 'program'),
+                          date=field(line, 'date'), topics=field(line, 'topics'), iso=field(line, 'iso')))
+media.sort(key=lambda m: m['iso'], reverse=True)
+
+article_isos = re.findall(r"iso: '(\d{4})-(\d{2})-(\d{2})'", data_ts.split('export const articles = [')[1].split('export const articleCats')[0])
+N_ART, N_BOOK, N_PAPER, N_CERT = len(article_isos), len(books), len(papers), 188
+
+# ---------------------------------------------------------------- assets
+logo_svg = (SITE / 'public/logo.svg').read_text()
+logo_svg = re.sub(r'<title>.*?</title>', '', logo_svg)
+PORTRAIT = (SITE / 'public/portrait.jpg').as_uri()
+FONTS = (SITE / 'public/fonts').as_uri()
+def cover_uri(slug):
+    for name in (f'{slug}-480w.webp', f'{slug}.webp'):
+        p = SITE / 'covers' / name
+        if p.exists():
+            return p.as_uri()
+    return ''
+
+def qr(url, dark='#15161A'):
+    import io
+    buf = io.BytesIO()
+    segno.make(url, error='m').save(buf, kind='svg', dark=dark, light=None, border=0, xmldecl=False, svgns=True, scale=1, omitsize=True)
+    return buf.getvalue().decode()
+
+CARD_URL = 'https://dr-alfailakawi.com/card'
+CLIP = (pathlib.Path(__file__).parent / 'appclip-gold.png').as_uri()
+
+# ---------------------------------------------------------------- the signature: knowledge fingerprint
+def fingerprint(size=1000, tint='#D6B78F', faint=.16, seed=7):
+    rnd = random.Random(seed)
+    c = size / 2
+    years = list(range(2015, 2027))
+    r0, r1 = size * .13, size * .49
+    step = (r1 - r0) / (len(years) - 1)
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" class="fp">']
+    for i, y in enumerate(years):
+        r = r0 + i * step
+        out.append(f'<circle cx="{c}" cy="{c}" r="{r:.1f}" fill="none" stroke="{tint}" stroke-opacity="{faint if i % 3 else faint*1.9:.2f}" stroke-width="{1.1 if i % 3 else 1.6}"/>')
+    for (y, m, d) in article_isos:
+        if int(y) not in years:
+            continue
+        r = r0 + years.index(int(y)) * step
+        a = ((int(m) - 1) + (int(d) - 1) / 31) / 12 * 2 * math.pi - math.pi / 2
+        out.append(f'<circle cx="{c + r*math.cos(a):.1f}" cy="{c + r*math.sin(a):.1f}" r="{size*.0042:.1f}" fill="{tint}" fill-opacity=".92"/>')
+    for p in papers:
+        if not p['year'].isdigit() or int(p['year']) not in years:
+            continue
+        r = r0 + years.index(int(p['year'])) * step
+        a = rnd.uniform(0, 2 * math.pi)
+        out.append(f'<circle cx="{c + r*math.cos(a):.1f}" cy="{c + r*math.sin(a):.1f}" r="{size*.0095:.1f}" fill="none" stroke="#ECEAE4" stroke-opacity=".85" stroke-width="1.6"/>')
+    for b in books:
+        r = r0 + years.index(int(b['year'])) * step
+        a = rnd.uniform(0, 2 * math.pi)
+        s = size * .014
+        x, yv = c + r * math.cos(a), c + r * math.sin(a)
+        out.append(f'<rect x="{x - s/2:.1f}" y="{yv - s/2:.1f}" width="{s:.1f}" height="{s:.1f}" fill="{tint}" transform="rotate(45 {x:.1f} {yv:.1f})"/>')
+    out.append('</svg>')
+    return ''.join(out)
+
+# ---------------------------------------------------------------- css
+CSS = """
+@font-face{font-family:'Messiri';src:url('%(F)s/el-messiri-400.woff2') format('woff2');font-weight:400}
+@font-face{font-family:'Messiri';src:url('%(F)s/el-messiri-700.woff2') format('woff2');font-weight:700}
+@font-face{font-family:'Taj';src:url('%(F)s/tajawal-Iurf6YBj_oCad4k1l5qjHrRpiZtK6GwN9w.woff2') format('woff2');font-weight:300;unicode-range:U+0600-06FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F}
+@font-face{font-family:'Taj';src:url('%(F)s/tajawal-Iura6YBj_oCad4k1nzSBC5xLhLFw4Q.woff2') format('woff2');font-weight:400;unicode-range:U+0600-06FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F}
+@font-face{font-family:'Taj';src:url('%(F)s/tajawal-Iurf6YBj_oCad4k1l8KiHrRpiZtK6GwN9w.woff2') format('woff2');font-weight:500;unicode-range:U+0600-06FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F}
+@font-face{font-family:'Taj';src:url('%(F)s/tajawal-Iurf6YBj_oCad4k1l5qjHrFpiZtK6Gw.woff2') format('woff2');font-weight:300}
+@font-face{font-family:'Taj';src:url('%(F)s/tajawal-Iura6YBj_oCad4k1nzGBC5xLhLE.woff2') format('woff2');font-weight:400}
+@font-face{font-family:'Taj';src:url('%(F)s/tajawal-Iurf6YBj_oCad4k1l8KiHrFpiZtK6Gw.woff2') format('woff2');font-weight:500}
+@page{size:210mm 297mm;margin:0}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{font-family:'Taj',sans-serif;font-size:10.4pt;line-height:1.75;color:var(--ink);
+  --night:#0F1115;--night2:#171A1F;--ivory:#FCFCFA;--wash:#F3F1EB;--ink:#15161A;--soft:#4E545E;
+  --gold:#D6B78F;--ember:#8F5A28;--hair:rgba(21,22,26,.12);--hairD:rgba(236,234,228,.16)}
+.page{width:210mm;height:297mm;position:relative;overflow:hidden;page-break-after:always;break-after:page}
+.page:last-child{page-break-after:auto;break-after:auto}
+.en{font-family:'Taj',sans-serif;direction:ltr;unicode-bidi:isolate}
+.caps{font-size:6.6pt;letter-spacing:.34em;text-transform:uppercase;direction:ltr;unicode-bidi:isolate;font-weight:500}
+h1,h2,h3,.disp{font-family:'Messiri',serif;font-weight:700;line-height:1.25}
+
+/* ---------- dark pages ---------- */
+.dark{background:var(--night);color:#ECEAE4}
+.dark::before{content:'';position:absolute;inset:0;background:
+  radial-gradient(120mm 120mm at 30%% 42%%,rgba(214,183,143,.13),transparent 70%%),
+  radial-gradient(160mm 120mm at 100%% 100%%,rgba(132,169,202,.07),transparent 70%%)}
+.fp{position:absolute;display:block}
+.scrim{position:absolute;inset:0;background:
+  linear-gradient(270deg,rgba(15,17,21,.9) 0%%,rgba(15,17,21,.86) 44%%,rgba(15,17,21,0) 62%%),
+  linear-gradient(0deg,rgba(15,17,21,.94) 0%%,rgba(15,17,21,.9) 36%%,rgba(15,17,21,0) 47%%)}
+.scrim.end{background:linear-gradient(270deg,rgba(15,17,21,.98) 0%%,rgba(15,17,21,.95) 62%%,rgba(15,17,21,0) 86%%)}
+.frame{position:absolute;inset:9mm;border:.25mm solid var(--hairD);pointer-events:none}
+.frame::before,.frame::after{content:'';position:absolute;width:9mm;height:9mm;border:.45mm solid var(--tint)}
+.frame::before{top:-.25mm;right:-.25mm;border-left:0;border-bottom:0}
+.frame::after{bottom:-.25mm;left:-.25mm;border-right:0;border-top:0}
+
+.cv-top{position:absolute;top:17mm;left:18mm;right:18mm;display:flex;justify-content:space-between;align-items:center}
+.cv-top .logo{width:21mm;color:#ECEAE4}
+.cv-top .caps{color:var(--tint)}
+.arch{position:absolute;left:19mm;top:47mm;width:86mm;height:124mm;border-radius:43mm 43mm 3mm 3mm;overflow:hidden;
+  box-shadow:0 0 0 .3mm rgba(214,183,143,.55),0 18mm 30mm -12mm rgba(0,0,0,.7)}
+.arch img{width:100%%;height:100%%;object-fit:cover;object-position:50%% 12%%;display:block}
+.arch::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 62%%,rgba(15,17,21,.55))}
+.arch-line{position:absolute;left:15mm;top:43mm;width:94mm;height:132mm;border-radius:47mm 47mm 5mm 5mm;border:.25mm solid rgba(214,183,143,.35)}
+.cv-name{position:absolute;right:18mm;top:58mm;width:80mm;text-align:right}
+.cv-name .caps{color:var(--tint);display:block;margin-bottom:5mm;text-align:right}
+.cv-name h1{font-size:30pt;line-height:1.12;color:#F4F1EA;white-space:nowrap}
+.cv-name h1 b{display:block;color:var(--gold);font-size:52pt;line-height:1.15}
+.cv-name .role{margin-top:6mm;font-size:11pt;color:#C4C7CC;line-height:1.7}
+.cv-name .rule{width:22mm;height:.4mm;background:var(--tint);margin:7mm 0 6mm}
+.cv-name .quote{font-family:'Messiri',serif;font-size:17pt;line-height:1.5;color:#ECEAE4}
+.cv-name .quote em{font-style:normal;color:var(--gold)}
+.cv-kind{position:absolute;right:18mm;left:18mm;top:190mm;display:flex;align-items:flex-end;justify-content:space-between;
+  border-top:.25mm solid var(--hairD);padding-top:7mm}
+.cv-kind h2{font-size:30pt;color:#F4F1EA}
+.cv-kind p{color:#C4C7CC;font-size:10.5pt;max-width:92mm;margin-top:1mm}
+.cv-kind .no{font-family:'Messiri',serif;font-size:60pt;line-height:.8;color:transparent;-webkit-text-stroke:.3mm var(--tint);direction:ltr}
+.cv-stats{position:absolute;right:18mm;left:18mm;bottom:19mm;display:grid;grid-template-columns:repeat(4,1fr);border-top:.25mm solid var(--hairD)}
+.cv-stats div{padding:5mm 0 0 0;border-inline-start:.25mm solid var(--hairD);padding-inline-start:5mm}
+.cv-stats div:first-child{border:0;padding-inline-start:0}
+.cv-stats b{font-family:'Messiri',serif;font-size:27pt;line-height:1;color:var(--gold);display:block;direction:ltr;text-align:right}
+.cv-stats span{font-size:8.6pt;color:#C4C7CC}
+
+/* ---------- light pages ---------- */
+.light{background:var(--ivory);padding:17mm 18mm 20mm}
+.light::after{content:'';position:absolute;top:0;right:0;width:3.2mm;height:100%%;background:var(--night)}
+.light .edge{position:absolute;top:0;right:0;width:3.2mm;height:46mm;background:var(--tintL)}
+.hd{display:flex;align-items:center;justify-content:space-between;padding-bottom:4.5mm;border-bottom:.25mm solid var(--hair)}
+.hd .logo{width:13mm;color:var(--ink)}
+.hd .who{display:flex;align-items:center;gap:4mm;font-size:8.4pt;color:var(--soft)}
+.hd .pg{font-family:'Messiri',serif;font-size:19pt;color:var(--tintL);direction:ltr;line-height:1}
+.ft{position:absolute;left:18mm;right:18mm;bottom:9.5mm;display:flex;justify-content:space-between;align-items:center;
+  border-top:.25mm solid var(--hair);padding-top:3mm;font-size:7.4pt;color:var(--soft)}
+.ft .caps{font-size:6pt;color:var(--soft)}
+.sec{margin-top:8.5mm}
+.sec-h{display:flex;align-items:baseline;gap:4mm;margin-bottom:4.5mm}
+.sec-h .n{font-family:'Messiri',serif;font-size:10pt;color:var(--tintL);direction:ltr;border:.25mm solid var(--tintL);border-radius:99mm;width:8mm;height:8mm;display:inline-flex;align-items:center;justify-content:center;flex:none;transform:translateY(-.6mm)}
+.sec-h h2{font-size:19pt;color:var(--ink)}
+.sec-h .caps{color:var(--soft);margin-inline-start:auto}
+.cols2 .sec-h .caps{display:none}
+.cols2 .sec-h h2{font-size:16.5pt}
+.tight .sec{margin-top:6.2mm}
+.tight .li li{padding:1.25mm 5mm 1.25mm 0;font-size:9.1pt}
+.tight .li li::before{top:3.6mm}
+.tight .card{padding:3.4mm 4mm}
+.tight .card p{font-size:8.4pt;line-height:1.55}
+.tight .card h3{font-size:10.6pt}
+.tight .lead{font-size:11.6pt;line-height:1.85}
+.tight .topic{padding:3.1mm 0}
+.tight .topic .n{font-size:23pt}
+.tight .topic h3{font-size:13pt}
+.tight .row{padding:2.2mm 0}
+.tight .band{padding:5.5mm 8mm}
+.tight .nums b{font-size:27pt}
+.lead{font-size:12.4pt;line-height:1.95;color:var(--ink)}
+.lead b,.hl{color:var(--tintL);font-weight:500}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:8mm}
+.cols3{display:grid;grid-template-columns:repeat(3,1fr);gap:5mm}
+.cols4{display:grid;grid-template-columns:repeat(4,1fr);gap:4mm}
+.band{background:var(--night);color:#ECEAE4;border-radius:3mm;padding:7mm 8mm;position:relative;overflow:hidden}
+.band .fp{opacity:.9}
+.nums{display:grid;grid-template-columns:repeat(4,1fr);position:relative}
+.nums div{padding-inline-start:6mm;border-inline-start:.25mm solid var(--hairD)}
+.nums div:first-child{padding-inline-start:0;border:0}
+.nums b{font-family:'Messiri',serif;font-size:31pt;line-height:1.05;color:var(--gold);display:block;direction:ltr;text-align:right}
+.nums span{font-size:8.8pt;color:#C4C7CC}
+.tl{position:relative;padding-inline-start:7mm}
+.tl::before{content:'';position:absolute;top:2mm;bottom:2mm;right:1.4mm;width:.25mm;background:var(--hair)}
+.tl .it{position:relative;margin-bottom:4.6mm}
+.tl .it:last-child{margin-bottom:0}
+.tl .it::before{content:'';position:absolute;right:-7mm;top:2.1mm;width:3mm;height:3mm;border-radius:50%%;background:var(--ivory);border:.45mm solid var(--tintL)}
+.tl h3{font-size:12pt;font-weight:700}
+.tl p{font-size:9.4pt;color:var(--soft);line-height:1.6}
+.tl .tag{display:inline-block;font-size:7.6pt;color:var(--tintL);background:var(--wash);border-radius:99mm;padding:.2mm 2.6mm;margin-top:1mm}
+.card{border:.25mm solid var(--hair);border-radius:2.6mm;padding:4.6mm 5mm;background:#fff}
+.card h3{font-size:11.6pt;margin-bottom:1mm}
+.card p{font-size:9pt;color:var(--soft);line-height:1.65}
+.card .k{font-size:6.2pt;letter-spacing:.3em;color:var(--tintL);direction:ltr;display:block;text-align:right;margin-bottom:1.6mm;font-weight:500}
+.card.top{border-top:.7mm solid var(--tintL)}
+.chips{display:flex;flex-wrap:wrap;gap:2mm}
+.chips span{border:.25mm solid var(--hair);border-radius:99mm;padding:.7mm 3.6mm;font-size:8.8pt;background:#fff}
+.chips.solid span{background:var(--night);color:#ECEAE4;border-color:var(--night)}
+.li{list-style:none}
+.li li{position:relative;padding:1.7mm 5mm 1.7mm 0;border-bottom:.25mm solid var(--hair);font-size:9.6pt;line-height:1.6}
+.li li:last-child{border:0}
+.li li::before{content:'';position:absolute;right:0;top:4.2mm;width:1.8mm;height:1.8mm;background:var(--tintL);transform:rotate(45deg)}
+.li li small{color:var(--soft);font-size:8.4pt}
+.pub{display:grid;grid-template-columns:13mm 1fr;gap:4mm;padding:2.9mm 0;border-bottom:.25mm solid var(--hair);break-inside:avoid}
+.pub:last-child{border:0}
+.pub .y{font-family:'Messiri',serif;font-size:13pt;color:var(--tintL);direction:ltr;text-align:right;line-height:1.3}
+.pub h3{font-family:'Taj';font-weight:500;font-size:9.5pt;line-height:1.55}
+.pub h3.en{text-align:left;font-size:9pt}
+.pub p{font-size:7.9pt;color:var(--soft);line-height:1.5}
+.pub p.en,.pub p .en{text-align:left}
+.shelf{display:grid;grid-template-columns:repeat(9,1fr);gap:2.6mm;align-items:end}
+.shelf figure{text-align:center}
+.shelf img{width:100%%;aspect-ratio:2/3;object-fit:cover;border-radius:.8mm;box-shadow:0 2.5mm 4mm -1.5mm rgba(0,0,0,.45),0 0 0 .2mm rgba(0,0,0,.1);display:block}
+.shelf figcaption{font-size:6.3pt;line-height:1.35;color:var(--soft);margin-top:1.6mm;height:9mm;overflow:hidden}
+.q{font-family:'Messiri',serif;font-size:20pt;line-height:1.5;color:#F4F1EA}
+.q em{font-style:normal;color:var(--gold)}
+.topic{display:grid;grid-template-columns:16mm 1fr;gap:5mm;align-items:start;padding:4.4mm 0;border-bottom:.25mm solid var(--hair)}
+.topic:last-child{border:0}
+.topic .n{font-family:'Messiri',serif;font-size:27pt;line-height:1;color:transparent;-webkit-text-stroke:.28mm var(--tintL);direction:ltr;text-align:right}
+.topic h3{font-size:14pt}
+.topic p{font-size:9.6pt;color:var(--soft)}
+.row{display:grid;grid-template-columns:24mm 1fr 44mm;gap:4mm;padding:3mm 0;border-bottom:.25mm solid var(--hair);align-items:baseline}
+.row:last-child{border:0}
+.row .y{font-family:'Messiri',serif;font-size:13pt;color:var(--tintL);direction:ltr;text-align:right}
+.row h3{font-family:'Taj';font-weight:500;font-size:10.2pt}
+.row p{font-size:8.4pt;color:var(--soft)}
+.row .ch{font-size:8.8pt;color:var(--ink);text-align:left}
+.note{font-size:8.2pt;color:var(--soft);margin-top:3mm}
+
+/* ---------- closing ---------- */
+.end-wrap{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:0 24mm 0 60mm}
+.end-wrap .caps{color:var(--tint)}
+.end-wrap h2{font-size:46pt;line-height:1.2;color:#F4F1EA;margin:6mm 0 5mm}
+.end-wrap h2 em{font-style:normal;color:var(--gold)}
+.end-wrap p{font-size:12pt;color:#C4C7CC;max-width:105mm;line-height:1.9}
+.end-box{margin-top:14mm;display:flex;gap:9mm;align-items:center}
+.qr{width:38mm;height:38mm;background:#F4F1EA;border-radius:3mm;padding:3.6mm;flex:none;box-shadow:0 0 0 .3mm var(--gold),0 0 0 2mm rgba(214,183,143,.12)}
+.qr svg{width:100%%;height:100%%;display:block}
+.codes{display:flex;gap:9mm;margin-top:9mm}
+.codes figure{text-align:center}
+.codes figcaption{margin-top:3mm;font-size:8pt;color:#C4C7CC;line-height:1.5}
+.codes figcaption b{display:block;font-weight:500;font-size:6.4pt;letter-spacing:.3em;color:var(--tint);direction:ltr}
+.clip{width:54mm;height:54mm;background:url('%(CLIP)s') center/contain no-repeat}
+.codes{align-items:flex-end}
+.codes .qr{width:24mm;height:24mm;padding:2.4mm;border-radius:2mm;box-shadow:0 0 0 .25mm var(--gold)}
+.end-box{margin-top:9mm !important}
+.end-box dl{font-size:10pt;display:grid;grid-template-columns:auto auto;gap:0 10mm;justify-content:start}
+.end-box dl div{min-width:0}
+.end-box dl{font-size:10pt}
+.end-box dt{font-size:6.4pt;letter-spacing:.3em;color:var(--tint);direction:ltr;text-align:right;margin-top:3.4mm;font-weight:500}
+.end-box dt{margin-top:0 !important}
+.end-box dd{color:#F4F1EA;font-size:11.4pt}
+.end-ft{position:absolute;left:24mm;right:24mm;bottom:19mm;display:flex;justify-content:space-between;align-items:center;border-top:.25mm solid var(--hairD);padding-top:5mm;color:#9aa0a8;font-size:8pt}
+.end-ft .logo{width:17mm;color:#ECEAE4}
+""" % {'F': FONTS, 'CLIP': CLIP}
+
+# ---------------------------------------------------------------- building blocks
+DOCS = {
+    'general':  dict(file='Dr-Alfailakawi-Profile',  ar='الملف التعريفي',   en='PROFILE',          tint='#D6B78F', tintL='#8F5A28',
+                     sub='نظرة واحدة على المسار: التعليم، والبحث، والتأليف، وصناعة المبادرات.'),
+    'academic': dict(file='Dr-Alfailakawi-Academic-CV', ar='السيرة الأكاديمية', en='ACADEMIC CV',  tint='#9DBCD8', tintL='#3E5C78',
+                     sub='المؤهلات، والخبرة الجامعية، والأبحاث المحكّمة، والمؤلفات، والعضويات.'),
+    'training': dict(file='Dr-Alfailakawi-Training',  ar='الملف التدريبي',   en='TRAINING PROFILE', tint='#A9C7AE', tintL='#3F6B52',
+                     sub='برامج تدريبية واستشارات تحوّل المعرفة الرقمية إلى مهارة تُمارَس في اليوم التالي.'),
+    'media':    dict(file='Dr-Alfailakawi-Media-Kit', ar='الملف الإعلامي',   en='MEDIA KIT',        tint='#E0AE98', tintL='#9A4E34',
+                     sub='كل ما يحتاجه المعدّ والمذيع: نبذة جاهزة، محاور حوار، وسجل الظهور.'),
+}
+ROLE = 'أستاذ تكنولوجيا التعليم والذكاء الاصطناعي<br>باحث · مؤلف · مستشار'
+BIO = ('أكاديمي ومستشار متخصص في التحول الرقمي والذكاء الاصطناعي وتكنولوجيا التعليم، يجمع بين العمق الأكاديمي '
+       'والخبرة التنفيذية في تصميم الحلول الرقمية وتطويرها. عمل مع جهات أكاديمية وحكومية ومؤسساتية، وشارك في لقاءات '
+       'تلفزيونية وإذاعية ومؤتمرات دولية وإقليمية، مع تركيز على تحويل التقنية من فكرة مبهرة إلى أثر قابل للقياس في '
+       'التعليم والإدارة والمجتمع.')
+
+def cover(d, no, stats):
+    st = ''.join(f'<div><b>{v}</b><span>{e(k)}</span></div>' for v, k in stats)
+    return f'''<section class="page dark">
+  <div style="position:absolute;left:-88mm;top:-41mm;width:300mm;height:300mm">{fingerprint(tint=d['tint'])}</div>
+  <div class="scrim"></div><div class="frame"></div>
+  <div class="cv-top"><span class="logo">{logo_svg}</span><span class="caps">{d['en']} &nbsp;·&nbsp; 2026</span></div>
+  <div class="arch-line"></div>
+  <div class="arch"><img src="{PORTRAIT}" alt=""></div>
+  <div class="cv-name">
+    <span class="caps">Dr. Ahmad H. Alfailakawi</span>
+    <h1>د. أحمد حسين<b>الفيلكاوي</b></h1>
+    <div class="role">{ROLE}</div>
+    <div class="rule"></div>
+    <div class="quote">أُبقي الإنسانَ<br>في <em>قلب الآلة.</em></div>
+  </div>
+  <div class="cv-kind"><div><h2>{d['ar']}</h2><p>{d['sub']}</p></div><span class="no">{no}</span></div>
+  <div class="cv-stats">{st}</div>
+</section>'''
+
+class Doc:
+    def __init__(self, key):
+        self.d = DOCS[key]; self.pages = []; self.n = 1; self.sn = 0
+    def cover(self, no, stats):
+        self.pages.append(cover(self.d, no, stats))
+    def sec(self, title, en, body, style=''):
+        self.sn += 1
+        return f'''<div class="sec" style="{style}"><div class="sec-h"><span class="n">{self.sn}</span><h2>{title}</h2><span class="caps">{en}</span></div>{body}</div>'''
+    def page(self, body):
+        self.n += 1
+        self.pages.append(f'''<section class="page light"><span class="edge"></span>
+  <div class="hd"><div class="who"><span class="logo">{logo_svg}</span><span>د. أحمد حسين الفيلكاوي &nbsp;·&nbsp; {self.d['ar']}</span></div><span class="pg">{self.n:02d}</span></div>
+  {body}
+  <div class="ft"><span>dr-alfailakawi.com</span><span class="caps">{self.d['en']} · 2026</span></div>
+</section>''')
+    def end(self, head, text, others):
+        self.pages.append(f'''<section class="page dark">
+  <div style="position:absolute;left:-190mm;top:-17mm;width:330mm;height:330mm">{fingerprint(tint=self.d['tint'], faint=.15, seed=11)}</div>
+  <div class="scrim end"></div><div class="frame"></div>
+  <div class="end-wrap">
+    <span class="caps" style="text-align:right;display:block">Let's talk</span>
+    <h2>{head}</h2>
+    <p>{text}</p>
+    <div class="codes">
+      <figure><div class="clip"></div><figcaption><b>APP CLIP · IPHONE</b>وجّه كاميرا iPhone نحو الرمز</figcaption></figure>
+      <figure><div class="qr">{qr(CARD_URL)}</div><figcaption><b>QR</b>لبقية الأجهزة</figcaption></figure>
+    </div>
+    <div class="end-box">
+      <dl>
+        <div><dt>DIGITAL CARD</dt><dd class="en" style="text-align:right;display:block">dr-alfailakawi.com/card</dd></div>
+        <div><dt>EMAIL</dt><dd class="en" style="text-align:right;display:block">Ah.Alfailakawi@paaet.edu.kw</dd></div>
+        <div style="grid-column:1/-1"><dt style="margin-top:3.4mm">ALSO AVAILABLE</dt><dd style="font-size:10pt;color:#C4C7CC">{others}</dd></div>
+      </dl>
+    </div>
+  </div>
+  <div class="end-ft"><span class="logo">{logo_svg}</span><span>امسح الرمز لحفظ جهة الاتصال وحجز لقاء &nbsp;·&nbsp; آخر تحديث: ديسمبر 2026</span></div>
+</section>''')
+    def html(self):
+        return f'''<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>د. أحمد حسين الفيلكاوي — {self.d['ar']}</title>
+<style>{CSS}body{{--tint:{self.d['tint']};--tintL:{self.d['tintL']}}}</style></head><body>{''.join(self.pages)}</body></html>'''
+
+def nums(items):
+    return '<div class="band"><div style="position:absolute;left:-40mm;top:-55mm;width:150mm;height:150mm;opacity:.28">' + fingerprint(faint=.2, seed=3) + '</div><div class="nums">' + ''.join(f'<div><b>{v}</b><span>{e(k)}</span></div>' for v, k in items) + '</div></div>'
+def ul(items):
+    return '<ul class="li">' + ''.join(f'<li>{i}</li>' for i in items) + '</ul>'
+def chips(items, cls=''):
+    return f'<div class="chips {cls}">' + ''.join(f'<span>{e(i)}</span>' for i in items) + '</div>'
+def cards(items, cols=2, top=True):
+    return f'<div class="cols{cols}">' + ''.join(f'<div class="card {"top" if top else ""}"><span class="k">{k}</span><h3>{t}</h3><p>{p}</p></div>' for k, t, p in items) + '</div>'
+def shelf():
+    return '<div class="shelf">' + ''.join(f'<figure><img src="{cover_uri(b["slug"])}"><figcaption>{e(b["title"].split("..")[0].split(" (")[0])}<br>{b["year"]}</figcaption></figure>' for b in books) + '</div>'
+def pubs(items):
+    out = []
+    for p in items:
+        latin = not re.search(r'[؀-ۿ]', p['title'])
+        title = f'<h3 class="en">{e(p["title"])}</h3>' if latin else f'<h3>{e(p["title"])}</h3>'
+        jl = not re.search(r'[؀-ۿ]', p['journal'].replace('،', ''))
+        j = e(p['journal'].replace('،', ','))  if jl else e(p['journal'])
+        doi = f' · DOI {e(p["doi"])}' if p['doi'] else ''
+        meta = f'<p class="en" style="display:block">{j}{doi}</p>' if jl else f'<p>{j}<span class="en">{doi}</span></p>'
+        out.append(f'<div class="pub"><span class="y">{p["year"]}</span><div>{title}{meta}</div></div>')
+    return ''.join(out)
+
+EDU = '''<div class="tl">
+ <div class="it"><h3>دكتوراه الفلسفة في التربية — تكنولوجيا التعليم</h3><p>جامعة شمال كولورادو، غريلي، الولايات المتحدة</p><span class="tag">امتياز مع مرتبة الشرف</span></div>
+ <div class="it"><h3>ماجستير في تكنولوجيا التعليم</h3><p>جامعة شمال كولورادو، الولايات المتحدة</p><span class="tag">امتياز مع مرتبة الشرف</span></div>
+ <div class="it"><h3>بكالوريوس التربية في تكنولوجيا التعليم</h3><p>الهيئة العامة للتعليم التطبيقي والتدريب، الكويت</p><span class="tag">امتياز مع مرتبة الشرف</span></div>
+</div>'''
+ROLES = '''<div class="tl">
+ <div class="it"><h3>أستاذ مشارك</h3><p>كلية التربية الأساسية · الهيئة العامة للتعليم التطبيقي والتدريب · منذ يناير 2020</p></div>
+ <div class="it"><h3>أستاذ منتدب</h3><p>كلية التربية · جامعة الكويت</p></div>
+ <div class="it"><h3>خبير ومستشار مكتب الوزير</h3><p>وزارة الإعلام</p></div>
+ <div class="it"><h3>مستشار</h3><p>المجلس الوطني للثقافة والفنون والآداب · مكتبة الكويت الوطنية</p></div>
+ <div class="it"><h3>خبير ومستشار · المشرف العام لبرنامج «مثمر» الوطني</h3><p>الهيئة العامة للشباب</p></div>
+</div>'''
+INNOV = [
+ ('AUTHOR', 'موسوعة تكنولوجيا التعليم', 'عمل مرجعي من 696 صفحة، كتاب ورقي تفاعلي يجمع المحتوى العلمي بالتقنية الحديثة.'),
+ ('PRODUCT', 'نظام الحضور الذكي E-Attendance', 'تطبيق عربي لتسجيل حضور الطلبة برمز QR، متاح على متجري Apple و Google.'),
+ ('PLATFORM', 'نظام الجداول الدراسية', 'منصة لإعداد الجدول الدراسي للكليات والأقسام العلمية، بالاشتراك مع د. عبدالعزيز العنزي.'),
+ ('INITIATIVE', 'برنامج «مثمر» الوطني', 'الإشراف العام على البرنامج في الهيئة العامة للشباب، وعضوية اللجنة العليا للمبادرات.'),
+]
+ENTITIES = ['وزارة الإعلام', 'المجلس الوطني للثقافة والفنون والآداب', 'مكتبة الكويت الوطنية', 'الهيئة العامة للشباب',
+            'الشركة الكويتية للاستثمار', 'بنك الكويت المركزي', 'غرفة التجارة والصناعة', 'جامعة الكويت', 'أكاديمية الصنّاع']
+COUNTRIES = ['الكويت', 'الإمارات', 'قطر', 'السعودية', 'عُمان', 'إيطاليا', 'ألمانيا', 'ماليزيا', 'تركيا', 'الولايات المتحدة']
+OTHERS = lambda me: ' · '.join(v['ar'] for k, v in DOCS.items() if k != me)
+
+# ================================================================ 1) GENERAL
+g = Doc('general')
+g.cover('01', [(N_BOOK, 'كتب منشورة'), (N_PAPER, 'بحثاً محكَّماً'), (N_ART, 'مقالاً فكرياً'), (N_CERT, 'شهادة ودورة')])
+g.page(
+  g.sec('من أنا', 'ABOUT', f'<p class="lead">{BIO}</p>') +
+  f'<div class="sec" style="margin-top:7mm">{nums([(N_BOOK,"كتب منشورة"),(N_PAPER,"بحثاً محكَّماً"),(N_ART,"مقالاً منذ 2016"),("10","دول حاضر ودرّب فيها")])}</div>' +
+  '<div class="cols2" style="margin-top:1mm">' + g.sec('المؤهلات', 'EDUCATION', EDU) + g.sec('المواقع الحالية', 'ROLES', ROLES) + '</div>' +
+  '<div class="band" style="margin-top:9mm;padding:9mm 10mm"><span class="caps" style="color:var(--gold);display:block;text-align:right;margin-bottom:3mm">Conviction</span><div class="q">علمٌ يُفهَم، تقنيةٌ تُدار، <em>أثرٌ يُقاس.</em></div></div>'
+)
+g.page(
+  g.sec('أعمال صنعت أثراً', 'SELECTED WORK', cards(INNOV)) +
+  g.sec('المؤلفات', 'NINE BOOKS', shelf()) +
+  g.sec('جهات عمل معها', 'WORKED WITH', chips(ENTITIES)) +
+  g.sec('حاضر ودرّب في', 'SPOKE IN', chips(COUNTRIES, 'solid'))
+)
+g.end('لنحوّل المعرفة<br>إلى <em>أثر.</em>', 'للاستشارات، والتدريب، والمحاضرات، واللقاءات الإعلامية: البطاقة الرقمية تجمع كل قنوات التواصل وحجز المواعيد.', OTHERS('general'))
+
+# ================================================================ 2) ACADEMIC
+a = Doc('academic')
+a.cover('02', [(N_PAPER, 'بحثاً محكَّماً'), (N_BOOK, 'كتب منشورة'), ('8', 'عضويات دولية'), ('8', 'مؤتمرات دولية وإقليمية')])
+THESIS = '''<div class="card top" style="margin-top:5mm"><span class="k">DOCTORAL DISSERTATION</span>
+<h3 class="en" style="font-family:'Taj';font-weight:500;font-size:10.4pt;text-align:left;display:block;line-height:1.6">Education Management and Design System: Use of Internet-based Social Learning Network as a Tool to Support High School Teaching Staff in Kuwait</h3>
+<p>أطروحة الدكتوراه · جامعة شمال كولورادو</p></div>'''
+a.page(
+  a.sec('الملخص الأكاديمي', 'SUMMARY', '<p class="lead">أستاذ مشارك في تكنولوجيا التعليم بكلية التربية الأساسية، وأستاذ منتدب في كلية التربية بجامعة الكويت. تتركز أبحاثه في <b>أنظمة إدارة التعلم، والجامعات الذكية، والواقع المعزز، والذكاء الاصطناعي في التعليم</b>، وله تسعة كتب في تكنولوجيا التعليم ومستحدثاتها.</p>') +
+  '<div class="cols2">' + a.sec('المؤهلات العلمية', 'EDUCATION', EDU + THESIS) +
+  a.sec('الخبرة الأكاديمية', 'ACADEMIC POSTS', '''<div class="tl">
+   <div class="it"><h3>أستاذ مشارك</h3><p>كلية التربية الأساسية · الهيئة العامة للتعليم التطبيقي والتدريب</p><span class="tag">يناير 2020 – الآن</span></div>
+   <div class="it"><h3>أستاذ مساعد</h3><p>كلية التربية الأساسية · الهيئة العامة للتعليم التطبيقي والتدريب</p><span class="tag">حتى يناير 2020</span></div>
+   <div class="it"><h3>أستاذ منتدب</h3><p>كلية التربية · جامعة الكويت</p></div>
+   <div class="it"><h3>مبتعث لدراسة الماجستير والدكتوراه</h3><p>بعثة الهيئة العامة للتعليم التطبيقي والتدريب</p></div>
+  </div>''') + '</div>' +
+  a.sec('مجالات البحث', 'RESEARCH INTERESTS', chips(['أنظمة إدارة التعلم LMS', 'الجامعات الذكية', 'الذكاء الاصطناعي في التعليم', 'الواقع المعزز والافتراضي', 'التعلم الإلكتروني والمدمج', 'الحوسبة السحابية', 'تكنولوجيا ذوي الاحتياجات الخاصة', 'كفايات أعضاء هيئة التدريس']))
+)
+half = 9
+a.page(a.sec('الأبحاث المحكّمة', f'PEER-REVIEWED · {N_PAPER}', pubs(papers[:half])))
+a.page(
+  a.sec('الأبحاث المحكّمة — تتمة', 'CONTINUED', pubs(papers[half:])) +
+  a.sec('المؤلفات', f'{N_BOOK} BOOKS', shelf() + '<p class="note">جميع المؤلفات بالاشتراك مع د. عبدالعزيز دخيل العنزي. الموسوعة: الطبعة الأولى 2016، 696 صفحة، ردمك 978-99966-1-281-7.</p>')
+)
+COMMS = ['عضو اللجنة العليا للتحول الرقمي — الهيئة العامة للتعليم التطبيقي والتدريب', 'مقرر لجنة تطوير البرامج والمناهج — قسم تكنولوجيا التعليم',
+         'عضو لجنة البحوث — كلية التربية الأساسية', 'عضو لجنة ضبط الجودة والاعتماد الأكاديمي', 'عضو لجنة البعثات — قسم تكنولوجيا التعليم',
+         'عضو لجنة البحث العلمي — قسم تكنولوجيا التعليم', 'عضو لجنة الجدول وسير الامتحانات', 'محكّم أبحاث ودراسات أكاديمية · محكّم في مسابقة Heading Global',
+         'عضو رابطة أعضاء هيئة التدريس · جمعية المعلمين الكويتية · جمعية الصحفيين الكويتية']
+MEMB = ['الجمعية الدولية لتكنولوجيا التعليم <small class="en">ISTE</small>', 'جمعية الاتصالات التربوية والتكنولوجيا <small class="en">AECT</small>',
+        '<span class="en">Golden Key International Honour Society</span>', '<span class="en">Pi Lambda Theta</span> <small>الأكثر انتقائية في التربية</small>',
+        'جمعية التعليم عن بُعد الأمريكية <small class="en">USDLA</small>', 'رابطة أمريكا الشمالية للتربية البيئية <small class="en">NAAEE</small>',
+        'مركز مايكروسوفت للمعلمين <small class="en">MIE</small>', 'رابطة القيادة التربوية <small class="en">ALE</small>']
+CONF = [('المؤتمر الدولي للتعليم عن بعد والتعلّم الافتراضي', 'ميلانو، إيطاليا'), ('مؤتمر المجتمعات والتكنولوجيا C&T', 'ميونخ، ألمانيا'),
+        ('التكنولوجيا في عالم التعليم', 'كوالالمبور، ماليزيا'), ('كيف يمكن للتكنولوجيا أن تخدم العملية التعليمية', 'دبي، الإمارات'),
+        ('التكنولوجيا في الاقتصاد والمؤسسات', 'إسطنبول، تركيا'), ('Maker Faire Kuwait — كلمة رئيسية', 'الكويت'),
+        ('Mini Maker Faire Dubai — كلمة رئيسية', 'دبي، الإمارات'), ('مؤتمر جامعة قطر — كلمة رئيسية', 'الدوحة، قطر')]
+a.page('<div class="tight">' +
+  '<div class="cols2">' + a.sec('اللجان والتحكيم', 'SERVICE', ul(COMMS)) + a.sec('العضويات الدولية', 'MEMBERSHIPS', ul(MEMB)) + '</div>' +
+  a.sec('المؤتمرات والزيارات العلمية', 'CONFERENCES', '<div class="cols2" style="gap:0 8mm">' + ul([f'{e(t)} <small>· {e(p)}</small>' for t, p in CONF[:4]]) + ul([f'{e(t)} <small>· {e(p)}</small>' for t, p in CONF[4:]]) + '</div>') +
+  a.sec('التطوير المهني', f'{N_CERT} CERTIFICATES', cards([
+     ('MICROSOFT', 'Microsoft Innovative Educator', 'مدرّب معتمد MIE Trainer، ومسارات 21CLD و Teams و Office 365 و Minecraft Education كاملة.'),
+     ('STEM', 'STEM والبرمجة التعليمية', 'مستويات STEM الثلاثة، LEGO MINDSTORMS EV3، إنترنت الأشياء، التصنيع الرقمي التعليمي.'),
+     ('LEARNING', 'التعليم الذكي والتلعيب', 'تطبيقات التعليم الذكي (جامعة حمدان)، أدوات التلعيب التعليمية، التعليم عن بُعد.'),
+  ], cols=3) + f'<p class="note">القائمة الكاملة ({N_CERT} شهادة ودورة) منشورة على dr-alfailakawi.com/cv</p>') + '</div>'
+)
+a.end('بحثٌ يخدم<br><em>قاعة الدرس.</em>', 'للتعاون البحثي، والتحكيم، والإشراف، والدعوات الأكاديمية: البطاقة الرقمية تجمع Google Scholar و ORCID وكل قنوات التواصل.', OTHERS('academic'))
+
+# ================================================================ 3) TRAINING
+t = Doc('training')
+t.cover('03', [('18+', 'ورشة وبرنامجاً موثّقاً'), ('5', 'دول قدّم فيها'), ('10', 'برامج جاهزة'), (N_CERT, 'شهادة مهنية')])
+TRACKS = [
+ ('TRACK 01', 'الذكاء الاصطناعي والتعليم الرقمي', ['الذكاء الاصطناعي وتطبيقاته العملية في التعليم والإدارة', 'تكنو تعليم: التعليم الذكي والتقنيات الحديثة', 'التصحيح الإلكتروني الذكي', 'أدوات Google للاحتراف والإنتاجية']),
+ ('TRACK 02', 'القيادة والتخطيط المؤسسي', ['التخطيط الاستراتيجي الحديث للمؤسسات', 'التخطيط التشغيلي وتحويله إلى واقع', 'بناء فرق العمل عالية الأداء']),
+ ('TRACK 03', 'التأثير والتواصل', ['الاتصال والتواصل الفعّال والتأثير', 'العروض التقديمية المؤثرة باحتراف']),
+ ('TRACK 04', 'الأسرة والمجتمع الرقمي', ['التكنولوجيا الأسرية وبناء الوعي الرقمي']),
+]
+t.page('<div class="tight">' +
+  t.sec('المدرّب', 'THE TRAINER', '<p class="lead">أستاذ جامعي يدرّب بعقل الباحث وخبرة المستشار: <b>مدرّب معتمد من Microsoft (MIE Trainer)</b>، ومدرّب ومستشار في أكاديمية الصنّاع، قدّم برامجه لجهات حكومية ومصرفية وتعليمية داخل الكويت وخارجها. كل برنامج يُبنى على حاجة الجهة ويُختم بتطبيق عملي قابل للقياس.</p>') +
+  f'<div class="sec" style="margin-top:7mm">{nums([("18+","ورشة وبرنامجاً موثّقاً"),("5","دول"),("10","برامج جاهزة للتنفيذ"),("6","مجالات استشارية")])}</div>' +
+  t.sec('جهات درّب لديها', 'CLIENTS', chips(['بنك الكويت المركزي', 'غرفة التجارة والصناعة', 'وزارة الشباب', 'الهيئة العامة للشباب', 'الدورة التأسيسية لإعداد المذيعين', 'ملتقى ديسكفري', 'أكاديمية الصنّاع', 'مدارس ومؤسسات تعليمية'])) +
+  t.sec('أين قدّم برامجه', 'DELIVERED IN', chips(['الكويت', 'السعودية', 'عُمان', 'ماليزيا · كوالالمبور', 'الولايات المتحدة · كالامازو'], 'solid')) +
+  t.sec('مجالات الاستشارة', 'CONSULTING', cards([
+     ('01', 'التحول الرقمي في التعليم', 'من المبادرات المتفرقة إلى نموذج تشغيل ونتائج تُقاس.'),
+     ('02', 'تصميم التعلم الذكي', 'بناء خبرات تعلّم رقمية ومدمجة حول المتعلم.'),
+     ('03', 'إعداد القيادات التربوية الرقمية', 'تمكين القيادات من القرار المبني على البيانات.'),
+     ('04', 'تطوير أعضاء هيئة التدريس والمعلمين', 'كفايات التعليم الإلكتروني والتقويم الحديث.'),
+     ('05', 'التعليم عن بُعد والتعليم المدمج', 'تصميم المقررات وإدارة المنصات التعليمية.'),
+     ('06', 'التلعيب Gamification', 'دمج آليات اللعب في التعلّم والتدريب.'),
+  ], cols=3, top=False)) + '</div>'
+)
+t.page('<div class="tight">' +
+  t.sec('البرامج التدريبية', 'PROGRAMS', '<div class="cols2">' + ''.join(
+      f'<div class="card top"><span class="k">{k}</span><h3 style="font-size:14pt;margin-bottom:2.4mm">{e(name)}</h3>{ul([e(i) for i in items])}</div>' for k, name, items in TRACKS) + '</div>'
+      + '<p class="note">تُصمَّم مدة كل برنامج ومحتواه التفصيلي حسب الفئة المستهدفة وحاجة الجهة.</p>') +
+  t.sec('سجل الورش والمحاضرات', 'TRACK RECORD', (lambda R: '<div class="cols2" style="gap:0 8mm">' + ul([f'{e(x)} <small>· {e(y)}</small>' for x, y in R[:7]]) + ul([f'{e(x)} <small>· {e(y)}</small>' for x, y in R[7:]]) + '</div>')([
+        ('العمل الجماعي الإبداعي', 'بنك الكويت المركزي'), ('التسويق التكنولوجي', 'غرفة التجارة والصناعة'),
+        ('تكنولوجيا التعليم', 'وزارة الشباب'), ('روح الفريق الواحد', 'الدورة التأسيسية لإعداد المذيعين'),
+        ('التكنولوجيا الأسرية', 'ملتقى ديسكفري الثاني'), ('المهارات تدمّر العقل', 'عُمان'),
+        ('أوقفوا التعلم عن بعد حالاً', 'الكويت'), ('مهارات الاتصال', 'الكويت · كوالالمبور'),
+        ('صنع القرار', 'الكويت · السعودية'), ('مهارات إدارة الوقت', 'الكويت · السعودية'),
+        ('مهارات العمل الجماعي', 'الكويت · كالامازو'), ('مهارات التخطيط الاستراتيجي', 'الكويت'),
+        ('فن كتابة التقارير وإدارة المؤسسات', 'الكويت'), ('برنامج التصحيح الآلي ZipGrade', 'الكويت'),
+      ])) + '</div>'
+)
+t.end('برنامجٌ يُبنى<br><em>على حاجتكم.</em>', 'لطلب برنامج تدريبي أو استشارة: امسح الرمز لحجز لقاء تعريفي، ويصلكم بعده مقترح مفصّل بالمحاور والمدة والمخرجات.', OTHERS('training'))
+
+# ================================================================ 4) MEDIA
+m = Doc('media')
+years_m = sorted({x['iso'][:4] for x in media})
+m.cover('04', [(len(media), 'لقاءات تلفزيونية موثّقة'), ('14', 'مادة في الأرشيف المرئي والمسموع'), (N_ART, 'مقالاً منشوراً'), (N_BOOK, 'كتب')])
+TOPICS = [
+ ('هل يهدّد الذكاء الاصطناعي دور المعلم؟', 'نميّز ما ينبغي أن تقوم به الآلة عمّا يجب أن يبقى مسؤولية إنسانية وتربوية.'),
+ ('كيف نقيس التعلّم دون أن نحوّل الطالب إلى رقم؟', 'التقويم بين العدالة والفهم والضغط النفسي والقدرة على التطبيق.'),
+ ('الطفل والهاتف: المنع أم بناء المسؤولية؟', 'حلول أسرية عملية تتجاوز التخويف والرقابة المؤقتة.'),
+ ('لماذا تفشل بعض مشاريع التحول الرقمي؟', 'الفرق بين شراء التقنية وبناء نموذج تشغيلي يخدم الناس والقرار.'),
+ ('مستقبل الجامعة في عصر المعرفة السريعة', 'المهارات، البحث، سوق العمل، والجامعة بوصفها مساحة لصناعة المعنى.'),
+ ('التربية في زمن المنصات والمؤثرين', 'المال السهل، المقارنة، الهوية، وتكوين الوعي لدى الأبناء.'),
+]
+m.page(
+  m.sec('نبذة جاهزة للتقديم', 'READY-TO-READ BIO', f'''<div class="cols2">
+    <div class="card top"><span class="k">30 WORDS · على الهواء</span><p style="font-size:11pt;color:var(--ink);line-height:1.9">الدكتور أحمد حسين الفيلكاوي، أستاذ تكنولوجيا التعليم والذكاء الاصطناعي في كلية التربية الأساسية، مؤلف موسوعة تكنولوجيا التعليم، ومستشار لعدد من الجهات الحكومية والثقافية في الكويت.</p></div>
+    <div class="card top"><span class="k">FULL · للنشر المكتوب</span><p style="font-size:9.6pt;line-height:1.85">{BIO}</p></div></div>''') +
+  m.sec('الاسم على الشاشة', 'LOWER THIRD', '''<div class="band" style="padding:6mm 8mm"><div style="display:flex;justify-content:space-between;align-items:center;gap:8mm">
+     <div><div class="disp" style="font-size:19pt;color:#F4F1EA">د. أحمد حسين الفيلكاوي</div><div style="color:var(--gold);font-size:11pt">أستاذ تكنولوجيا التعليم والذكاء الاصطناعي</div></div>
+     <div class="en" style="text-align:left"><div class="disp" style="font-size:14pt;color:#F4F1EA;font-family:'Taj';font-weight:500">Dr. Ahmad H. Alfailakawi</div><div style="color:#C4C7CC;font-size:9pt">Professor of Educational Technology &amp; AI</div></div></div></div>''') +
+  m.sec('مجالات الحديث', 'EXPERTISE', cards([
+     ('I', 'التحول الرقمي المؤسسي', 'من المبادرات المتفرقة إلى نماذج تشغيل ونتائج قابلة للقياس.'),
+     ('II', 'الذكاء الاصطناعي والتعليم', 'الفرص، المخاطر، الحوكمة ومستقبل جيل المعلم والمتعلم.'),
+     ('III', 'الجامعات والمدارس الذكية', 'التعلم المدمج، تصميم التعلم، القيادة الرقمية والتقويم الحديث.'),
+     ('IV', 'الطفل والأسرة الرقمية', 'الشاشات، الوعي الرقمي، الحماية، وبناء علاقة متوازنة مع التقنية.'),
+  ], cols=4)) +
+  m.sec('خلفية الضيف', 'CREDENTIALS', chips(['خبير ومستشار مكتب وزير الإعلام', 'كاتب في «الجريدة» وسابقاً في «القبس»', 'عضو جمعية الصحفيين الكويتية', 'مدرّب في الدورة التأسيسية لإعداد المذيعين', 'دكتوراه من جامعة شمال كولورادو', f'{N_BOOK} كتب و{N_PAPER} بحثاً محكّماً']))
+)
+m.page('<div class="tight">' +
+  m.sec('أفكار تحوّل اللقاء إلى حوار عميق', 'CONVERSATION STARTERS', ''.join(
+      f'<div class="topic"><span class="n">{i:02d}</span><div><h3>{e(a_)}</h3><p>{e(b_)}</p></div></div>' for i, (a_, b_) in enumerate(TOPICS, 1))) +
+  m.sec('سجل الظهور التلفزيوني', 'ON AIR', ''.join(
+      f'<div class="row"><span class="y">{x["iso"][:4]}</span><div><h3>{e(x["program"])}</h3><p>{e(x["topics"])}</p></div><span class="ch">{e(x["channel"])}</span></div>' for x in media)) + '</div>'
+)
+m.end('ضيفٌ يُضيف<br><em>للحوار معنى.</em>', 'لدعوات اللقاءات التلفزيونية والإذاعية والبودكاست: امسح الرمز لحجز موعد وطلب الصور الرسمية. مقاطع اللقاءات وأرشيف الإذاعة متاحة على الموقع.', OTHERS('media'))
+
+# ---------------------------------------------------------------- render
+only = [a for a in sys.argv[1:] if a in DOCS]
+for key, doc in (('general', g), ('academic', a), ('training', t), ('media', m)):
+    if only and key not in only:
+        continue
+    h = OUT / f'{key}.html'
+    h.write_text(doc.html())
+    print(h, len(doc.pages), 'pages')
+print('papers', N_PAPER, 'books', N_BOOK, 'articles', N_ART, 'media', len(media))

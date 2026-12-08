@@ -9,9 +9,16 @@ export function CvDownloadCards({ academicHref }: { academicHref: string }) {
             <p className="text-[.72rem] font-semibold text-accent">السير الذاتية</p>
             <h2 id="cv-downloads-title" className="mt-1 font-display text-xl font-semibold text-ink">نسخ مخصصة لكل سياق.</h2>
           </div>
-          <span className="text-[.7rem] text-soft">أكاديمية · تدريبية · إعلامية</span>
+          <span className="text-[.7rem] text-soft">تعريفية · أكاديمية · تدريبية · إعلامية</span>
         </div>
-        <div className="grid grid-cols-3 gap-2 sm:gap-4">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-4">
+          <a href="/files/Dr-Ahmad-Profile.pdf" target="_blank" rel="noreferrer" aria-label="الملف التعريفي PDF" className="group rounded-2xl border border-hair bg-canvas p-3 text-center transition-all duration-300 hover:border-accent hover:shadow-md sm:p-6">
+            <span aria-hidden className="mx-auto flex h-9 w-9 items-center justify-center rounded-full border border-accent/40 text-accent transition-colors group-hover:bg-accent group-hover:text-canvas sm:h-14 sm:w-14">
+              <svg viewBox="0 0 24 24" className="h-5 w-5 sm:h-7 sm:w-7" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.6-1.6 1.7-2.4 3-2.4s2.4.8 3 2.4"/><path d="M15 10h3"/><path d="M15 14h3"/></svg>
+            </span>
+            <span className="mt-2 block font-display text-[.72rem] font-bold leading-snug text-ink transition-colors group-hover:text-accent sm:mt-4 sm:text-[1.05rem]">الملف التعريفي</span>
+            <span className="mt-1 block text-[.68rem] font-semibold text-soft sm:text-[.72rem]">PDF</span>
+          </a>
           <a href={academicHref} target="_blank" rel="noreferrer" aria-label="السيرة الذاتية الأكاديمية PDF" className="group rounded-2xl border border-accent/30 bg-accent/[.05] p-3 text-center transition-all duration-300 hover:border-accent hover:bg-accent/10 hover:shadow-md sm:p-6">
             <span aria-hidden className="mx-auto flex h-9 w-9 items-center justify-center rounded-full bg-accent text-canvas sm:h-14 sm:w-14">
               <svg viewBox="0 0 24 24" className="h-5 w-5 sm:h-7 sm:w-7" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/></svg>

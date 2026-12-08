@@ -577,7 +577,7 @@ struct TabsShell: View {
                 morePath = NavigationPath([r.id])
             }
         }
-        .modifier(AppQuickAccessTipModifier())
+        .modifier(AppQuickAccessTipModifier(hintedOpen: selection == ShellScript.moreID))
     }
 
     private func choose(_ new: String) {
@@ -906,13 +906,31 @@ private struct AppQuickAccessTip: Tip {
     var title: Text { Text("أقسام إضافية") }
     var message: Text? { Text("تابع المكتبة والكتب ومتابعة القراءة من أقسام التطبيق.") }
     var image: Image? { Image(systemName: "ellipsis.circle") }
+    /// Shown once in the app's life, whether or not it was closed by hand.
+    var options: [TipOption] { Tips.MaxDisplayCount(1) }
 }
 
+/// The hint for «المزيد», drawn as an ordinary view at the top of the screen instead of a popover on the
+/// TabView: a popover is a presentation, so it sat over the tab bar and stood in the way of any `.sheet`
+/// opened while it was up. An inline `TipView` presents nothing, never touches the bar, and goes away for
+/// good when it is closed or when «المزيد» is opened.
 private struct AppQuickAccessTipModifier: ViewModifier {
+    var hintedOpen: Bool
+
     @ViewBuilder
     func body(content: Content) -> some View {
         if #available(iOS 17.0, *) {
-            content.popoverTip(AppQuickAccessTip(), arrowEdge: .bottom)
+            content
+                .overlay(alignment: .top) {
+                    TipView(AppQuickAccessTip())
+                        .frame(maxWidth: 420)
+                        .padding(.horizontal, 16)
+                        .padding(.top, 8)
+                }
+                .onAppear { if hintedOpen { AppQuickAccessTip().invalidate(reason: .actionPerformed) } }
+                .onChange(of: hintedOpen) { open in
+                    if open { AppQuickAccessTip().invalidate(reason: .actionPerformed) }
+                }
         } else {
             content
         }

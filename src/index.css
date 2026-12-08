@@ -9685,7 +9685,7 @@ body {
   .cv-body > .site-fade-up:has(> .cv-open) + .site-fade-up:has(> .cv-open) { grid-column: 3; }
   .cv-downloads { display: grid; grid-template-columns: minmax(0, 1fr) var(--duo-spine) minmax(0, 1fr); align-items: center; }
   .cv-downloads > div:first-child { grid-column: 3; flex-direction: column; align-items: flex-start; margin-bottom: 0; }
-  .cv-downloads > .grid { grid-column: 1; grid-row: 1; }
+  .cv-downloads > .grid { grid-column: 1; grid-row: 1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cv-folds { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--duo-spine); align-items: start; }
   .cv-folds > * { min-width: 0; }
   .cv-folds .grid { grid-template-columns: minmax(0, 1fr); }

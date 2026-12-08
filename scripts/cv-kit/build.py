@@ -36,8 +36,8 @@ for block in re.split(r"\n  \{\n", papers_ts.split('export const researchPapers'
 papers.sort(key=lambda p: p['year'], reverse=True)
 
 books = []
-for m in re.finditer(r"\{ slug: '([^']+)',[^\n]*title: '([^']+)'.*?year: '(\d+)'.*?pageCount: '(\d+)'", data_ts, re.S):
-    books.append(dict(slug=m.group(1), title=m.group(2), year=m.group(3), pages=m.group(4)))
+for m in re.finditer(r"\{ slug: '([^']+)',[^\n]*title: '([^']+)'.*?cover: '/covers/([^']+)\.webp'.*?year: '(\d+)'.*?pageCount: '(\d+)'", data_ts, re.S):
+    books.append(dict(slug=m.group(1), title=m.group(2), cover=m.group(3), year=m.group(4), pages=m.group(5)))
 books = books[:9]
 
 media = []
@@ -55,8 +55,8 @@ logo_svg = (SITE / 'public/logo.svg').read_text()
 logo_svg = re.sub(r'<title>.*?</title>', '', logo_svg)
 PORTRAIT = (SITE / 'public/portrait.jpg').as_uri()
 FONTS = (SITE / 'public/fonts').as_uri()
-def cover_uri(slug):
-    for name in (f'{slug}-480w.webp', f'{slug}.webp'):
+def cover_uri(stem):
+    for name in (f'{stem}-768w.webp', f'{stem}.webp', f'{stem}-480w.webp'):
         p = SITE / 'covers' / name
         if p.exists():
             return p.as_uri()
@@ -144,7 +144,7 @@ h1,h2,h3,.disp{font-family:'Messiri',serif;font-weight:700;line-height:1.25}
 .cv-top .logo{width:21mm;color:#ECEAE4}
 .cv-top .caps{color:var(--tint)}
 .arch{position:absolute;left:19mm;top:47mm;width:86mm;height:124mm;border-radius:43mm 43mm 3mm 3mm;overflow:hidden;
-  box-shadow:0 0 0 .3mm rgba(214,183,143,.55),0 18mm 30mm -12mm rgba(0,0,0,.7)}
+  box-shadow:0 0 0 .3mm rgba(214,183,143,.55)}
 .arch img{width:100%%;height:100%%;object-fit:cover;object-position:50%% 12%%;display:block}
 .arch::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 62%%,rgba(15,17,21,.55))}
 .arch-line{position:absolute;left:15mm;top:43mm;width:94mm;height:132mm;border-radius:47mm 47mm 5mm 5mm;border:.25mm solid rgba(214,183,143,.35)}
@@ -238,10 +238,11 @@ h1,h2,h3,.disp{font-family:'Messiri',serif;font-weight:700;line-height:1.25}
 .pub h3.en{text-align:left;font-size:9pt}
 .pub p{font-size:7.9pt;color:var(--soft);line-height:1.5}
 .pub p.en,.pub p .en{text-align:left}
-.shelf{display:grid;grid-template-columns:repeat(9,1fr);gap:2.6mm;align-items:end}
-.shelf figure{text-align:center}
-.shelf img{width:100%%;aspect-ratio:2/3;object-fit:cover;border-radius:.8mm;box-shadow:0 2.5mm 4mm -1.5mm rgba(0,0,0,.45),0 0 0 .2mm rgba(0,0,0,.1);display:block}
-.shelf figcaption{font-size:6.3pt;line-height:1.35;color:var(--soft);margin-top:1.6mm;height:9mm;overflow:hidden}
+.shelf{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:3mm;align-items:start}
+.shelf figure{text-align:center;min-width:0}
+.shelf img{width:100%%;aspect-ratio:5/7;object-fit:cover;object-position:left center;border-radius:.7mm;border:.2mm solid rgba(21,22,26,.16);display:block}
+.shelf figcaption{margin-top:2mm;font-size:6.1pt;line-height:1.45;color:var(--ink);overflow-wrap:break-word}
+.shelf figcaption b{display:block;font-family:'Messiri',serif;font-weight:700;font-size:8pt;color:var(--tintL);direction:ltr;margin-bottom:.4mm}
 .q{font-family:'Messiri',serif;font-size:20pt;line-height:1.5;color:#F4F1EA}
 .q em{font-style:normal;color:var(--gold)}
 .topic{display:grid;grid-template-columns:16mm 1fr;gap:5mm;align-items:start;padding:4.4mm 0;border-bottom:.25mm solid var(--hair)}
@@ -355,7 +356,7 @@ class Doc:
       </dl>
     </div>
   </div>
-  <div class="end-ft"><span class="logo">{logo_svg}</span><span>امسح الرمز لحفظ جهة الاتصال وحجز لقاء &nbsp;·&nbsp; آخر تحديث: ديسمبر 2026</span></div>
+  <div class="end-ft"><span class="logo">{logo_svg}</span><span>امسح الرمز لحفظ جهة الاتصال وحجز لقاء</span></div>
 </section>''')
     def html(self):
         return f'''<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>د. أحمد حسين الفيلكاوي — {self.d['ar']}</title>
@@ -369,8 +370,11 @@ def chips(items, cls=''):
     return f'<div class="chips {cls}">' + ''.join(f'<span>{e(i)}</span>' for i in items) + '</div>'
 def cards(items, cols=2, top=True):
     return f'<div class="cols{cols}">' + ''.join(f'<div class="card {"top" if top else ""}"><span class="k">{k}</span><h3>{t}</h3><p>{p}</p></div>' for k, t, p in items) + '</div>'
+SHORT = {'encyclopedia': 'موسوعة تكنولوجيا التعليم', 'teaching': 'مناهج وطرق التدريس', 'mega-data': 'حوكمة الذكاء الاصطناعي والبيانات الضخمة',
+         'handy-tech': 'تكنولوجيا ذوي الاحتياجات الخاصة', 'smart-school': 'المدارس الذكية', 'virtual-world': 'العالم الافتراضي',
+         'kids-tech': 'الطفل والتكنولوجيا', 'gamification': 'التلعيب وعالم الألعاب', 'digital-education': 'التعليم ومتطلبات العصر'}
 def shelf():
-    return '<div class="shelf">' + ''.join(f'<figure><img src="{cover_uri(b["slug"])}"><figcaption>{e(b["title"].split("..")[0].split(" (")[0])}<br>{b["year"]}</figcaption></figure>' for b in books) + '</div>'
+    return '<div class="shelf">' + ''.join(f'<figure><img src="{cover_uri(b["cover"])}"><figcaption><b>{b["year"]}</b>{e(SHORT.get(b["slug"], b["title"]))}</figcaption></figure>' for b in books) + '</div>'
 def pubs(items):
     out = []
     for p in items:

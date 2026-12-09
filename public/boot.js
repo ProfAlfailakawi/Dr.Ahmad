@@ -214,13 +214,23 @@
       try { sessionStorage.setItem('sw-controller-reload-at', String(now)); } catch (error) {}
       location.reload();
     };
-    navigator.serviceWorker.addEventListener('controllerchange', reloadWhenIdle);
+    /* يتبدّل عامل الخدمة بعد كل نشر (نحو عشر مرات يومياً)، وكانت كل صفحة مفتوحة تُعاد عندها
+       تلقائياً بعد ثوانٍ من فتحها. والتطبيق إن كان يعمل فلا حاجة لذلك: الصفحة تُجلب من الشبكة
+       أولاً فهي على أحدث إصدار غالباً، وإن كانت أقدم فالتحديث الصامت (src/lib/app-update.ts)
+       يأتي بالجديد مع نقرة الزائر التالية — لا تُعاد صفحةٌ يقرؤها أحد. تبقى إعادة التحميل
+       للتعافي فقط: حين لم تبدأ حزمة التطبيق أصلاً (لم تكتب بصمتها __APP_BUILD_ID__). */
+    var onControllerChange = function () {
+      var appRunning = false;
+      try { appRunning = typeof window.__APP_BUILD_ID__ === 'string' && window.__APP_BUILD_ID__ !== ''; } catch (error) {}
+      if (!appRunning) reloadWhenIdle();
+    };
+    navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
   }
   window.addEventListener('load', function () {
     navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(function (registration) {
       // لا نعتمد على دورة التحقق الدورية للمتصفح: افحص إصدار الخدمة عند كل فتح.
       // إذا وُجد إصدار جديد فـ skipWaiting + clients.claim في sw.js يستبدلانه فوراً،
-      // وcontrollerchange أعلاه يعيد الصفحة مرة واحدة فقط لتأخذ أصول الإصدار الجديد.
+      // وcontrollerchange أعلاه لا يعيد الصفحة إلا إن لم يبدأ التطبيق (تعافٍ).
       registration.update().catch(function () {});
     }).catch(function () {});
   });

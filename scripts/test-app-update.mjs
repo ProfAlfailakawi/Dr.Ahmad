@@ -123,6 +123,7 @@ for (const options of [{ prod: false }, { crawler: true }]) {
   const p = page()
   p.install()
   assert.deepEqual(p.intervals.map((t) => t.ms), [120000])
+  assert.equal(p.window.__APP_BUILD_ID__, CURRENT) // boot.js: التطبيق يعمل، لا إعادة عند تبدّل العامل
   await p.check()
   assert.deepEqual(p.fetched, [{ url: '/build-id.json', cache: 'no-store' }])
   p.navigate('/cv')

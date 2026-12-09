@@ -34,11 +34,27 @@ final class DrCompanion {
         if signature != lastSignature {
             lastSignature = signature
             DrShared.writeBriefing(b)
+            // The share extension's search («ابحث في أرشيف د. أحمد») reads this public reading, cut down (off the main actor).
+            Task.detached(priority: .utility) {
+                if let index = DrShareLogic.encodeIndex(s) { DrShared.writeData(index, account: DrShared.indexAccount) }
+            }
             WidgetCenter.shared.reloadAllTimelines()
             indexSpotlight(s)
             // The «افتح/اقرأ …» phrases name the library's pieces: Siri learns the new set.
             DrShortcuts.updateAppShortcutParameters()
         }
+    }
+
+    // MARK: What the share sheet left
+
+    /// The app came to the front: pieces saved from the share sheet join «للقراءة لاحقاً», and a message drafted there
+    /// waits in the contact form, which opens once so the person can read it and press send himself.
+    func takeShareDrops() {
+        DrLaterStore.shared.collectDrops()
+        guard let data = DrShared.drops().first(where: { $0.account == DrShared.contactDropAccount })?.data else { return }
+        DrShared.removeDrop(account: DrShared.contactDropAccount)
+        guard let words = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines), !words.isEmpty else { return }
+        open(.contact(String(words.prefix(DrShared.textLimit))))
     }
 
     // MARK: Links
@@ -56,6 +72,23 @@ final class DrCompanion {
             ShellModel.shared.whenSignedIn {
                 ShellModel.shared.open("/articles")
                 DrNative.shared.pendingPath = DrFormat.articlePath(slug)
+            }
+        case .book(let slug):
+            if DrHandoff.isSlug(slug) { open(kind: .book, slug: slug) }
+        case .paper(let slug):
+            if DrHandoff.isSlug(slug) { open(kind: .paper, slug: slug) }
+        case .contact(let words):
+            // From the share sheet: the words wait in the message field; nothing is sent until the person presses send.
+            let key = "dr.contact.message"
+            let draft = UserDefaults.standard.string(forKey: key) ?? ""
+            UserDefaults.standard.set(DrShareLogic.prefill(draft: draft, with: words), forKey: key)
+            ShellModel.shared.whenSignedIn { ShellModel.shared.open("/contact") }
+        case .search(let words):
+            search(String(words.prefix(200)))
+        case .later:
+            ShellModel.shared.whenSignedIn {
+                ShellModel.shared.open("/articles")
+                DrNative.shared.showReadLater = true
             }
         }
     }

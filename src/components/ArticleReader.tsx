@@ -505,8 +505,19 @@ export function ReaderControls({ article, saveControl, onSerenity, conceptArchiv
 
   useEffect(() => {
     const saved = initialProgress
+    // «أكمل القراءة» من قائمة «للقراءة لاحقاً» في التطبيق يفتح الصفحة بـ ?resume=1: القارئ طلب العودة، فلا سؤال.
+    const asked = new URLSearchParams(window.location.search).get('resume') === '1'
+    if (asked) {
+      const url = new URL(window.location.href)
+      url.searchParams.delete('resume')
+      try { window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash) } catch { /* noop */ }
+    }
     const timer = window.setTimeout(() => {
       const progress = Number(saved.progress || 0)
+      if (asked && progress > .03 && progress < .97) {
+        window.scrollTo({ top: targetScrollForProgress(progress), behavior: 'smooth' })
+        return
+      }
       if (progress > .08 && progress < .9) setShowResume(true)
     }, 650)
     return () => window.clearTimeout(timer)
@@ -1456,8 +1467,8 @@ export function SelectionTools({ current, articles }: { current: ReaderArticle; 
               type="button"
               onPointerDown={(event) => event.preventDefault()}
               onClick={openCard}
-              aria-label="صناعة بطاقة اقتباس"
-              title="صناعة بطاقة اقتباس"
+              aria-label="شارك الاقتباس"
+              title="شارك الاقتباس"
               className="flex h-11 w-12 items-center justify-center text-ink transition-colors hover:bg-accent hover:text-canvas"
             >
               <SocialIcon name="Image" size={18} />
@@ -1483,7 +1494,7 @@ export function SelectionTools({ current, articles }: { current: ReaderArticle; 
                     <>
                       <img decoding="async" src={cardUrl} alt="بطاقة اقتباس" className="mx-auto w-full max-w-[360px] rounded-2xl border border-hair shadow-[0_26px_60px_-36px_rgba(21,22,26,.7)]" />
                       <div className="mt-4 flex flex-wrap justify-center gap-2">
-                        <button type="button" onClick={() => void shareCard()} aria-label="مشاركة البطاقة" title="مشاركة البطاقة" className="flex h-11 w-11 items-center justify-center rounded-full bg-accent text-canvas"><SocialIcon name="Share" size={17} /></button>
+                        <button type="button" onClick={() => void shareCard()} className="inline-flex h-11 items-center gap-2 rounded-full bg-accent px-5 text-[.8rem] font-semibold text-canvas"><SocialIcon name="Share" size={17} />شارك الاقتباس</button>
                         <button type="button" onClick={() => void downloadCard()} aria-label="حفظ الصورة" title="حفظ الصورة" className="flex h-11 w-11 items-center justify-center rounded-full border border-hair text-soft hover:border-accent hover:text-accent"><SocialIcon name="Download" size={17} /></button>
                       </div>
                       <div className="mt-3 flex justify-center">

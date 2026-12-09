@@ -57,6 +57,8 @@ final class DrNative: ObservableObject {
     @Published var webPiece: DrWebPiece?
     /// Words asked for from Shortcuts: «المقالات» opens with them already in its search field.
     @Published var pendingQuery: String?
+    /// «للقراءة لاحقاً» asked for from outside (the share sheet): «المقالات» shows the list.
+    @Published var showReadLater = false
     /// An episode asked for from Shortcuts or Spotlight: «استمع» shows it ready, paused, until the person presses play.
     @Published var cuedEpisode: String?
     /// One short line after a reading arrived from the person's other device («الصفحة 48 من 210»), shown for a moment.
@@ -112,6 +114,7 @@ final class DrNative: ObservableObject {
             return try await self.readSnapshot()
         }
         if let s = feed.value, !isStale { DrCompanion.shared.update(from: s) }
+        if hasFreshReading { await DrLaterStore.shared.drain() }
     }
 
     private var isStale: Bool { if case .loaded(_, true, _) = feed.state { return true }; return false }

@@ -8,6 +8,7 @@
  * في المتصفح وأندرويد لا يقرؤه أحد، فلا أثر له.
  */
 import type { CmsSnapshot } from '../lib/cms'
+import { progressFor, removeSavedArticle, saveArticleForLater, savedArticles } from '../lib/reading-space'
 
 export type NativeSnapshot = {
   v: 1
@@ -149,6 +150,19 @@ export function publishNativeData(source: Source | null) {
       try { localStorage.setItem('contact:last-submit', String(Date.now())) } catch { /* private mode */ }
       return true
     },
+    /** «للقراءة لاحقاً» في التطبيق: قائمة «المحفوظ للعودة» نفسها في «مساحتي»، مع موضع القراءة (0…1) لكل مقال. */
+    readLater: (): { s: string; t: string; p: number; at: number }[] => {
+      const live = new Map(source.content().articles.map((a) => [a.slug, a]))
+      return savedArticles()
+        .filter((item) => live.has(item.slug))
+        .map((item) => ({ s: item.slug, t: live.get(item.slug)?.title || item.title, p: progressFor(item.slug), at: Number(item.at || 0) }))
+    },
+    /** مقال حُفظ من ورقة المشاركة في التطبيق: يدخل القائمة نفسها. false إن لم يكن المقال منشوراً (يبقى عند التطبيق). */
+    saveForLater: (slug: string): boolean => {
+      const article = typeof slug === 'string' ? source.content().articles.find((a) => a.slug === slug) : undefined
+      return article ? saveArticleForLater(article) : false
+    },
+    removeSaved: (slug: string): boolean => (typeof slug === 'string' ? removeSavedArticle(slug) : false),
     /** The reader's own keys, so the native screens and «مساحتي» stay one world (audio position only). */
     audioPosition: (src: string): number => {
       try { return Number(localStorage.getItem(`audio:pos:${src}`) || 0) || 0 } catch { return 0 }

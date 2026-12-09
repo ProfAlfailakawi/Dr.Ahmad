@@ -25,6 +25,11 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         for activity in connectionOptions.userActivities { _ = DrCompanion.shared.handle(activity: activity) || ShellModel.handle(activity: activity) }
     }
 
+    func sceneDidBecomeActive(_ scene: UIScene) {
+        // Pieces and a message draft left by the share extension (its own keychain items; nothing is sent).
+        DrCompanion.shared.takeShareDrops()
+    }
+
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
         // drahmad://open/<screen> and drahmad://article/<slug> (widget) are the shell's own; every other URL goes on as before.
         let others = URLContexts.filter { !DrCompanion.shared.handle(url: $0.url) }

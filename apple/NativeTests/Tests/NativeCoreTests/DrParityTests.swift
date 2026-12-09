@@ -106,4 +106,24 @@ final class DrParityTests: XCTestCase {
         XCTAssertEqual(DrFilter.orderedBooks(books).map(\.s), ["encyclopedia", "b", "c"])
         XCTAssertEqual(DrBookStats.coverAspect, 1024.0 / 700.0, accuracy: 0.0001)
     }
+
+    func testPieceAtPathFollowsThePageShown() {
+        XCTAssertEqual(DrCatalog.piece(atPath: "/publications/encyclopedia")?.kind, .book)
+        XCTAssertEqual(DrCatalog.piece(atPath: "/publications/encyclopedia/")?.slug, "encyclopedia")
+        XCTAssertEqual(DrCatalog.piece(atPath: "/research/paper-1#research-passport")?.kind, .paper)
+        XCTAssertEqual(DrCatalog.piece(atPath: "/research/paper-1?x=1")?.slug, "paper-1")
+        for other in ["/publications", "/research", "/articles/a", "/search?tab=askbook&book=x", "/publications/a/b", "/publications/../x", "", "/"] {
+            XCTAssertNil(DrCatalog.piece(atPath: other), other)
+        }
+        // The inverse of sitePath.
+        let item = DrLibraryItem(kind: .paper, slug: "p_2", title: "", subtitle: "")
+        XCTAssertEqual(DrCatalog.piece(atPath: DrCatalog.sitePath(item))?.slug, "p_2")
+    }
+
+    func testPendingRouteWaitsThenDrops() {
+        XCTAssertEqual(DrPendingRoute.decide(found: true, freshReading: false), .open)
+        XCTAssertEqual(DrPendingRoute.decide(found: true, freshReading: true), .open)
+        XCTAssertEqual(DrPendingRoute.decide(found: false, freshReading: false), .wait)
+        XCTAssertEqual(DrPendingRoute.decide(found: false, freshReading: true), .drop)
+    }
 }

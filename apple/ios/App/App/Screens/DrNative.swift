@@ -116,6 +116,19 @@ final class DrNative: ObservableObject {
 
     private var isStale: Bool { if case .loaded(_, true, _) = feed.state { return true }; return false }
 
+    /// A reading of the page itself arrived in this launch (not only the cache from an earlier one).
+    var hasFreshReading: Bool { if case .loaded(_, false, _) = feed.state { return true }; return false }
+
+    /// The web view's address moved (a link inside the page, its own back button): the piece follows the page shown,
+    /// so Handoff and the file button never speak of a book the person has left.
+    func pageURLChanged(_ url: URL?) {
+        guard let current = webPiece, let url else { return }
+        guard let found = DrCatalog.piece(atPath: url.path) else { webPiece = nil; return }
+        let kind: DrLibraryRoute.Kind = found.kind == .book ? .book : .paper
+        if kind == current.kind, found.slug == current.slug { return }
+        webPiece = DrWebPiece.find(DrLibraryRoute(kind: kind, slug: found.slug), in: cachedSnapshot)
+    }
+
     private static let readScript = #"""
     const nd = window.__nativeData;
     if (!nd) return null;
@@ -392,11 +405,16 @@ struct DrHost<Content: View>: View {
             if u == nil { preview.discard() }
             advertise()
         }
-        .onChange(of: model.webPiece) { _ in advertise() }
+        .onChange(of: model.webPiece) { p in
+            // The page moved to another piece (or away from one): its file is no longer the one on screen.
+            if p?.slug != advertised, preview.url != nil || preview.downloading { preview.close() }
+            advertise()
+        }
         .onChange(of: model.pendingPath) { _ in consumePending() }
         .onChange(of: model.pendingRoute) { _ in takeRoute() }
         .onChange(of: model.revision) { _ in takeRoute() }
-        .onDisappear { closePiece() }
+        // Only the books host owns the piece: another tab's host leaving must not clear a piece the books host just opened.
+        .onDisappear { if screen == .library { closePiece() } }
         .onChange(of: model.pendingQuery) { q in if q != nil, screen == .articles, showWeb { toggle(false, path: nil) } }
         .onChange(of: model.cuedEpisode) { e in if e != nil, screen == .listen, showWeb { toggle(false, path: nil) } }
         .onAppear { consumePending(); takeRoute() }
@@ -440,7 +458,14 @@ struct DrHost<Content: View>: View {
     /// A book or paper asked for from outside (Shortcuts, Spotlight, Handoff): its full page opens in the web layer,
     /// and its file too when it was open on the other device. Waits until the reading holds it (a cold launch).
     private func takeRoute() {
-        guard screen == .library, let r = model.pendingRoute, let piece = DrWebPiece.find(r, in: model.cachedSnapshot) else { return }
+        guard screen == .library, let r = model.pendingRoute else { return }
+        let piece = DrWebPiece.find(r, in: model.cachedSnapshot)
+        switch DrPendingRoute.decide(found: piece != nil, freshReading: model.hasFreshReading) {
+        case .wait: return
+        case .drop: model.pendingRoute = nil; return
+        case .open: break
+        }
+        guard let piece else { return }
         model.pendingRoute = nil
         model.webPiece = piece
         toggle(true, path: piece.path)
@@ -459,7 +484,7 @@ struct DrHost<Content: View>: View {
     }
 
     private func closePiece() {
-        guard model.webPiece != nil || advertised != nil else { return }
+        guard screen == .library, model.webPiece != nil || advertised != nil else { return }
         preview.close()
         model.webPiece = nil
         advertise()

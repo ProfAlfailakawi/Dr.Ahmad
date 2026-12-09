@@ -505,6 +505,25 @@ enum DrCatalog {
         return out
     }
 
+    /// The book or paper a page of the site is (`/publications/<slug>`, `/research/<slug>`), the inverse of `sitePath`;
+    /// nil for any other page (the books list, a search, an article). A query or fragment does not change the answer.
+    static func piece(atPath raw: String) -> (kind: DrLibraryItem.Kind, slug: String)? {
+        var path = raw
+        if let cut = path.firstIndex(where: { $0 == "?" || $0 == "#" }) { path = String(path[..<cut]) }
+        if path.hasSuffix("/") { path.removeLast() }
+        let parts = path.split(separator: "/", omittingEmptySubsequences: false)
+        guard parts.count == 3, parts[0].isEmpty else { return nil }
+        let kind: DrLibraryItem.Kind
+        switch parts[1] {
+        case "publications": kind = .book
+        case "research": kind = .paper
+        default: return nil
+        }
+        let slug = String(parts[2]).removingPercentEncoding ?? String(parts[2])
+        guard let parsed = DrLibraryItem.parse(kind.rawValue + ":" + slug) else { return nil }
+        return (parsed.kind, parsed.slug)
+    }
+
     /// The site's page for an item (episodes live on «استمع»).
     static func sitePath(_ item: DrLibraryItem) -> String {
         let enc = item.slug.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? item.slug
@@ -659,4 +678,15 @@ struct DrBookStats: Equatable {
 
     /// The covers are landscape plates (1024 × 700), never portrait: the page boxes them at this ratio.
     static let coverAspect: Double = 1024.0 / 700.0
+}
+
+// MARK: - A book or paper asked for from outside, waiting for the reading
+
+enum DrPendingRoute {
+    enum Decision: Equatable { case open, wait, drop }
+    /// Open it once the reading holds it; while only the cached (or a stale) reading is there, wait; once a fresh reading of
+    /// the page has arrived without it, drop it, so a later refresh never jumps the person to a page they asked for long ago.
+    static func decide(found: Bool, freshReading: Bool) -> Decision {
+        found ? .open : (freshReading ? .drop : .wait)
+    }
 }

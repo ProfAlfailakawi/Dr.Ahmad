@@ -5,16 +5,24 @@
  * تطلب من إنسان أن يُصلح البرنامج يدوياً. البرنامج هو الذي يُصلح نفسه، بلا إشعار ولا زر.
  *
  * أربع طبقات:
- *  1) بصمة إصدار: ثابت `__BUILD_ID__` داخل الحزمة مقابل `GET /api/version` من الخادم.
- *  2) منارة إصدار: نسأل الخادم عند pageshow المستأنَف من الـ bfcache (أكثر الحالات نسياناً،
- *     إذ يستأنف كود قديم من الذاكرة بلا شبكة ولا أي حدث)، وعند العودة إلى التبويب، وكل
- *     دقيقتين كشبكة أمان.
- *  3) تحديث صامت ثم تصعيد: update() للعامل ← إفراغ ذاكرة الـ API ← إعادة تحميل واحدة، مع
- *     تسجيل البصمة الهدف. فإن عادت الصفحة على البصمة القديمة رغم أنها حاولت هذا الإصدار
- *     بعينه، فإعادة التحميل جاءت من نسخة مخزّنة قديمة ← ننفّذ الـ hard refresh نيابةً عن
- *     المستخدم: حذف كل الـ caches وإلغاء تسجيل العامل ثم إعادة تحميل — مرة واحدة فقط.
- *  4) لا إعادة تحميل فوق عمل جارٍ: نافذة حوارية مفتوحة أو سحب/إفلات أو aria-busy تؤجّل
- *     المحاولة أربع ثوانٍ. إعادة التحميل الصحيحة هي التي لا يلاحظها أحد.
+ *  1) بصمة إصدار: ثابت `__BUILD_ID__` داخل الحزمة مقابل `/build-id.json` من الاستضافة نفسها.
+ *     الملف يُكتب في البناء نفسه (scripts/build-stamp.mjs) ويُنشر مع الحزمة في اللحظة ذاتها،
+ *     فلا يسبقها ولا يتأخر عنها. (كان المرجع `/api/version`، لكن خادم dr-api يُنشر بلا dist
+ *     فيجيب «dev» دائماً.) والإصدار الأقدم من الحزمة لا يُعدّ تحديثاً أبداً: البصمة تبدأ
+ *     بطابعٍ زمني، فلا تُرجع نسخةٌ مخزّنة قديمة الزائرَ إلى الوراء.
+ *  2) منارة إصدار: نسأل عند pageshow المستأنَف من الـ bfcache (أكثر الحالات نسياناً، إذ يستأنف
+ *     كود قديم من الذاكرة بلا شبكة ولا أي حدث)، وعند العودة إلى التبويب، وكل دقيقتين كشبكة
+ *     أمان، وبعد الإقلاع بخمس ثوانٍ.
+ *  3) الترقية عند التنقّل التالي ثم التصعيد: لا تُعاد صفحةٌ يقرؤها الزائر. الإصدار الجديد
+ *     يُحفظ «معلّقاً»، فإذا انتقل الزائر بنفسه إلى صفحةٍ أخرى صار ذلك التنقّل تحميلاً كاملاً
+ *     يأتي بالحزمة الجديدة، بلا افتتاحيةٍ مُعادة (boot.js يقرأ QUIET_KEY). فإن وصلت الصفحة
+ *     على البصمة القديمة رغم ذلك، فقد جاءت من نسخة مخزّنة قديمة ← ننفّذ الـ hard refresh
+ *     نيابةً عن المستخدم: حذف كل الـ caches وإلغاء تسجيل العامل ثم إعادة تحميل — مرة واحدة
+ *     فقط. وإن بقيت قديمةً بعده تركنا هذا الإصدار ساعةً كاملة: لا حلقة إعادة تحميل أبداً.
+ *  4) لا ترقية فوق عمل جارٍ: كتابة في آخر عشر ثوانٍ أو نافذة حوارية مفتوحة أو سحب/إفلات أو
+ *     aria-busy تُبقي التنقّل عادياً. التحديث الصحيح هو الذي لا يلاحظه أحد.
+ *
+ * زواحف البحث والإعلانات (boot.js يضع is-crawler) تأخذ لقطةً للصفحة، فلا منارة لها ولا ترقية.
  *
  * كل مسار تعافٍ محروس بعلامة تُمسح عند النجاح، فلا تنشأ حلقة إعادة تحميل. ولا نلمس بيانات
  * المستخدم المخزّنة (تفضيلاته وجلسته) — نمسح الكاش وعامل الخدمة فقط.
@@ -25,27 +33,30 @@ declare const __BUILD_ID__: string;
 /** بصمة الحزمة التي يعمل بها هذا التبويب الآن. */
 export const BUILD_ID: string = typeof __BUILD_ID__ === 'string' ? __BUILD_ID__ : 'dev';
 
-const TARGET_KEY = 'app-update:target-build';   // البصمة التي حاولنا الوصول إليها قبل إعادة التحميل
+const TARGET_KEY = 'app-update:target-build';   // البصمة التي حاولنا الوصول إليها قبل التحميل الكامل
 const HARD_KEY = 'app-update:hard-refreshed';   // حارس التصعيد: hard refresh مرة واحدة لا غير
+const GAVE_UP_KEY = 'app-update:gave-up';       // «بصمة|وقت»: إصدارٌ تعذّر بلوغه فيُترك ساعة
+const QUIET_KEY = 'app-update:quiet';           // sessionStorage: يقرؤه boot.js فلا يعيد الافتتاحية
 const CHUNK_KEY = 'app-update:chunk-recovered'; // حارس تعافي الحزم المفقودة (sessionStorage)
 const POLL_MS = 120_000;                        // شبكة الأمان البطيئة: كل دقيقتين
-const BUSY_RETRY_MS = 4_000;                    // الصفحة مشغولة: نعيد المحاولة بعد أربع ثوانٍ
-const VERSION_URL = '/api/version';
+const RETRY_AFTER_MS = 60 * 60_000;             // إصدارٌ تعذّر بلوغه: لا محاولة قبل ساعة
+const VERSION_URL = '/build-id.json';
 
 /**
- * وضع الإنتاج. لا نكتب `import.meta.env.PROD` مباشرةً: بعض إعدادات tsconfig في هذه
- * المستودعات لا تعرف أنواع Vite، فيسقط `tsc --noEmit` على أن `env` غير موجودة على
- * ImportMeta. القراءة عبر نوع محلّي تعطي السلوك نفسه وتُجمَّع في كل مكان.
+ * وضع الإنتاج. يُكتب `import.meta.env.PROD` بهذا الشكل حرفياً: Vite يستبدل الصيغة الحرفية
+ * وحدها عند البناء. الصيغة السابقة (`import.meta` عبر نوعٍ محلّي ثم `env?.PROD`) بقيت في الحزمة
+ * كما هي، ولا `env` في المتصفح، فكانت ترجع false دائماً وظلّ التحديث كله معطّلاً في الإنتاج.
+ * أنواع Vite معرّفة في src/vite-env.d.ts.
  */
 function isProduction(): boolean {
-  const meta = import.meta as unknown as { env?: { PROD?: boolean; DEV?: boolean } };
-  return meta.env?.PROD === true;
+  return import.meta.env.PROD === true;
 }
 
 let updating = false;
 let dragging = 0;
 let installed = false;
 let lastTypingAt = 0;
+let pendingTarget: string | null = null;        // إصدارٌ أحدث يُطبَّق عند التنقّل التالي
 
 /* ------------------------------- تخزين محروس ------------------------------- */
 // التخزين قد يكون محجوباً (وضع خاص، سياسة متصفح) — لا يجوز أن يُسقط ذلك التحديث كله.
@@ -57,6 +68,36 @@ function writeLocal(key: string, value: string): void {
 }
 function dropLocal(key: string): void {
   try { window.localStorage.removeItem(key); } catch { /* تجاهُل */ }
+}
+
+/** التحميل التالي جاء به التحديث: boot.js لا يعيد الافتتاحية. */
+function markQuietLoad(): void {
+  try { window.sessionStorage.setItem(QUIET_KEY, String(Date.now())); } catch { /* تجاهُل */ }
+}
+
+/* ------------------------------- مقارنة البصمات ------------------------------- */
+/** وقت البناء من بصمته (`<طابع زمني بالأساس 36>-<هاش>`)، وNaN لما سواها (مثل «dev»). */
+function buildTime(id: string): number {
+  const stamp = /^([0-9a-z]+)-[0-9a-z]+$/i.exec(id)?.[1];
+  return stamp ? parseInt(stamp, 36) : NaN;
+}
+
+/** هل `server` إصدارٌ أحدث من `current`؟ الأقدم والمطابق وما لا يُقرأ: لا. */
+export function isNewerBuild(server: string, current: string): boolean {
+  if (!server || server === current) return false;
+  const next = buildTime(server);
+  const now = buildTime(current);
+  return Number.isFinite(next) && Number.isFinite(now) && next > now;
+}
+
+/** إصدارٌ صعّدنا إليه فلم نبلغه: لا نحاوله ثانيةً قبل ساعة. */
+function gaveUpRecently(target: string): boolean {
+  const [id, at] = (readLocal(GAVE_UP_KEY) || '').split('|');
+  return id === target && Date.now() - Number(at) < RETRY_AFTER_MS;
+}
+
+function isCrawler(): boolean {
+  try { return document.documentElement.classList.contains('is-crawler'); } catch { return false; }
 }
 
 /* --------------------------- الطبقة الرابعة: الانشغال --------------------------- */
@@ -119,25 +160,6 @@ function watchActivity(): void {
 }
 
 /* ------------------------------ تنظيف المخابئ ------------------------------ */
-/** إفراغ ما ملأه عامل الخدمة من ردود الـ API فقط — بيانات المستخدم لا تُمَسّ. */
-async function clearApiCaches(): Promise<void> {
-  try {
-    if (!('caches' in window)) return;
-    const names = await caches.keys();
-    await Promise.all(names.map(async (name) => {
-      const cache = await caches.open(name);
-      const keys = await cache.keys();
-      await Promise.all(keys.map((request) => {
-        try {
-          const url = new URL(request.url);
-          if (url.origin === location.origin && url.pathname.startsWith('/api/')) return cache.delete(request);
-        } catch { /* تجاهُل */ }
-        return Promise.resolve(false);
-      }));
-    }));
-  } catch { /* أفضل جهد */ }
-}
-
 /** الـ hard refresh نفسه، منفَّذاً نيابةً عن المستخدم: كل الـ caches + إلغاء العامل. */
 async function purgeShell(): Promise<void> {
   try {
@@ -154,7 +176,7 @@ async function purgeShell(): Promise<void> {
   } catch { /* أفضل جهد */ }
 }
 
-/* ------------------------ الطبقة الأولى: سؤال الخادم ------------------------ */
+/* ------------------------ الطبقة الأولى: سؤال الاستضافة ------------------------ */
 async function fetchServerBuild(): Promise<string | null> {
   try {
     const response = await fetch(VERSION_URL, {
@@ -170,64 +192,65 @@ async function fetchServerBuild(): Promise<string | null> {
   }
 }
 
-/* --------------------- الطبقة الثالثة: التحديث ثم التصعيد --------------------- */
-async function applyUpdate(target: string): Promise<void> {
-  if (updating) return;
+/* ---------------- الطبقة الثالثة: الترقية عند التنقّل التالي ثم التصعيد ---------------- */
+/**
+ * تنقّلٌ داخل التطبيق والإصدار الأحدث معلّق: نجعله تحميلاً كاملاً للعنوان نفسه فتأتي الحزمة
+ * الجديدة. @returns true إذا بدأ التحميل الكامل (فلا يُكمل التنقّل الداخلي).
+ */
+function upgradeOnNavigation(url: string | URL | null | undefined): boolean {
+  const target = pendingTarget;
+  if (!target || updating || url == null) return false;
+  if (navigator.onLine === false || gaveUpRecently(target) || pageIsBusy()) return false;
+  let next: URL;
+  try { next = new URL(String(url), window.location.href); } catch { return false; }
+  if (next.origin !== window.location.origin) return false;
+  // قفزةٌ داخل الصفحة نفسها (#قسم) ليست تنقّلاً يستحق تحميلاً كاملاً.
+  if (next.pathname === window.location.pathname && next.search === window.location.search) return false;
+
   updating = true;
-
-  if (pageIsBusy()) {
-    updating = false;
-    window.setTimeout(() => { void applyUpdate(target); }, BUSY_RETRY_MS);
-    return;
-  }
-
-  try {
-    if ('serviceWorker' in navigator) {
-      const registration = await navigator.serviceWorker.getRegistration();
-      // بايتات sw.js تغيّرت مع الإصدار، فهذا الطلب يجلب العامل الجديد فعلاً.
-      if (registration) await registration.update();
-    }
-  } catch { /* أفضل جهد */ }
-
-  await clearApiCaches();
-
-  // فحص أخير: قد يكون المستخدم بدأ عملاً أثناء الجلب.
-  if (pageIsBusy()) {
-    updating = false;
-    window.setTimeout(() => { void applyUpdate(target); }, BUSY_RETRY_MS);
-    return;
-  }
-
   writeLocal(TARGET_KEY, target);
-  window.location.reload();
+  markQuietLoad();
+  window.location.assign(next.href);
+  return true;
+}
+
+function installNavigationUpgrade(): void {
+  const history = window.history;
+  const original = history.pushState;
+  history.pushState = function pushState(this: History, data: unknown, unused: string, url?: string | URL | null) {
+    if (upgradeOnNavigation(url)) return;
+    return original.call(this, data, unused, url);
+  };
 }
 
 /**
  * عند الإقلاع: إن كان المخزّن يقول إننا حاولنا الوصول إلى بصمة بعينها ولا نزال على القديمة،
- * فإعادة التحميل جاءت من نسخة مخزّنة قديمة ← نصعّد مرة واحدة إلى المسح الكامل.
+ * فالتحميل جاء من نسخة مخزّنة قديمة ← نصعّد مرة واحدة إلى المسح الكامل.
  * @returns true إذا بدأ التصعيد (فلا داعي لتركيب المنارة، الصفحة على وشك إعادة التحميل).
  */
 function reconcileAfterReload(): boolean {
   const target = readLocal(TARGET_KEY);
   if (!target) return false;
 
-  if (target === BUILD_ID) {
-    // وصلنا: تُمسح العلامتان حتى يبقى المسار متاحاً للإصدار القادم.
+  if (target === BUILD_ID || !isNewerBuild(target, BUILD_ID)) {
+    // وصلنا (أو تجاوزناه إلى أحدث): تُمسح العلامتان حتى يبقى المسار متاحاً للإصدار القادم.
     dropLocal(TARGET_KEY);
     dropLocal(HARD_KEY);
     return false;
   }
 
   if (readLocal(HARD_KEY)) {
-    // صعّدنا مرة ولم ننجح: نمسح العلامات ونكتفي بالمنارة الدورية — لا حلقة إعادة تحميل.
+    // صعّدنا مرة ولم ننجح: نمسح العلامات ونترك هذا الإصدار ساعة — لا حلقة إعادة تحميل.
     dropLocal(TARGET_KEY);
     dropLocal(HARD_KEY);
+    writeLocal(GAVE_UP_KEY, `${target}|${Date.now()}`);
     return false;
   }
 
   writeLocal(HARD_KEY, '1');
   void (async () => {
     await purgeShell();
+    markQuietLoad();
     window.location.reload();
   })();
   return true;
@@ -235,10 +258,10 @@ function reconcileAfterReload(): boolean {
 
 /* --------------------------- الطبقة الثانية: المنارة --------------------------- */
 async function checkForUpdate(): Promise<void> {
-  if (updating || document.hidden) return;
+  if (updating || document.hidden || navigator.onLine === false) return;
   const serverBuild = await fetchServerBuild();
-  if (!serverBuild || serverBuild === BUILD_ID) return;
-  await applyUpdate(serverBuild);
+  if (!serverBuild || !isNewerBuild(serverBuild, BUILD_ID) || gaveUpRecently(serverBuild)) return;
+  pendingTarget = serverBuild; // يُطبَّق عند التنقّل التالي، لا فوق ما يقرؤه الزائر الآن
 }
 
 /* --------------------- إضافة: حزم مفقودة بعد نشر (code-split) --------------------- */
@@ -283,7 +306,7 @@ function installChunkRecovery(): void {
 
 /* ---------------------------------- التركيب ---------------------------------- */
 /**
- * يُركَّب مرة واحدة عند الإقلاع. لا يفعل شيئاً خارج الإنتاج ولا خارج المتصفح.
+ * يُركَّب مرة واحدة عند الإقلاع. لا يفعل شيئاً خارج الإنتاج ولا خارج المتصفح ولا للزواحف.
  * `chunkRecovery: false` لمن عنده وحدة تعافٍ قائمة من الحزم المفقودة، فلا تُركَّب مرتين.
  */
 export function installAppUpdate(options: { chunkRecovery?: boolean } = {}): void {
@@ -297,9 +320,13 @@ export function installAppUpdate(options: { chunkRecovery?: boolean } = {}): voi
 
   if (!isProduction()) return;
 
+  // زاحف بحثٍ أو إعلانات يلتقط الصفحة كما هي: لا منارة ولا تحميل كامل يقطع لقطته.
+  if (isCrawler()) return;
+
   if (reconcileAfterReload()) return; // الصفحة على وشك إعادة التحميل بعد مسح كامل
 
   watchActivity();
+  installNavigationUpgrade();
 
   // تبويب عاد من الـ bfcache: كودٌ قديم يستأنف من الذاكرة بلا شبكة ولا أي حدث آخر.
   window.addEventListener('pageshow', (event) => {

@@ -97,6 +97,19 @@
     var lastSplashAt = Number(sessionStorage.getItem('boot:splash-at') || 0);
     skipSplash = !!navigation && navigation.type === 'reload' &&
       lastSplashAt > 0 && Date.now() - lastSplashAt < 15000;
+    /* التحديث الصامت (src/lib/app-update.ts) نقل الزائر إلى الإصدار الجديد عند تنقّله: لا تُعاد
+       الافتتاحية، وتُحسب كأنها عُرضت الآن فلا تعيدها إعادةُ تحميل عامل الخدمة التي قد تليها. */
+    var quietAt = Number(sessionStorage.getItem('app-update:quiet') || 0);
+    if (quietAt) {
+      sessionStorage.removeItem('app-update:quiet');
+      if (Date.now() - quietAt < 15000) {
+        skipSplash = true;
+        sessionStorage.setItem('boot:splash-at', String(Date.now()));
+        /* الصفحة جاءت بالحزمة الجديدة من الشبكة، فلا حاجة لإعادة تحميلٍ ثانية حين يتبدّل
+           عامل الخدمة بعدها بلحظات (reloadWhenIdle أدناه يحترم هذه العلامة عشر ثوانٍ). */
+        sessionStorage.setItem('sw-controller-reload-at', String(Date.now()));
+      }
+    }
     if (!skipSplash) sessionStorage.setItem('boot:splash-at', String(Date.now()));
   } catch (error) { /* Storage is optional; the normal opening still works. */ }
   if (crawler) skipSplash = true;

@@ -46,5 +46,8 @@ jobs:
       - name: The bookshelf still lays out its spines
         run: node scripts/test-bookshelf.mjs
 
+      - name: The Duo rail bar keeps one top inset
+        run: node scripts/test-duo-rail.mjs
+
       - name: The site still type-checks
         run: npm run lint

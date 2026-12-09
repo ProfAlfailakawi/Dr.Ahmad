@@ -75,6 +75,17 @@
 
   var html = document.documentElement;
   html.classList.add('js');
+
+  /* زواحف البحث والإعلانات (Googlebot، وMediapartners-Google الذي يراجع AdSense، وغيرهما) تأخذ
+     لقطتها في الثواني الأولى، فكانت تلقى العلامة وحدها على صفحةٍ خالية فتحكم بأن الموقع معطّل.
+     لها من أوّل رسمةٍ النصُّ الثابت نفسه الذي يراه الزائر، بلا افتتاحية، حتى يُركَّب React فيحلّ
+     محلّه (boot.css). المحتوى واحدٌ للزائر والزاحف؛ لا يفترقان إلا في حركة الافتتاحية. */
+  var crawler = false;
+  try {
+    crawler = /Googlebot|Mediapartners-Google|AdsBot-Google|Google-InspectionTool|GoogleOther|Storebot-Google|APIs-Google|FeedFetcher-Google|bingbot|BingPreview|DuckDuckBot|YandexBot|Baiduspider|Applebot|PetalBot|facebookexternalhit|Twitterbot|LinkedInBot|Slackbot|Discordbot|TelegramBot/i
+      .test(String(navigator.userAgent || ''));
+  } catch (error) { /* بلا navigator: زائرٌ عادي */ }
+  if (crawler) html.classList.add('is-crawler');
   /* شريط التبويب الزجاجي (glisse): الانكسار أثقل ما يكون على Chrome أندرويد، فيُطفأ هناك ويبقى الزجاج. */
   if (/Android/i.test(navigator.userAgent)) html.setAttribute('data-glisse-refraction', 'off');
 
@@ -88,6 +99,7 @@
       lastSplashAt > 0 && Date.now() - lastSplashAt < 15000;
     if (!skipSplash) sessionStorage.setItem('boot:splash-at', String(Date.now()));
   } catch (error) { /* Storage is optional; the normal opening still works. */ }
+  if (crawler) skipSplash = true;
   if (skipSplash) html.classList.add('skip-boot-splash');
 
   /* ---------- تسليم الافتتاحية إلى React ----------
@@ -96,9 +108,10 @@
      تسليمٌ بلا قفزةٍ ولا وميض. (main.tsx ينقلها خارج #root قبل التركيب كي
      لا يمسحها React فجأةً بلا تلاشٍ.)
 
-     ولا تحبس الواجهة أبداً: إن تأخّر التركيب أُزيلت بعد 12s — قبل مهلة
-     الإقلاع (20s) التي تكشف الصفحة الثابتة — كما يخفيها نزعُ الصنف `js`
-     هناك وحده، فهي شبكتا أمانٍ متعاقبتان لا متعارضتان. */
+     ولا تحبس الواجهة أبداً: إن تأخّر التركيب أُزيلت بعد 12s، وفي اللحظة
+     نفسها تكشف مهلةُ الإقلاع الصفحةَ الثابتة (بنزع الصنف `js`). كانت المهلة
+     20s فتبقى الشاشة خاليةً ثماني ثوانٍ بين الشبكتين، وهذا ما تراه الزواحف
+     معطّلاً؛ فصارتا معاً، والصفحة الثابتة تغيب متى رُكِّب React ولو متأخراً. */
   var splashRemoved = false;
   // The head script runs before the splash is parsed. Start its visible hold
   // once the document is ready, so slow assets cannot consume the whole hold.
@@ -159,7 +172,7 @@
     var root = document.getElementById('root');
     var appRendered = html.hasAttribute('data-app-ready') || (root && root.childElementCount > 0);
     if (!appRendered) html.classList.remove('js');
-  }, 20000);
+  }, 12000);
 
   if (!('serviceWorker' in navigator)) return;
   if (location.hostname.includes('ais-dev-') || location.hostname.includes('localhost') || location.hostname.includes('127.0.0.1')) {

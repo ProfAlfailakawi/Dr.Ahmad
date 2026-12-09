@@ -252,20 +252,28 @@ struct ListenScreen: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     chip(DrFilter.all, selected: category == nil) { category = nil }
-                    ForEach(DrFilter.categories(snap.listen), id: \.self) { c in chip(c, selected: category == c) { category = (category == c) ? nil : c } }
+                    ForEach(DrFilter.categories(snap.listen), id: \.self) { c in chip(DrFilter.categoryLabel(c), selected: category == c) { category = (category == c) ? nil : c } }
                 }.padding(.horizontal, KitTheme.Space.l).padding(.vertical, 6)
             }
         List {
+            if query.isEmpty && category == nil {
+                DrPageHead(label: "استمع", title: "مجلس الفكرة.")
+                    .listRowSeparator(.hidden).listRowBackground(Color.clear)
+            }
             if let e = cued, player.current?.s != e.s {
                 CuedEpisodeCard(episode: e, onPlay: { KitHaptics.tap(); cued = nil; play(e, at: nil) }, onDismiss: { cued = nil })
                     .listRowBackground(DrConfig.ember.opacity(0.10))
             }
-            if let r = resume, player.current == nil {
-                Button { KitHaptics.tap(); play(r.episode, at: r.at) } label: {
-                    Label("تابع من حيث توقفت: \(r.episode.q.isEmpty ? r.episode.t : r.episode.q)", systemImage: "arrow.uturn.forward.circle.fill")
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(DrConfig.ember).lineLimit(2).multilineTextAlignment(.leading)
+            // «افتح المجلس»: carries on from where the person stopped, else starts the newest episode. Pressed, never automatic.
+            if let open = resume?.episode ?? snap.listen.first(where: { !kuwaiti || !$0.kw.isEmpty }), player.current == nil {
+                Button { KitHaptics.tap(); play(open, at: resume?.episode.s == open.s ? resume?.at : nil) } label: {
+                    MajlisButton(subtitle: resume?.episode.s == open.s ? "يكمل: \(open.q.isEmpty ? open.t : open.q)" : (open.q.isEmpty ? open.t : open.q))
                 }
-                .listRowBackground(DrConfig.ember.opacity(0.10))
+                .buttonStyle(KitPress())
+                .listRowSeparator(.hidden).listRowBackground(Color.clear)
+            }
+            if query.isEmpty && category == nil && !DrPlatforms.all.isEmpty {
+                PlatformLinks().listRowSeparator(.hidden).listRowBackground(Color.clear)
             }
             if snap.listen.isEmpty {
                 KitEmptyView(symbol: "headphones", title: "المجلس لم يُفتح بعد", message: "يظهر هنا حين تكتمل الحلقات.", actionTitle: "افتح الصفحة في الويب") { openWeb("/listen") }
@@ -274,10 +282,24 @@ struct ListenScreen: View {
                 KitEmptyView(symbol: "magnifyingglass", title: "لا نتائج مطابقة.", message: "جرّب كلمة أخرى أو أزل التصفية.", actionTitle: "مسح البحث والتصفية") { query = ""; category = nil }
                     .listRowSeparator(.hidden).listRowBackground(Color.clear)
             } else {
-                Section { ForEach(shown) { e in
-                    Button { KitHaptics.tap(); play(e, at: nil) } label: { EpisodeRow(episode: e, playing: player.current?.s == e.s && player.isPlaying, active: player.current?.s == e.s) }
-                        .buttonStyle(.plain)
-                } } header: { Text("\(shown.count) حلقة").font(.footnote) }
+                let eras = DrFilter.eras(shown)
+                ForEach(Array(eras.enumerated()), id: \.offset) { i, era in
+                    Section {
+                        ForEach(era.items) { e in
+                            Button { KitHaptics.tap(); play(e, at: nil) } label: { EpisodeRow(episode: e, playing: player.current?.s == e.s && player.isPlaying, active: player.current?.s == e.s) }
+                                .buttonStyle(.plain)
+                        }
+                    } header: {
+                        if era.label.isEmpty || eras.count == 1 { Text(i == 0 ? "\(shown.count) حلقة" : "").font(.footnote) }
+                        else {
+                            HStack(spacing: 8) {
+                                Text(era.label).font(.footnote.weight(.semibold)).foregroundStyle(DrConfig.ember).environment(\.layoutDirection, .leftToRight)
+                                Rectangle().fill(KitTheme.separator).frame(height: 0.5)
+                                Text("\(era.items.count) حلقة").font(.footnote)
+                            }
+                        }
+                    }
+                }
             }
         }
         .listStyle(.plain)
@@ -325,6 +347,73 @@ private struct CuedEpisodeCard: View {
     }
 }
 
+/// «افتح المجلس» with the page's ember waveform.
+private struct MajlisButton: View {
+    let subtitle: String
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "play.fill").font(.callout).foregroundStyle(KitTheme.background)
+                .frame(width: 40, height: 40).background(DrConfig.ember, in: Circle())
+            VStack(alignment: .leading, spacing: 2) {
+                Text("افتح المجلس").font(.subheadline.weight(.semibold)).foregroundStyle(KitTheme.textPrimary)
+                Text(subtitle).font(.caption).foregroundStyle(KitTheme.textSecondary).lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            DrWaveform(heights: [6, 12, 20, 14, 26, 18, 10, 22, 28, 16, 8, 20, 12, 24, 14, 6], animating: false)
+                .frame(width: 84, height: 30)
+                .accessibilityHidden(true)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 12)
+        .background(KitTheme.surface.opacity(0.55), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(KitTheme.separator, lineWidth: 0.5))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Ember bars like the page's: still, or breathing softly while a recording plays (never under Reduce Motion).
+struct DrWaveform: View {
+    let heights: [CGFloat]
+    var animating: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: !animating || reduceMotion)) { t in
+            Canvas { ctx, size in
+                let step = size.width / CGFloat(max(1, heights.count))
+                let phase = t.date.timeIntervalSinceReferenceDate
+                for (i, h) in heights.enumerated() {
+                    let wobble = animating && !reduceMotion ? 0.65 + 0.35 * sin(phase * 3 + Double(i) * 0.7) : 1
+                    let bar = max(3, min(size.height, size.height * h / 28 * CGFloat(wobble)))
+                    let x = step * (CGFloat(i) + 0.5)
+                    var p = Path(); p.move(to: CGPoint(x: x, y: (size.height - bar) / 2)); p.addLine(to: CGPoint(x: x, y: (size.height + bar) / 2))
+                    ctx.stroke(p, with: .color(DrConfig.ember), style: StrokeStyle(lineWidth: max(2, step * 0.42), lineCap: .round))
+                }
+            }
+        }
+        .environment(\.layoutDirection, .leftToRight)
+    }
+}
+
+/// «استمع على»: the platforms with a confirmed link.
+private struct PlatformLinks: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("استمع على").font(.caption.weight(.semibold)).foregroundStyle(KitTheme.textSecondary)
+            HStack(spacing: 8) {
+                ForEach(DrPlatforms.all, id: \.name) { p in
+                    if let url = URL(string: p.url) {
+                        Link(destination: url) {
+                            Label(p.name, systemImage: p.symbol).font(.footnote).foregroundStyle(KitTheme.textPrimary)
+                                .padding(.horizontal, 12).padding(.vertical, 8)
+                                .background(KitTheme.surface.opacity(0.55), in: Capsule())
+                                .overlay(Capsule().strokeBorder(KitTheme.separator, lineWidth: 0.5))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 private struct EpisodeRow: View {
     let episode: DrEpisode
     let playing: Bool
@@ -337,7 +426,7 @@ private struct EpisodeRow: View {
                 Text(episode.q.isEmpty ? episode.t : episode.q).font(.headline).foregroundStyle(active ? DrConfig.ember : KitTheme.textPrimary).multilineTextAlignment(.leading)
                 if !episode.q.isEmpty { Text(episode.t).font(.footnote).foregroundStyle(KitTheme.textSecondary).lineLimit(1) }
                 DrAdaptiveStack(spacing: 8) {
-                    if !episode.c.isEmpty { Text(episode.c).font(.caption.weight(.semibold)).foregroundStyle(KitTheme.accent) }
+                    if !episode.c.isEmpty { Text(DrFilter.categoryLabel(episode.c)).font(.caption.weight(.semibold)).foregroundStyle(KitTheme.accent) }
                     if !episode.dt.isEmpty { Text(episode.dt).font(.caption).foregroundStyle(KitTheme.textSecondary) }
                     if episode.dur > 0 { Text(DrFormat.minutes(episode.dur)).font(.caption).foregroundStyle(KitTheme.textSecondary) }
                     if !episode.kw.isEmpty { Text("كويتي").font(.caption2).foregroundStyle(KitTheme.textSecondary) }
@@ -377,50 +466,187 @@ struct MiniPlayer: View {
     }
 }
 
+/// The episode's text and chapters, read once per recording and kept for the launch. Read only: nothing is spoken.
+@MainActor
+final class DrTranscriptStore: ObservableObject {
+    static let shared = DrTranscriptStore()
+    @Published private(set) var transcript: DrTranscript?
+    @Published private(set) var loading = false
+    private var key: String?
+    private var cache: [String: DrTranscript] = [:]
+
+    func load(_ episode: DrEpisode?, kuwaiti: Bool) async {
+        guard let episode else { key = nil; transcript = nil; return }
+        let src = episode.source(kuwaiti: kuwaiti)
+        guard key != src else { return }
+        key = src
+        if let hit = cache[src] { transcript = hit; return }
+        transcript = nil
+        loading = true
+        defer { if key == src { loading = false } }
+        var candidates: [String] = []
+        if let a = DrTranscript.address(forAudio: src) { candidates.append(a) }
+        if !kuwaiti || episode.kw.isEmpty { candidates.append(DrTranscript.fallbackAddress(slug: episode.s)) }
+        for raw in candidates {
+            guard let url = DrFormat.absoluteURL(raw, base: DrConfig.baseURL) else { continue }
+            var request = URLRequest(url: url, cachePolicy: .reloadRevalidatingCacheData, timeoutInterval: 20)
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            guard let (data, response) = try? await URLSession.shared.data(for: request),
+                  (response as? HTTPURLResponse)?.statusCode == 200, data.count < 4_000_000,
+                  let t = DrTranscript.decode(data) else { continue }
+            cache[src] = t
+            if key == src { transcript = t }
+            return
+        }
+    }
+}
+
+/// The chapters as one segmented bar: each segment as long as its chapter, filled up to where the recording is.
+private struct ChapterBar: View {
+    let chapters: [DrTranscript.Chapter]
+    let duration: Double
+    let position: Double
+    var body: some View {
+        GeometryReader { geo in
+            let gap: CGFloat = 3
+            let total = max(duration, 1)
+            let usable = geo.size.width - gap * CGFloat(max(0, chapters.count - 1))
+            HStack(spacing: gap) {
+                ForEach(Array(chapters.enumerated()), id: \.offset) { i, c in
+                    let end = i + 1 < chapters.count ? chapters[i + 1].start : total
+                    let length = max(0, end - c.start)
+                    let filled = min(1, max(0, (position - c.start) / max(length, 0.1)))
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(KitTheme.separator)
+                        Capsule().fill(DrConfig.ember).frame(width: max(0, usable * CGFloat(length / total) * CGFloat(filled)))
+                    }
+                    .frame(width: max(2, usable * CGFloat(length / total)))
+                }
+            }
+        }
+        .frame(height: 5)
+        .environment(\.layoutDirection, .leftToRight)
+        .accessibilityHidden(true)
+    }
+}
+
 struct NowPlayingSheet: View {
     @ObservedObject private var player = DrPlayer.shared
+    @ObservedObject private var texts = DrTranscriptStore.shared
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var scrubbing = false
     @State private var scrub: Double = 0
+    /// The reader scrolled the text by hand: following the voice pauses for six seconds (the page's own manners).
+    @State private var followPausedUntil = Date.distantPast
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 22) {
-                Spacer(minLength: 0)
-                Image(systemName: "headphones").font(.system(size: 64)).foregroundStyle(DrConfig.ember)
-                VStack(spacing: 8) {
-                    Text(player.current.map { $0.q.isEmpty ? $0.t : $0.q } ?? "").font(.title3.weight(.bold)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                    if let e = player.current, !e.q.isEmpty { Text(e.t).font(.subheadline).foregroundStyle(KitTheme.textSecondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true) }
-                    Text(player.kuwaiti ? "مجلس الفكرة · كويتي" : "مجلس الفكرة · العربية الفصحى").font(.footnote).foregroundStyle(DrConfig.ember)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing: 22) {
+                        DrWaveform(heights: [6, 12, 20, 14, 26, 18, 10, 22, 28, 16, 8, 20, 12, 24, 14, 6, 12, 20], animating: player.isPlaying)
+                            .frame(width: 180, height: 56).padding(.top, 8)
+                            .accessibilityHidden(true)
+                        VStack(spacing: 8) {
+                            Text(player.current.map { $0.q.isEmpty ? $0.t : $0.q } ?? "").font(.title3.weight(.bold)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                            if let e = player.current, !e.q.isEmpty { Text(e.t).font(.subheadline).foregroundStyle(KitTheme.textSecondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true) }
+                            Text(player.kuwaiti ? "مجلس الفكرة · كويتي" : "مجلس الفكرة · العربية الفصحى").font(.footnote).foregroundStyle(DrConfig.ember)
+                        }
+                        VStack(spacing: 6) {
+                            Slider(value: Binding(get: { scrubbing ? scrub : player.position }, set: { scrub = $0 }),
+                                   in: 0...max(player.duration, 1), onEditingChanged: { editing in
+                                scrubbing = editing
+                                if !editing { player.seek(to: scrub) }
+                            }).tint(DrConfig.ember).environment(\.layoutDirection, .leftToRight)
+                            if let t = texts.transcript, t.chapters.count > 1 {
+                                ChapterBar(chapters: t.chapters, duration: player.duration, position: scrubbing ? scrub : player.position)
+                            }
+                            HStack {
+                                Text(DrFormat.clock(scrubbing ? scrub : player.position))
+                                Spacer()
+                                Text(DrFormat.clock(player.duration))
+                            }.font(.caption.monospacedDigit()).foregroundStyle(KitTheme.textSecondary).environment(\.layoutDirection, .leftToRight)
+                        }
+                        HStack(spacing: 34) {
+                            Button { KitHaptics.tap(); player.skip(-15) } label: { Image(systemName: "gobackward.15").font(.title) }.accessibilityLabel("رجوع 15 ثانية")
+                            Button { KitHaptics.tap(); player.toggle() } label: { Image(systemName: player.isPlaying ? "pause.circle.fill" : "play.circle.fill").font(.system(size: 64)) }
+                                .accessibilityLabel(player.isPlaying ? "إيقاف مؤقت" : "تشغيل")
+                            Button { KitHaptics.tap(); player.skip(15) } label: { Image(systemName: "goforward.15").font(.title) }.accessibilityLabel("تقدم 15 ثانية")
+                        }
+                        .foregroundStyle(DrConfig.ember)
+                        if player.failed { Label("تعذّر تشغيل الحلقة. تحقق من الاتصال وأعد المحاولة.", systemImage: "wifi.exclamationmark").font(.footnote).foregroundStyle(KitTheme.danger) }
+                        if let t = texts.transcript { script(t) }
+                        else if texts.loading { ProgressView().padding(.top, 8).accessibilityLabel("يُقرأ نص الحلقة") }
+                    }
+                    .padding(KitTheme.Space.xl).frame(maxWidth: 560).frame(maxWidth: .infinity)
                 }
-                VStack(spacing: 4) {
-                    Slider(value: Binding(get: { scrubbing ? scrub : player.position }, set: { scrub = $0 }),
-                           in: 0...max(player.duration, 1), onEditingChanged: { editing in
-                        scrubbing = editing
-                        if !editing { player.seek(to: scrub) }
-                    }).tint(DrConfig.ember).environment(\.layoutDirection, .leftToRight)
-                    HStack {
-                        Text(DrFormat.clock(scrubbing ? scrub : player.position))
-                        Spacer()
-                        Text(DrFormat.clock(player.duration))
-                    }.font(.caption.monospacedDigit()).foregroundStyle(KitTheme.textSecondary).environment(\.layoutDirection, .leftToRight)
+                .simultaneousGesture(DragGesture(minimumDistance: 8).onChanged { _ in followPausedUntil = Date().addingTimeInterval(6) })
+                .onChange(of: texts.transcript?.activeLine(at: player.position)) { line in
+                    guard let line, Date() > followPausedUntil else { return }
+                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.35)) { proxy.scrollTo("line-\(line)", anchor: .center) }
                 }
-                HStack(spacing: 34) {
-                    Button { KitHaptics.tap(); player.skip(-15) } label: { Image(systemName: "gobackward.15").font(.title) }.accessibilityLabel("رجوع 15 ثانية")
-                    Button { KitHaptics.tap(); player.toggle() } label: { Image(systemName: player.isPlaying ? "pause.circle.fill" : "play.circle.fill").font(.system(size: 64)) }
-                        .accessibilityLabel(player.isPlaying ? "إيقاف مؤقت" : "تشغيل")
-                    Button { KitHaptics.tap(); player.skip(15) } label: { Image(systemName: "goforward.15").font(.title) }.accessibilityLabel("تقدم 15 ثانية")
-                }
-                .foregroundStyle(DrConfig.ember)
-                if player.failed { Label("تعذّر تشغيل الحلقة. تحقق من الاتصال وأعد المحاولة.", systemImage: "wifi.exclamationmark").font(.footnote).foregroundStyle(KitTheme.danger) }
-                Spacer(minLength: 0)
             }
-            .padding(KitTheme.Space.xl).frame(maxWidth: 520).frame(maxWidth: .infinity)
             .background(KitTheme.background.ignoresSafeArea())
             .navigationTitle("يُشغَّل الآن").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("تم") { dismiss() } } }
         }
         .presentationDetents([.large])
+        .task(id: player.current.map { $0.source(kuwaiti: player.kuwaiti) }) { await texts.load(player.current, kuwaiti: player.kuwaiti) }
+    }
+
+    /// «محاور الحلقة» (tap to jump) and «نص الحلقة», the line being heard lit; a line with a time jumps there when tapped.
+    @ViewBuilder
+    private func script(_ t: DrTranscript) -> some View {
+        let at = scrubbing ? scrub : player.position
+        let activeLine = t.activeLine(at: at)
+        let activeChapter = t.activeChapter(at: at)
+        VStack(alignment: .leading, spacing: 12) {
+            if t.chapters.count > 1 {
+                Text("محاور الحلقة").font(.caption.weight(.semibold)).foregroundStyle(KitTheme.textSecondary)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(Array(t.chapters.enumerated()), id: \.offset) { i, c in
+                            Button { KitHaptics.select(); player.seek(to: c.start) } label: {
+                                HStack(spacing: 6) {
+                                    Text(String(format: "%02d", c.index)).font(.caption2.monospacedDigit()).opacity(0.7)
+                                    Text(c.title).font(.caption).lineLimit(1)
+                                }
+                                .padding(.horizontal, 12).padding(.vertical, 7)
+                                .foregroundStyle(i == activeChapter ? DrConfig.ember : KitTheme.textSecondary)
+                                .background(i == activeChapter ? DrConfig.ember.opacity(0.10) : KitTheme.surface, in: Capsule())
+                                .overlay(Capsule().strokeBorder(i == activeChapter ? DrConfig.ember : KitTheme.separator, lineWidth: 0.8))
+                            }
+                            .buttonStyle(KitPress())
+                            .accessibilityAddTraits(i == activeChapter ? .isSelected : [])
+                            .accessibilityHint("ينتقل إلى هذا المحور")
+                        }
+                    }
+                }
+            }
+            Text("نص الحلقة").font(.caption.weight(.semibold)).foregroundStyle(KitTheme.textSecondary).padding(.top, 4)
+            LazyVStack(alignment: .leading, spacing: 4) {
+                ForEach(Array(t.lines.enumerated()), id: \.offset) { i, line in
+                    Button { if let s = line.start { KitHaptics.select(); player.seek(to: s) } } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            if !line.speaker.isEmpty {
+                                Text(line.speaker).font(.caption2.weight(.semibold)).foregroundStyle(i == activeLine ? DrConfig.ember : KitTheme.textSecondary)
+                            }
+                            Text(line.text).font(.callout).foregroundStyle(i == activeLine ? KitTheme.textPrimary : KitTheme.textSecondary)
+                                .multilineTextAlignment(.leading).lineSpacing(3)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 10).padding(.vertical, 6)
+                        .background(i == activeLine ? DrConfig.ember.opacity(0.08) : Color.clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(line.start == nil)
+                    .id("line-\(i)")
+                    .accessibilityAddTraits(i == activeLine ? .isSelected : [])
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

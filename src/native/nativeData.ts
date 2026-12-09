@@ -14,9 +14,22 @@ export type NativeSnapshot = {
   at: number
   articles: { s: string; t: string; d: string; dt: string; c: string; e: string }[]
   books: { s: string; t: string; y: string; co: string; pub: string; ed: string; pg: string; desc: string; cover: string; pdf: string; isbn: string }[]
-  papers: { s: string; t: string; ar: string; y: string; meta: string; j: string; abs: string; co: string; pdf: string; url: string }[]
+  papers: { s: string; t: string; ar: string; y: string; meta: string; j: string; abs: string; co: string; pdf: string; url: string; st: string }[]
   listen: { s: string; t: string; c: string; iso: string; dt: string; q: string; sp: string; dur: number; src: string; kw: string }[]
+  /** The doctorate the research page closes with. */
+  doc?: { t: string; u: string; n: string }
+  /** The academic profiles the card shows (already filtered by presence). */
+  ac?: { label: string; url: string }[]
 }
+
+/** What the research page and the card add on top of the content (all optional: the native screens read older pages too). */
+export type NativeExtras = {
+  studyType?: (paper: CmsSnapshot['papers'][number]) => string
+  doctorate?: { title: string; university: string; note: string }
+  academic?: { label: string; url: string }[]
+}
+
+const arabicOnly = (value = '') => (/[\u0600-\u06ff]/.test(value) ? value.trim() : '')
 
 const str = (v: unknown): string => (v === undefined || v === null ? '' : String(v))
 
@@ -33,7 +46,11 @@ export function buildNativeSnapshot(
   kuwaitiSlugs: Set<string>,
   audioUrl: (slug: string, kuwaiti: boolean) => string,
   now = Date.now(),
+  extras: NativeExtras = {},
 ): NativeSnapshot {
+  const studyType = (p: CmsSnapshot['papers'][number]) => {
+    try { return arabicOnly(str(extras.studyType?.(p))) } catch { return '' }
+  }
   return {
     v: 1,
     at: now,
@@ -51,11 +68,14 @@ export function buildNativeSnapshot(
       .map((p) => ({
         s: p.slug, t: p.title, ar: str(p.titleAr), y: paperYear(p),
         meta: str(p.meta), j: str(p.journal), abs: str(p.abstractAr), co: str(p.coAuthors), pdf: str(p.pdf), url: str(p.url),
+        st: studyType(p),
       })),
     listen: episodes.map((e) => ({
       s: e.slug, t: e.title, c: e.cat, iso: e.iso, dt: e.date, q: e.question, sp: e.speaker, dur: Math.round(e.durationSec || 0),
       src: audioUrl(e.slug, false), kw: kuwaitiSlugs.has(e.slug) ? audioUrl(e.slug, true) : '',
     })),
+    ...(extras.doctorate ? { doc: { t: str(extras.doctorate.title), u: str(extras.doctorate.university), n: str(extras.doctorate.note) } } : {}),
+    ...(extras.academic ? { ac: extras.academic.filter((a) => /^https:\/\//.test(str(a.url))).map((a) => ({ label: str(a.label), url: str(a.url) })) } : {}),
   }
 }
 
@@ -64,7 +84,7 @@ type Source = {
   navigate: (path: string) => void
 }
 
-const ALLOWED_PATH = /^\/(articles|publications|research|listen|contact|card|search|media|radio|questions|radar|upcoming|curated|paths|cv)(\/[^\s?#]*)?(\?[^\s#]*)?$/
+const ALLOWED_PATH = /^\/(articles|publications|research|listen|contact|card|search|atlas|media|radio|questions|radar|upcoming|curated|paths|cv)(\/[^\s?#]*)?(\?[^\s#]*)?$/
 
 /** Called by the page with getters for the latest state; nothing is built until the app asks. */
 export function publishNativeData(source: Source | null) {
@@ -74,10 +94,12 @@ export function publishNativeData(source: Source | null) {
   w.__nativeData = {
     version: 1,
     snapshot: async (): Promise<NativeSnapshot> => {
-      const [{ listenEpisodes }, extras, kw] = await Promise.all([
+      const [{ listenEpisodes }, extras, kw, research, data] = await Promise.all([
         import('../lib/listen-episodes'),
         import('../components/extras'),
         import('../data/radio-schedule-kw.json'),
+        import('../lib/research-intelligence'),
+        import('../data'),
       ])
       const kuwaiti = new Set<string>(((kw as any).default?.items || (kw as any).items || []).map((i: { slug: string }) => i.slug))
       return buildNativeSnapshot(
@@ -85,6 +107,13 @@ export function publishNativeData(source: Source | null) {
         listenEpisodes,
         kuwaiti,
         (slug, k) => extras.versionedAudioUrl(`/audio/${slug}${k ? '.dialogue-kw' : '.dialogue'}.mp3`),
+        Date.now(),
+        {
+          // The same type the research page shows on each row.
+          studyType: (p) => (p as { studyType?: string }).studyType || research.researchArchiveProjection(p).studyType || research.analyzeResearch(p).studyType || '',
+          doctorate: data.doctorate,
+          academic: data.academicProfiles.map((a) => ({ label: a.label, url: a.url })),
+        },
       )
     },
     /** Open one of the site's own pages in the web view (the shell then shows the web layer). Only known sections. */

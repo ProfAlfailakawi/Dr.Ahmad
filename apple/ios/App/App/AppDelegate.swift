@@ -11,6 +11,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         if #available(iOS 17.0, *) { try? Tips.configure() }
         // Override point for customization after application launch.
         ShellNotifications.registerCategories()
+        // A preview file left by a crash or a forced quit does not stay on the device.
+        DrPDFPolicy.purgeTemporary()
         return true
     }
 

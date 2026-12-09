@@ -359,6 +359,8 @@ private struct PaperDetail: View {
     @State private var previewFile: URL?
     @State private var downloadTask: Task<Void, Never>?
     @State private var downloadingPDF = false
+    /// 0...1 while the size is known, nil until then.
+    @State private var downloadProgress: Double?
     @State private var pdfError = false
     var body: some View {
         ScrollView {
@@ -382,18 +384,30 @@ private struct PaperDetail: View {
                 }
                 .buttonStyle(KitPress()).foregroundStyle(Color.white)
                 .background(KitTheme.brand, in: RoundedRectangle(cornerRadius: KitTheme.Radius.m, style: .continuous))
-                if let pdf = DrFormat.absoluteURL(paper.pdf, base: DrConfig.baseURL) {
-                    Button {
-                        downloadTask = Task { await openPDF(pdf) }
-                    } label: {
-                        HStack {
-                            if downloadingPDF { ProgressView().controlSize(.small) }
-                            Label("معاينة ملف البحث PDF", systemImage: "doc.richtext")
+                if let pdf = DrFormat.absoluteURL(paper.pdf, base: DrConfig.baseURL), DrPDFPolicy.isAllowed(pdf, base: DrConfig.baseURL) {
+                    if downloadingPDF {
+                        VStack(spacing: 8) {
+                            if let downloadProgress {
+                                ProgressView(value: downloadProgress)
+                                    .accessibilityLabel("تنزيل ملف البحث")
+                                    .accessibilityValue(DrReading.percent(downloadProgress))
+                            } else {
+                                ProgressView().controlSize(.small).accessibilityLabel("تنزيل ملف البحث")
+                            }
+                            Button("إلغاء التنزيل", role: .cancel) { cancelDownload() }
+                                .font(.subheadline).foregroundStyle(KitTheme.accent)
                         }
                         .frame(maxWidth: .infinity).padding(.vertical, 10)
+                    } else {
+                        Button {
+                            downloadTask?.cancel()
+                            downloadTask = Task { await openPDF(pdf) }
+                        } label: {
+                            Label("معاينة ملف البحث PDF", systemImage: "doc.richtext")
+                                .frame(maxWidth: .infinity).padding(.vertical, 10)
+                        }
+                        .foregroundStyle(KitTheme.accent)
                     }
-                    .disabled(downloadingPDF)
-                    .foregroundStyle(KitTheme.accent)
                 }
             }
             .padding(KitTheme.Space.l)
@@ -410,63 +424,53 @@ private struct PaperDetail: View {
             Text("تحقق من الاتصال أو افتح صفحة البحث كاملة.")
         }
         .onChange(of: previewURL) { newURL in
-            if newURL == nil, let oldFile = previewFile {
-                previewFile = nil
-                Task {
-                    try? await Task.sleep(nanoseconds: 1_000_000_000)
-                    try? FileManager.default.removeItem(at: oldFile)
-                }
-            }
+            if newURL == nil { discardPreviewFile() }
         }
         .onDisappear {
-            downloadTask?.cancel()
-            if let oldFile = previewFile {
-                previewFile = nil
-                Task {
-                    try? await Task.sleep(nanoseconds: 1_000_000_000)
-                    try? FileManager.default.removeItem(at: oldFile)
-                }
-            }
+            cancelDownload()
             previewURL = nil
+            discardPreviewFile()
         }
     }
 
+    private func cancelDownload() {
+        downloadTask?.cancel()
+        downloadTask = nil
+    }
+
+    /// Quick Look may still be closing the file: remove it a moment later (the folder is also emptied at launch).
+    private func discardPreviewFile() {
+        guard let old = previewFile else { return }
+        previewFile = nil
+        Task.detached(priority: .utility) {
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            try? FileManager.default.removeItem(at: old)
+        }
+    }
+
+    /// The download itself runs in `URLSession` off the main actor and writes straight to disk; only the
+    /// progress and the result come back here. The address, the answer's type and size, and the file's first
+    /// bytes are all checked by `DrPDFPolicy` before Quick Look is given anything.
     @MainActor
     private func openPDF(_ url: URL) async {
-        guard url.scheme == "https", !downloadingPDF, previewURL == nil else { return }
+        guard !downloadingPDF, previewURL == nil else { return }
         downloadingPDF = true
-        defer { downloadingPDF = false }
+        downloadProgress = nil
+        defer { downloadingPDF = false; downloadProgress = nil }
+        let local = DrPDFPolicy.newTemporaryFile()
         do {
-            let (bytes, response) = try await URLSession.shared.bytes(from: url)
-            guard let response = response as? HTTPURLResponse,
-                  (200..<300).contains(response.statusCode),
-                  response.url?.scheme == "https",
-                  ["application/pdf", "application/octet-stream"].contains(response.mimeType?.lowercased() ?? "") else {
-                pdfError = true
-                return
+            let file = try await DrPDFDownload.fetch(url, base: DrConfig.baseURL, to: local) { value in
+                Task { @MainActor in if downloadingPDF { downloadProgress = value } }
             }
-            let limit = 30 * 1024 * 1024
-            guard response.expectedContentLength <= limit else { pdfError = true; return }
-            var data = Data()
-            data.reserveCapacity(Int(max(0, response.expectedContentLength)))
-            for try await byte in bytes {
-                try Task.checkCancellation()
-                guard data.count < limit else { pdfError = true; return }
-                data.append(byte)
-            }
-            try Task.checkCancellation()
-            guard data.starts(with: Data("%PDF-".utf8)) else { pdfError = true; return }
-            let local = FileManager.default.temporaryDirectory
-                .appendingPathComponent(UUID().uuidString).appendingPathExtension("pdf")
-            try data.write(to: local, options: .atomic)
             if Task.isCancelled {
-                try? FileManager.default.removeItem(at: local)
+                try? FileManager.default.removeItem(at: file)
                 return
             }
-            previewFile = local
-            previewURL = local
+            previewFile = file
+            previewURL = file
         } catch {
-            if !Task.isCancelled { pdfError = true }
+            try? FileManager.default.removeItem(at: local)
+            if !(error is CancellationError), !Task.isCancelled { pdfError = true }
         }
     }
 }

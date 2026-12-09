@@ -124,6 +124,22 @@ export function toggleSavedArticle(article: ArticleSeed) {
   return !exists;
 }
 
+/** يضيف المقال إلى «المحفوظ للعودة» إن لم يكن فيه (لا يزيله أبداً، بخلاف toggleSavedArticle). */
+export function saveArticleForLater(article: ArticleSeed) {
+  const current = savedArticles();
+  if (current.some((item) => item.slug === article.slug)) return true;
+  writeJson(SAVED_KEY, [{ ...seedOf(article), at: Date.now() }, ...current].slice(0, 120));
+  notifyReadingSpace();
+  return true;
+}
+
+export function removeSavedArticle(slug: string) {
+  const current = savedArticles();
+  if (!current.some((item) => item.slug === slug)) return false;
+  writeJson(SAVED_KEY, current.filter((item) => item.slug !== slug));
+  notifyReadingSpace();
+  return true;
+}
 
 export function savedMediaSlugs() {
   return readJson<unknown[]>(MEDIA_SAVED_KEY, [])

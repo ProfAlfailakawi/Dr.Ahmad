@@ -80,6 +80,7 @@ struct ArticlesScreen: View {
     @State private var year: String?
     /// The featured three move every quarter hour, like the page's.
     @State private var now = Date()
+    @State private var showLater = false
 
     var body: some View {
         DrNav(embedded: embedded) {
@@ -93,11 +94,24 @@ struct ArticlesScreen: View {
                 DrToolbar(openWeb: { openWeb("/articles") }, refresh: { Task { await native.refresh() } })
                 ToolbarItem(placement: .primaryAction) { archiveMenu }
                 ToolbarItem(placement: .primaryAction) { yearMenu }
+                ToolbarItem(placement: .primaryAction) {
+                    Button { KitHaptics.tap(); showLater = true } label: { Image(systemName: "bookmark") }
+                        .accessibilityLabel("للقراءة لاحقاً")
+                }
             }
         }
         .task { await native.refresh(force: false) }
-        .onAppear { now = Date(); takeQuery() }
+        .onAppear { now = Date(); takeQuery(); takeLater() }
         .onChange(of: native.pendingQuery) { _ in takeQuery() }
+        .onChange(of: native.showReadLater) { _ in takeLater() }
+        .sheet(isPresented: $showLater) { ReadLaterSheet(openWeb: openWeb) }
+    }
+
+    /// «للقراءة لاحقاً» asked for from the share sheet.
+    private func takeLater() {
+        guard native.showReadLater else { return }
+        native.showReadLater = false
+        showLater = true
     }
 
     /// Words asked for from Shortcuts: they go in the search field, the filters are cleared so nothing hides a match.

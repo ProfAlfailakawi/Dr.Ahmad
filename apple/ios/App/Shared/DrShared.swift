@@ -97,7 +97,12 @@ enum DrShared {
         return g
     }
 
-    private static func query() -> [String: Any] {
+    /// The share extension's two items in the same group: the public reading it searches (written by the app) and
+    /// the pieces saved for later (written by the extension, read and emptied by the app).
+    static let indexAccount = "share-index"
+    static let laterAccount = "read-later"
+
+    private static func query(_ account: String = account) -> [String: Any] {
         var q: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
                                 kSecAttrService as String: service,
                                 kSecAttrAccount as String: account]
@@ -105,12 +110,30 @@ enum DrShared {
         return q
     }
 
-    static func readBriefing() -> DrBriefing? {
-        var q = query()
+    static func readData(account: String) -> Data? {
+        var q = query(account)
         q[kSecReturnData as String] = true
         q[kSecMatchLimit as String] = kSecMatchLimitOne
         var out: AnyObject?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return nil }
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess else { return nil }
+        return out as? Data
+    }
+
+    @discardableResult
+    static func writeData(_ data: Data, account: String) -> Bool {
+        let update: [String: Any] = [kSecValueData as String: data, kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
+        let status = SecItemUpdate(query(account) as CFDictionary, update as CFDictionary)
+        if status == errSecItemNotFound {
+            var add = query(account)
+            add[kSecValueData as String] = data
+            add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
+        }
+        return status == errSecSuccess
+    }
+
+    static func readBriefing() -> DrBriefing? {
+        guard let data = readData(account: account) else { return nil }
         let d = JSONDecoder(); d.dateDecodingStrategy = .secondsSince1970
         return try? d.decode(DrBriefing.self, from: data)
     }
@@ -118,13 +141,7 @@ enum DrShared {
     static func writeBriefing(_ b: DrBriefing) {
         let e = JSONEncoder(); e.dateEncodingStrategy = .secondsSince1970
         guard let data = try? e.encode(b) else { return }
-        let update: [String: Any] = [kSecValueData as String: data, kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
-        if SecItemUpdate(query() as CFDictionary, update as CFDictionary) == errSecItemNotFound {
-            var add = query()
-            add[kSecValueData as String] = data
-            add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-            SecItemAdd(add as CFDictionary, nil)
-        }
+        writeData(data, account: account)
     }
 
     static func clear() { SecItemDelete(query() as CFDictionary) }
@@ -139,19 +156,58 @@ enum DrShared {
     enum Link: Equatable {
         case screen(String)      // a shell destination id
         case article(String)     // an article slug
+        case book(String)        // a book slug
+        case paper(String)       // a paper slug
+        case contact(String)     // words for the contact form's message (the person sends it himself)
+        case search(String)      // words for the articles' search field
+        case later               // the «للقراءة لاحقاً» list
     }
 
-    /// `drahmad://open/<screen>` and `drahmad://article/<slug>`. Anything else is not ours.
+    /// The longest text a link may carry into the contact form or the search field (the form's own limit).
+    static let textLimit = 3000
+
+    /// `drahmad://open/<screen>`, `drahmad://article|book|paper/<slug>`, `drahmad://contact?m=…`, `drahmad://search?q=…`
+    /// and `drahmad://later`. Anything else is not ours.
     static func link(from url: URL) -> Link? {
         guard url.scheme == scheme, let host = url.host else { return nil }
         let first = url.pathComponents.dropFirst().first ?? ""
+        func slug() -> String? {
+            guard !first.isEmpty, first.count < 200, !first.contains("/") else { return nil }
+            return first
+        }
+        func words(_ name: String) -> String? {
+            let value = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == name }?.value ?? ""
+            let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? nil : String(trimmed.prefix(textLimit))
+        }
         switch host {
         case "open": return screens[first].map(Link.screen)
-        case "article":
-            guard !first.isEmpty, first.count < 200, !first.contains("/") else { return nil }
-            return .article(first)
+        case "article": return slug().map(Link.article)
+        case "book": return slug().map(Link.book)
+        case "paper": return slug().map(Link.paper)
+        case "contact": return words("m").map(Link.contact)
+        case "search": return words("q").map(Link.search)
+        case "later": return .later
         default: return nil
         }
+    }
+
+    /// A book or a paper by its kind's word («book», «paper»); an article otherwise.
+    static func url(piece kind: String, slug: String) -> URL {
+        guard kind == "book" || kind == "paper" else { return url(article: slug) }
+        var c = URLComponents(); c.scheme = scheme; c.host = kind
+        c.percentEncodedPath = "/" + (slug.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? slug)
+        return c.url ?? URL(string: "\(scheme)://open/books")!
+    }
+
+    static func url(contact message: String) -> URL { url(host: "contact", name: "m", value: message) }
+    static func url(search query: String) -> URL { url(host: "search", name: "q", value: query) }
+    static var laterURL: URL { URL(string: "\(scheme)://later")! }
+
+    private static func url(host: String, name: String, value: String) -> URL {
+        var c = URLComponents(); c.scheme = scheme; c.host = host
+        c.queryItems = [URLQueryItem(name: name, value: String(value.prefix(textLimit)))]
+        return c.url ?? URL(string: "\(scheme)://open/home")!
     }
 
     static func url(article slug: String) -> URL {

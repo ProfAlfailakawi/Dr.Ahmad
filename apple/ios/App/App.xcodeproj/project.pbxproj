@@ -49,6 +49,14 @@
 		0DB4ED3BCBB48C42ECAC2446 /* ShellContinuity.swift in Sources */ = {isa = PBXBuildFile; fileRef = E07217ADEE763D2937961006 /* ShellContinuity.swift */; };
 		3F9707C327D7A8A12A59F665 /* ShellNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D2D5942D552F31CDA78B35C /* ShellNotifications.swift */; };
 		5A1A0E0A5C0000000000A001 /* AppShortcuts.strings in Resources */ = {isa = PBXBuildFile; fileRef = 5A1A0E0A5C0000000000A003 /* AppShortcuts.strings */; };
+		1A44053B80BAE88620852FF8 /* DrShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 316F107FD9D3C1144F86AAD5 /* DrShared.swift */; };
+		248CD9148F8752FBB5E2490B /* DrShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = F5EF8944DF66F3D4C6A4DEDB /* DrShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		61C005A742D00CD464200580 /* DrShareLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = D566DFE03AA6156A8B6ED270 /* DrShareLogic.swift */; };
+		66E55387F48E710B32B15F4D /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 12F5FF64FEDC8DDA91A9F105 /* Foundation.framework */; };
+		78BC0AFD6C9CC66B730EA25D /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DB3379F4B8771CDD78576A0 /* ShareViewController.swift */; };
+		9EBE6F8BE905998A30A2C5B0 /* DrShareLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = D566DFE03AA6156A8B6ED270 /* DrShareLogic.swift */; };
+		AB4CA776B74CA56C7F2BEEB6 /* DrReadLater.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62451EA23EBEE07754DDA3AF /* DrReadLater.swift */; };
+		F3DADEF2F5F71610CD4EEB0B /* DrLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C9A8D16D33D43E235289C2C /* DrLogic.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -65,6 +73,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 2CD9ED53FDEB46BB0ADD7ED1;
 			remoteInfo = DrWidgets;
+		};
+		8746F54A6D8FB63838350D3B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0A92341BE9416E66B07E6E2A;
+			remoteInfo = DrShare;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -87,6 +102,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				9703A7ECBE829F86598F9F9B /* DrWidgets.appex in Embed Foundation Extensions */,
+				248CD9148F8752FBB5E2490B /* DrShare.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -142,6 +158,12 @@
 		E07217ADEE763D2937961006 /* ShellContinuity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellContinuity.swift; sourceTree = "<group>"; };
 		8D2D5942D552F31CDA78B35C /* ShellNotifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellNotifications.swift; sourceTree = "<group>"; };
 		5A1A0E0A5C0000000000A002 /* ar */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ar; path = ar.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
+		106E0E87C1A90D23997E4556 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		2AD7E01931A74ACC97B91B0B /* DrShare.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = DrShare.entitlements; sourceTree = "<group>"; };
+		62451EA23EBEE07754DDA3AF /* DrReadLater.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DrReadLater.swift; sourceTree = "<group>"; };
+		7DB3379F4B8771CDD78576A0 /* ShareViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
+		D566DFE03AA6156A8B6ED270 /* DrShareLogic.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DrShareLogic.swift; sourceTree = "<group>"; };
+		F5EF8944DF66F3D4C6A4DEDB /* DrShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = DrShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -168,6 +190,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		11228BF072DE7329EC0781C7 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				66E55387F48E710B32B15F4D /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -181,6 +211,7 @@
 				897BD330EF7CC107AD149601 /* Clip */,
 				718C77FF465AC3648B0637DE /* DrWidgets */,
 				015641BF869B10AFCB3572B1 /* Shared */,
+				D83727396E5E53480E733A1D /* DrShare */,
 			);
 			sourceTree = "<group>";
 		};
@@ -190,6 +221,7 @@
 				504EC3041FED79650016851F /* App.app */,
 				23FD6AAF56A67C942DC6A5A3 /* Clip.app */,
 				33489F52B71380A004D99559 /* DrWidgets.appex */,
+				F5EF8944DF66F3D4C6A4DEDB /* DrShare.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -275,6 +307,7 @@
 				94004D572EF1256D8B7A6860 /* DrCompanion.swift */,
 				D7E1A0C0FFEE000000000002 /* DrIntents.swift */,
 				1E22AEDB55AB812C457E8E27 /* Logic */,
+				62451EA23EBEE07754DDA3AF /* DrReadLater.swift */,
 			);
 			path = Screens;
 			sourceTree = "<group>";
@@ -284,6 +317,7 @@
 			children = (
 				8C9A8D16D33D43E235289C2C /* DrLogic.swift */,
 				D7A11B0C5E3F4A6B9C2D1E02 /* DrLibrary.swift */,
+				D566DFE03AA6156A8B6ED270 /* DrShareLogic.swift */,
 			);
 			path = Logic;
 			sourceTree = "<group>";
@@ -308,6 +342,17 @@
 			path = Shared;
 			sourceTree = "<group>";
 		};
+		D83727396E5E53480E733A1D /* DrShare */ = {
+			isa = PBXGroup;
+			children = (
+				7DB3379F4B8771CDD78576A0 /* ShareViewController.swift */,
+				106E0E87C1A90D23997E4556 /* Info.plist */,
+				2AD7E01931A74ACC97B91B0B /* DrShare.entitlements */,
+			);
+			name = DrShare;
+			path = DrShare;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -326,6 +371,7 @@
 			dependencies = (
 				FA22D8C8DE17ADD5C39A6E50 /* PBXTargetDependency */,
 				3195C5AAE114B784471236AF /* PBXTargetDependency */,
+				FEA9F155F5C5B242DEAC57EA /* PBXTargetDependency */,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -368,6 +414,23 @@
 			productReference = 33489F52B71380A004D99559 /* DrWidgets.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		0A92341BE9416E66B07E6E2A /* DrShare */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 03195D07B0EC1FD115FD1136 /* Build configuration list for PBXNativeTarget "DrShare" */;
+			buildPhases = (
+				FD3EEE1D5273D2BAD142DE0E /* Sources */,
+				11228BF072DE7329EC0781C7 /* Frameworks */,
+				CC619CF23F91447B5C177D1E /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = DrShare;
+			productName = DrShare;
+			productReference = F5EF8944DF66F3D4C6A4DEDB /* DrShare.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -407,6 +470,7 @@
 				504EC3031FED79650016851F /* App */,
 				73EA34E4EBC55704C1A27778 /* Clip */,
 				2CD9ED53FDEB46BB0ADD7ED1 /* DrWidgets */,
+				0A92341BE9416E66B07E6E2A /* DrShare */,
 			);
 		};
 /* End PBXProject section */
@@ -433,6 +497,13 @@
 			files = (
 				0D25575F6C4F9F7F8C3B933F /* Assets.xcassets in Resources */,
 				4B4BE63706BF40F8C96C6571 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CC619CF23F91447B5C177D1E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -468,6 +539,8 @@
 				E90E15FE5CCA89CDA554EF4B /* DrLogic.swift in Sources */,
 				D7A11B0C5E3F4A6B9C2D1E01 /* DrLibrary.swift in Sources */,
 				E14C69B1912B44BBAF0EE593 /* DrShared.swift in Sources */,
+				61C005A742D00CD464200580 /* DrShareLogic.swift in Sources */,
+				AB4CA776B74CA56C7F2BEEB6 /* DrReadLater.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -488,6 +561,17 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		FD3EEE1D5273D2BAD142DE0E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				78BC0AFD6C9CC66B730EA25D /* ShareViewController.swift in Sources */,
+				1A44053B80BAE88620852FF8 /* DrShared.swift in Sources */,
+				F3DADEF2F5F71610CD4EEB0B /* DrLogic.swift in Sources */,
+				9EBE6F8BE905998A30A2C5B0 /* DrShareLogic.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -502,6 +586,12 @@
 			name = DrWidgets;
 			target = 2CD9ED53FDEB46BB0ADD7ED1 /* DrWidgets */;
 			targetProxy = 3376899977BE3875A7719AD9 /* PBXContainerItemProxy */;
+		};
+		FEA9F155F5C5B242DEAC57EA /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = DrShare;
+			target = 0A92341BE9416E66B07E6E2A /* DrShare */;
+			targetProxy = 8746F54A6D8FB63838350D3B /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -808,6 +898,63 @@
 			};
 			name = Debug;
 		};
+		2D4C61F00345072C2248F4DB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = DrShare/DrShare.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 15;
+				DEVELOPMENT_TEAM = 55V8UB9X3H;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = DrShare/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.8;
+				PRODUCT_BUNDLE_IDENTIFIER = com.dralfailakawi.library.share;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		C492B6FDCEC1D8C55D51FB9F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = DrShare/DrShare.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 15;
+				DEVELOPMENT_TEAM = 55V8UB9X3H;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = DrShare/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.8;
+				PRODUCT_BUNDLE_IDENTIFIER = com.dralfailakawi.library.share;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -843,6 +990,15 @@
 			buildConfigurations = (
 				E92B6A405A14ED8A59A38DC3 /* Release */,
 				24247853ECF0A515C248CA40 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		03195D07B0EC1FD115FD1136 /* Build configuration list for PBXNativeTarget "DrShare" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C492B6FDCEC1D8C55D51FB9F /* Release */,
+				2D4C61F00345072C2248F4DB /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

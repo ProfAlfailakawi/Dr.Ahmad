@@ -347,6 +347,9 @@ export function installAppUpdate(options: { chunkRecovery?: boolean } = {}): voi
   if (installed || typeof window === 'undefined') return;
   installed = true;
 
+  // بصمة هذه الحزمة لـ boot.js: التطبيق يعمل، فلا يعيد الصفحة حين يتبدّل عامل الخدمة بعد النشر.
+  (window as unknown as { __APP_BUILD_ID__?: string }).__APP_BUILD_ID__ = BUILD_ID;
+
   if (options.chunkRecovery !== false) {
     installChunkRecovery();
     window.addEventListener('load', () => markShellHealthy());

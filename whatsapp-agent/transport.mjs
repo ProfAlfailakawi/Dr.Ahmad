@@ -287,7 +287,8 @@ export async function createWhatsAppTransport({ db, onMessage, onContacts, onQr,
         reconnects = 0
         linkWindowsLeft = LINK_WINDOWS
         linkIdle = false
-        setStatus('connected', { qr: null, pairing_code: null, device_name: 'WhatsApp Agent – MacBook M2' })
+        /* يُمحى آخر خطأ عند الاتصال: كانت اللوحة تعرض «لم يُمسح رمز الربط» والبوت متصل */
+        setStatus('connected', { qr: null, pairing_code: null, last_error: null, device_name: 'WhatsApp Agent – MacBook M2' })
         /* أُزيل استدعاء resyncAppState(['critical_unblock_low'], true).
            أضفتُه لسحب دفتر الجهات، والقيمة true تعني «أجبر المزامنة من الصفر»
            فكانت تُعيد بناء حالة التطبيق كاملةً عند كل إقلاع. وواتساب يردّ

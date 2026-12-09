@@ -390,6 +390,10 @@ export async function runSelfTest(root) {
     sockets[1].config.auth.creds.me = { id: '96500000000:4@s.whatsapp.net' }
     sockets[1].ev.emit('creds.update', {})
     assert.equal(authRows(), 1, 'والمقبس الجديد يحفظ جلسته')
+    sockets[1].ev.emit('connection.update', { connection: 'open' })
+    await pause(10)
+    assert.equal(authDb.state().status, 'connected', 'بعد المسح يتصل')
+    assert.equal(authDb.state().last_error, null, '★ والاتصال يمحو رسالة الخطأ القديمة من اللوحة')
     await live.disconnect()
     closeWith(sockets[1], 401)
     assert.equal(authDb.state().status, 'disconnected', 'الإيقاف اليدوي يبقى كما كان')

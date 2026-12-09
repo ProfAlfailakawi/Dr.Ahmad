@@ -3,7 +3,7 @@
 HTML from the site's own data (src/data.ts, research-papers.ts, fonts, portrait, covers).
 
   pip install segno
-  python scripts/cv-kit/build.py [out_dir] [general academic training media]
+  python scripts/cv-kit/build.py [out_dir] [general academic academic-en training media]
 
 Then print each HTML to PDF (A4, no margins, backgrounds on), e.g.
   "Google Chrome" --headless --no-pdf-header-footer --print-to-pdf=cv.pdf file:///.../academic.html
@@ -32,7 +32,7 @@ for block in re.split(r"\n  \{\n", papers_ts.split('export const researchPapers'
         continue
     j = field(block, 'journal')
     y = field(block, 'year') or (re.findall(r'(20\d\d)', j) or [''])[-1]
-    papers.append(dict(title=t, ar=field(block, 'titleAr'), journal=j, year=y, doi=field(block, 'doi')))
+    papers.append(dict(slug=field(block, 'slug'), title=t, ar=field(block, 'titleAr'), journal=j, year=y, doi=field(block, 'doi')))
 papers.sort(key=lambda p: p['year'], reverse=True)
 
 books = []
@@ -285,6 +285,8 @@ h1,h2,h3,.disp{font-family:'Messiri',serif;font-weight:700;line-height:1.25}
 .end-ft .logo{width:17mm;color:#ECEAE4}
 """ % {'F': FONTS, 'CLIP': CLIP}
 
+TITLES_EN = dict(re.findall(r"'([a-z0-9-]+)':\s*'((?:[^'\\]|\\.)*)'", (SITE / 'src/data-en.ts').read_text().split('paperTitlesEn')[1]))
+
 # ---------------------------------------------------------------- building blocks
 DOCS = {
     'general':  dict(file='Dr-Alfailakawi-Profile',  ar='الملف التعريفي',   en='PROFILE',          tint='#D6B78F', tintL='#8F5A28',
@@ -302,7 +304,20 @@ BIO = ('أكاديمي ومستشار متخصص في التحول الرقمي 
        'تلفزيونية وإذاعية ومؤتمرات دولية وإقليمية، مع تركيز على تحويل التقنية من فكرة مبهرة إلى أثر قابل للقياس في '
        'التعليم والإدارة والمجتمع.')
 
+ROLE_EN = 'Professor of Educational Technology &amp; AI<br>Researcher · Author · Consultant'
+LTR = '''
+.cv-name,.cv-name .caps,.cv-stats b,.nums b,.card .k,.pub .y,.end-box dt{text-align:left}
+.cv-name h1 b{font-size:39pt}.cv-name h1{font-size:24pt}.cv-name .quote{font-size:14.5pt}
+.cv-name .caps{direction:rtl}
+.tl::before{right:auto;left:1.4mm}.tl .it::before{right:auto;left:-7mm}
+.li li{padding:1.7mm 0 1.7mm 5mm}.tight .li li{padding:1.25mm 0 1.25mm 5mm}.li li::before{right:auto;left:0}
+.light .edge{right:auto;left:0}
+.sec-h h2{font-size:17pt}.cols2 .sec-h h2{font-size:14.5pt}
+.shelf figcaption{font-size:5.9pt;line-height:1.35}
+.tl .it{margin-bottom:3.2mm}.lead{font-size:10.6pt;line-height:1.7}.chips{gap:1.6mm}
+'''
 def cover(d, no, stats):
+    en = d.get('lang') == 'en'
     st = ''.join(f'<div><b>{v}</b><span>{e(k)}</span></div>' for v, k in stats)
     return f'''<section class="page dark">
   <div style="position:absolute;left:-88mm;top:-41mm;width:300mm;height:300mm">{fingerprint(tint=d['tint'])}</div>
@@ -311,11 +326,10 @@ def cover(d, no, stats):
   <div class="arch-line"></div>
   <div class="arch"><img src="{PORTRAIT}" alt=""></div>
   <div class="cv-name">
-    <span class="caps">Dr. Ahmad H. Alfailakawi</span>
-    <h1>د. أحمد حسين<b>الفيلكاوي</b></h1>
-    <div class="role">{ROLE}</div>
+    {'<span class="caps" style="letter-spacing:0;font-size:9pt">د. أحمد حسين الفيلكاوي</span><h1>Dr. Ahmad H.<b>Alfailakawi</b></h1>' if en else '<span class="caps">Dr. Ahmad H. Alfailakawi</span><h1>د. أحمد حسين<b>الفيلكاوي</b></h1>'}
+    <div class="role">{ROLE_EN if en else ROLE}</div>
     <div class="rule"></div>
-    <div class="quote">أُبقي الإنسانَ<br>في <em>قلب الآلة.</em></div>
+    <div class="quote">{'I keep the human<br>at the <em>heart of the machine.</em>' if en else 'أُبقي الإنسانَ<br>في <em>قلب الآلة.</em>'}</div>
   </div>
   <div class="cv-kind"><div><h2>{d['ar']}</h2><p>{d['sub']}</p></div><span class="no">{no}</span></div>
   <div class="cv-stats">{st}</div>
@@ -323,7 +337,7 @@ def cover(d, no, stats):
 
 class Doc:
     def __init__(self, key):
-        self.d = DOCS[key]; self.pages = []; self.n = 1; self.sn = 0
+        self.d = DOCS[key]; self.en = self.d.get('lang') == 'en'; self.pages = []; self.n = 1; self.sn = 0
     def cover(self, no, stats):
         self.pages.append(cover(self.d, no, stats))
     def sec(self, title, en, body, style=''):
@@ -332,35 +346,37 @@ class Doc:
     def page(self, body):
         self.n += 1
         self.pages.append(f'''<section class="page light"><span class="edge"></span>
-  <div class="hd"><div class="who"><span class="logo">{logo_svg}</span><span>د. أحمد حسين الفيلكاوي &nbsp;·&nbsp; {self.d['ar']}</span></div><span class="pg">{self.n:02d}</span></div>
+  <div class="hd"><div class="who"><span class="logo">{logo_svg}</span><span>{'Dr. Ahmad H. Alfailakawi' if self.en else 'د. أحمد حسين الفيلكاوي'} &nbsp;·&nbsp; {self.d['ar']}</span></div><span class="pg">{self.n:02d}</span></div>
   {body}
   <div class="ft"><span>dr-alfailakawi.com</span><span class="caps">{self.d['en']} · 2026</span></div>
 </section>''')
     def end(self, head, text, others):
+        L = (lambda ar, en: en if self.en else ar)
+        al = 'left' if self.en else 'right'
         self.pages.append(f'''<section class="page dark">
   <div style="position:absolute;left:-190mm;top:-17mm;width:330mm;height:330mm">{fingerprint(tint=self.d['tint'], faint=.15, seed=11)}</div>
   <div class="scrim end"></div><div class="frame"></div>
   <div class="end-wrap">
-    <span class="caps" style="text-align:right;display:block">Let's talk</span>
+    <span class="caps" style="text-align:{al};display:block">Let's talk</span>
     <h2>{head}</h2>
     <p>{text}</p>
     <div class="codes">
-      <figure><div class="clip"></div><figcaption><b>APP CLIP · IPHONE</b>وجّه كاميرا iPhone نحو الرمز</figcaption></figure>
-      <figure><div class="qr">{qr(CARD_URL)}</div><figcaption><b>QR</b>لبقية الأجهزة</figcaption></figure>
+      <figure><div class="clip"></div><figcaption><b>APP CLIP · IPHONE</b>{L('وجّه كاميرا iPhone نحو الرمز','Point your iPhone camera at the code')}</figcaption></figure>
+      <figure><div class="qr">{qr(CARD_URL)}</div><figcaption><b>QR</b>{L('لبقية الأجهزة','For all other devices')}</figcaption></figure>
     </div>
     <div class="end-box">
       <dl>
-        <div><dt>DIGITAL CARD</dt><dd class="en" style="text-align:right;display:block">dr-alfailakawi.com/card</dd></div>
-        <div><dt>EMAIL</dt><dd class="en" style="text-align:right;display:block">Ah.Alfailakawi@paaet.edu.kw</dd></div>
+        <div><dt>DIGITAL CARD</dt><dd class="en" style="text-align:{al};display:block">dr-alfailakawi.com/card</dd></div>
+        <div><dt>EMAIL</dt><dd class="en" style="text-align:{al};display:block">Ah.Alfailakawi@paaet.edu.kw</dd></div>
         <div style="grid-column:1/-1"><dt style="margin-top:3.4mm">ALSO AVAILABLE</dt><dd style="font-size:10pt;color:#C4C7CC">{others}</dd></div>
       </dl>
     </div>
   </div>
-  <div class="end-ft"><span class="logo">{logo_svg}</span><span>امسح الرمز لحفظ جهة الاتصال وحجز لقاء</span></div>
+  <div class="end-ft"><span class="logo">{logo_svg}</span><span>{L('امسح الرمز لحفظ جهة الاتصال وحجز لقاء','Scan to save the contact and book a meeting')}</span></div>
 </section>''')
     def html(self):
-        return f'''<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>د. أحمد حسين الفيلكاوي — {self.d['ar']}</title>
-<style>{CSS}body{{--tint:{self.d['tint']};--tintL:{self.d['tintL']}}}</style></head><body>{''.join(self.pages)}</body></html>'''
+        return f'''<!doctype html><html lang="{'en' if self.en else 'ar'}" dir="{'ltr' if self.en else 'rtl'}"><head><meta charset="utf-8"><title>{'Dr. Ahmad H. Alfailakawi' if self.en else 'د. أحمد حسين الفيلكاوي'} — {self.d['ar']}</title>
+<style>{CSS}{LTR if self.en else ''}body{{--tint:{self.d['tint']};--tintL:{self.d['tintL']}}}</style></head><body>{''.join(self.pages)}</body></html>'''
 
 def nums(items):
     return '<div class="band"><div style="position:absolute;left:-40mm;top:-55mm;width:150mm;height:150mm;opacity:.28">' + fingerprint(faint=.2, seed=3) + '</div><div class="nums">' + ''.join(f'<div><b>{v}</b><span>{e(k)}</span></div>' for v, k in items) + '</div></div>'
@@ -373,11 +389,21 @@ def cards(items, cols=2, top=True):
 SHORT = {'encyclopedia': 'موسوعة تكنولوجيا التعليم', 'teaching': 'مناهج وطرق التدريس', 'mega-data': 'حوكمة الذكاء الاصطناعي والبيانات الضخمة',
          'handy-tech': 'تكنولوجيا ذوي الاحتياجات الخاصة', 'smart-school': 'المدارس الذكية', 'virtual-world': 'العالم الافتراضي',
          'kids-tech': 'الطفل والتكنولوجيا', 'gamification': 'التلعيب وعالم الألعاب', 'digital-education': 'التعليم ومتطلبات العصر'}
-def shelf():
-    return '<div class="shelf">' + ''.join(f'<figure><img src="{cover_uri(b["cover"])}"><figcaption><b>{b["year"]}</b>{e(SHORT.get(b["slug"], b["title"]))}</figcaption></figure>' for b in books) + '</div>'
-def pubs(items):
+SHORT_EN = {'encyclopedia': 'Encyclopedia of Educational Technology', 'teaching': 'Curricula and Teaching Methods', 'mega-data': 'AI Governance and Big Data',
+            'handy-tech': 'Technology for People with Special Needs', 'smart-school': 'Smart Schools', 'virtual-world': 'The Virtual World',
+            'kids-tech': 'Children and Technology', 'gamification': 'Gamification and the World of Games', 'digital-education': 'Education and the Demands of the Age'}
+JOURNAL_EN = {'faculty-attitudes-edtech': 'Journal of Educational Sciences, Faculty of Graduate Studies for Education, Cairo University · 2017 · in Arabic',
+              'multimedia-higher-education': 'The Educational Journal, Kuwait University · Vol. 31, No. 123 · 2017 · pp. 61–99 · in Arabic',
+              'web-navigation-learning-skills': 'Journal of Education, Al-Azhar University · Vol. 37, No. 177, Part 2 · 2018 · pp. 845–886 · in Arabic',
+              'elearning-research-skills': 'Journal of the Faculty of Education, Alexandria University · Vol. 28, No. 5 · 2018 · pp. 349–371 · in Arabic'}
+def shelf(en=False):
+    names = SHORT_EN if en else SHORT
+    return '<div class="shelf">' + ''.join(f'<figure><img src="{cover_uri(b["cover"])}"><figcaption><b>{b["year"]}</b>{e(names.get(b["slug"], b["title"]))}</figcaption></figure>' for b in books) + '</div>'
+def pubs(items, en=False):
     out = []
     for p in items:
+        if en:
+            p = dict(p, title=TITLES_EN.get(p['slug'], p['title']).replace("\\'", "'"), journal=JOURNAL_EN.get(p['slug'], p['journal']))
         latin = not re.search(r'[؀-ۿ]', p['title'])
         title = f'<h3 class="en">{e(p["title"])}</h3>' if latin else f'<h3>{e(p["title"])}</h3>'
         jl = not re.search(r'[؀-ۿ]', p['journal'].replace('،', ''))
@@ -473,6 +499,57 @@ a.page('<div class="tight">' +
 )
 a.end('بحثٌ يخدم<br><em>قاعة الدرس.</em>', 'للتعاون البحثي، والتحكيم، والإشراف، والدعوات الأكاديمية: البطاقة الرقمية تجمع Google Scholar و ORCID وكل قنوات التواصل.', OTHERS('academic'))
 
+# ================================================================ 2b) ACADEMIC — ENGLISH
+DOCS['academic-en'] = dict(file='Dr-Alfailakawi-Academic-CV-EN', ar='Academic CV', en='ACADEMIC CV', tint='#9DBCD8', tintL='#3E5C78', lang='en',
+                           sub='Qualifications, university experience, peer-reviewed research, books and memberships.')
+ae = Doc('academic-en')
+ae.cover('02', [(N_PAPER, 'peer-reviewed papers'), (N_BOOK, 'published books'), ('8', 'international memberships'), ('8', 'international & regional conferences')])
+tl = lambda items: '<div class="tl">' + ''.join(f'<div class="it"><h3>{h}</h3><p>{p}</p>' + (f'<span class="tag">{g}</span>' if g else '') + '</div>' for h, p, g in items) + '</div>'
+ae.page(
+  ae.sec('Academic Summary', 'SUMMARY', '<p class="lead">Associate Professor of Educational Technology at the College of Basic Education (PAAET) and Visiting Professor at the College of Education, Kuwait University. His research centres on <b>learning management systems, smart universities, augmented reality and artificial intelligence in education</b>. He has co-authored nine books on educational technology and its future, and served on the Higher Committee for Digital Transformation at PAAET.</p>') +
+  '<div class="cols2">' + ae.sec('Education', 'EDUCATION', tl([
+     ('Ph.D. in Education — Educational Technology', 'University of Northern Colorado, Greeley, USA', 'Highest distinction and honors'),
+     ('M.A. in Educational Technology', 'University of Northern Colorado, USA', 'Highest distinction and honors'),
+     ('B.Ed. in Educational Technology', 'PAAET, Kuwait', 'Highest distinction and honors')]) +
+     """<div class="card top" style="margin-top:5mm"><span class="k">DOCTORAL DISSERTATION</span>
+<h3 style="font-family:'Taj';font-weight:500;font-size:10.2pt;line-height:1.6">Education Management and Design System: Use of Internet-based Social Learning Network as a Tool to Support High School Teaching Staff in Kuwait</h3>
+<p>University of Northern Colorado</p></div>""") +
+  ae.sec('Academic Posts', 'ACADEMIC POSTS', tl([
+     ('Associate Professor', 'College of Basic Education · PAAET', 'January 2020 – present'),
+     ('Assistant Professor', 'College of Basic Education · PAAET', 'Until January 2020'),
+     ('Visiting Professor', 'College of Education · Kuwait University', ''),
+     ('Scholarship for M.A. and Ph.D. studies', 'Sponsored by PAAET', '')])) + '</div>' +
+  ae.sec('Research Interests', 'RESEARCH INTERESTS', chips(['Learning management systems (LMS)', 'Smart universities', 'AI in education', 'Augmented & virtual reality', 'E-learning and blended learning', 'Cloud computing', 'Assistive technology for special needs', 'Faculty competencies']))
+)
+ae.page(ae.sec('Peer-Reviewed Research', f'PEER-REVIEWED · {N_PAPER}', pubs(papers[:half], en=True)))
+ae.page(
+  ae.sec('Peer-Reviewed Research — continued', 'CONTINUED', pubs(papers[half:], en=True)) +
+  ae.sec('Books', f'{N_BOOK} BOOKS', shelf(en=True) + '<p class="note">All books are published in Arabic and co-authored with Dr. Abdulaziz D. Alenezi; titles are given here in translation. Encyclopedia: first edition 2016, 696 pages, ISBN 978-99966-1-281-7.</p>')
+)
+ae.page('<div class="tight">' +
+  '<div class="cols2">' + ae.sec('Committees & Reviewing', 'SERVICE', ul([
+     'Higher Committee for Digital Transformation, PAAET', 'Rapporteur, Curriculum Development Committee',
+     'Research Committee, College of Basic Education', 'Quality Assurance &amp; Accreditation Committee', 'Scholarships Committee, Ed. Tech. Department',
+     'Scientific Research Committee, Ed. Tech. Department', 'Scheduling and Examinations Committee', 'Research reviewer · Judge, Heading Global',
+     'Faculty Association · Kuwait Teachers Society · Kuwait Journalists Association'])) +
+  ae.sec('International Memberships', 'MEMBERSHIPS', ul([
+     'International Society for Technology in Education <small>ISTE</small>', 'Association for Educational Communications and Technology <small>AECT</small>',
+     'Golden Key International Honour Society', 'Pi Lambda Theta <small>education’s most selective honor society</small>',
+     'United States Distance Learning Association <small>USDLA</small>', 'North American Association for Environmental Education <small>NAAEE</small>',
+     'Microsoft Innovative Educator <small>MIE</small>', 'Association for Leadership in Education <small>ALE</small>'])) + '</div>' +
+  ae.sec('Conferences & Scientific Visits', 'CONFERENCES', (lambda C: '<div class="cols2" style="gap:0 8mm">' + ul([f'{e(a_)} <small>· {e(b_)}</small>' for a_, b_ in C[:4]]) + ul([f'{e(a_)} <small>· {e(b_)}</small>' for a_, b_ in C[4:]]) + '</div>')([
+     ('Intl. Conference on Distance Education & Virtual Learning', 'Milan'), ('Communities and Technologies (C&T)', 'Munich, Germany'),
+     ('Technology in the World of Education', 'Kuala Lumpur, Malaysia'), ('How Technology Can Serve the Educational Process', 'Dubai, UAE'),
+     ('Technology in the Economy and Institutions', 'Istanbul, Türkiye'), ('Maker Faire Kuwait — keynote', 'Kuwait'),
+     ('Mini Maker Faire Dubai — keynote', 'Dubai, UAE'), ('Qatar University Conference — keynote', 'Doha, Qatar')])) +
+  ae.sec('Professional Development', f'{N_CERT} CERTIFICATES', cards([
+     ('MICROSOFT', 'Microsoft Innovative Educator', 'Certified MIE Trainer; 21CLD, Teams, Office 365 and Minecraft Education tracks.'),
+     ('STEM', 'STEM & Educational Coding', 'Three STEM levels, LEGO MINDSTORMS EV3, IoT and digital fabrication.'),
+     ('LEARNING', 'Smart Learning & Gamification', 'Smart learning applications (Hamdan University), gamification tools, distance teaching.'),
+  ], cols=3) + f'<p class="note">The full list ({N_CERT} certificates and courses) is published at dr-alfailakawi.com/cv</p>') + '</div>'
+)
+ae.end('Research that serves<br><em>the classroom.</em>', 'For research collaboration, peer review, supervision and academic invitations: the digital card brings together Google Scholar, ORCID and every contact channel.', 'Arabic edition of this CV · Profile · Training Profile · Media Kit')
+
 # ================================================================ 3) TRAINING
 t = Doc('training')
 t.cover('03', [('18+', 'ورشة وبرنامجاً موثّقاً'), ('5', 'دول قدّم فيها'), ('10', 'برامج جاهزة'), (N_CERT, 'شهادة مهنية')])
@@ -549,7 +626,7 @@ m.end('ضيفٌ يُضيف<br><em>للحوار معنى.</em>', 'لدعوات ا
 
 # ---------------------------------------------------------------- render
 only = [a for a in sys.argv[1:] if a in DOCS]
-for key, doc in (('general', g), ('academic', a), ('training', t), ('media', m)):
+for key, doc in (('general', g), ('academic', a), ('academic-en', ae), ('training', t), ('media', m)):
     if only and key not in only:
         continue
     h = OUT / f'{key}.html'

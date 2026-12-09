@@ -35,3 +35,13 @@ export function shelf(books: ReadonlyArray<{ slug: string; pageCount?: string }>
   })
   return out
 }
+
+/** The words that fit on a spine: drops a bracketed or trailing clause («(التعلم الرقمي)», «.. »)
+    and Latin glosses («Gamification»), so the title reads whole instead of ending in «…». */
+export function spineTitle(title: string): string {
+  let t = title.replace(/\([^)]*\)/g, ' ')
+  t = t.split(/\.{2,}|…|:|：/)[0]
+  t = t.replace(/[A-Za-z][A-Za-z\s-]*/g, ' ')
+  t = t.replace(/\s+/g, ' ').trim()
+  return t || title.trim()
+}

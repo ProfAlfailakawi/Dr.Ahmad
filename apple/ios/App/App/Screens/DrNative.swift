@@ -126,7 +126,9 @@ final class DrNative: ObservableObject {
     /// so Handoff and the file button never speak of a book the person has left.
     func pageURLChanged(_ url: URL?) {
         guard let url else { return }
-        // «الكتب والأبحاث» is web-first: a book or paper opened inside its page becomes the piece too (file capsule, Handoff).
+        // Before web-first, only a piece the native list had opened could follow the page (webPiece != nil).
+        // «الكتب والأبحاث» is web-first now, so the person reaches books and papers by links inside the page:
+        // any book or paper page shown becomes the piece too, and gets the file capsule and Handoff.
         guard webPiece != nil || DrScreen.library.webFirst else { return }
         guard let found = DrCatalog.piece(atPath: url.path), found.kind == .book || found.kind == .paper else { webPiece = nil; return }
         let kind: DrLibraryRoute.Kind = found.kind == .book ? .book : .paper
@@ -340,6 +342,9 @@ enum DrScreen: Equatable {
     /// The other screens stay native for what only they have: Lock Screen playback (استمع), the read-later list
     /// (المقالات), the share-sheet draft (تواصل) and Wallet (البطاقة).
     var webFirst: Bool { self == .library }
+
+    /// A tab that shows the web page (no native screen, or a web-first one): its rail needs the top capsule.
+    static func showsWeb(id: String) -> Bool { screen(for: id).map(\.webFirst) ?? true }
 
     /// The page that is the full version of this screen.
     var webPath: String {

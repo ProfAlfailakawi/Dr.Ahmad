@@ -552,11 +552,16 @@ struct TabsShell: View {
     @ObservedObject var model: ShellModel
     @State private var selection = ""
     @State private var morePath = NavigationPath()
+    @State private var sideRail = false
 
     var body: some View {
         TabView(selection: Binding(get: { selection }, set: choose)) {
             ForEach(model.tabs) { item in
-                DrContent(model: model, id: item.id, placement: .tabs, stopsAtBottomBar: true)
+                let web = DrScreen.showsWeb(id: item.id)
+                // Duo closed, web tab: the page starts under the bar that carries the rail capsule, never beneath it.
+                DrContent(model: model, id: item.id, placement: .tabs, stopsAtBottomBar: true,
+                          ignoredEdges: web && sideRail ? [.bottom] : [.top, .bottom])
+                    .modifier(WebTabRail(on: web, sideRail: sideRail))
                     .tabItem { Label(item.label, systemImage: ShellSymbols.symbol(for: item.id)) }
                     .tag(item.id)
                     .badge(item.badge)
@@ -566,6 +571,11 @@ struct TabsShell: View {
                 .tag(ShellScript.moreID)
                 .badge(model.moreItems.reduce(0) { $0 + $1.badge })
         }
+        .background(GeometryReader { g in
+            Color.clear
+                .onAppear { sideRail = WebTabRail.isSideRail(g.size) }
+                .onChange(of: g.size) { sideRail = WebTabRail.isSideRail($0) }
+        })
         .onAppear { if selection.isEmpty { selection = model.tabs.first?.id ?? "" }; follow(model.active) }
         .onReceive(model.$active) { follow($0) }
         .onReceive(model.$request) { r in
@@ -950,6 +960,38 @@ private struct AppQuickAccessTipWatch: ViewModifier {
                 for await eligible in AppQuickAccessTip().shouldDisplayUpdates {
                     withAnimation { showing = eligible }
                 }
+            }
+        } else {
+            content
+        }
+    }
+}
+
+// MARK: - The rail's top capsule on web tabs (iPhone Duo closed)
+
+/// A native screen brings its own toolbar, and on iPhone Duo closed the system lifts that toolbar into the
+/// glass capsule at the top of the side tab bar. A tab that shows the web page has no toolbar, so its rail
+/// lost the capsule. This gives a web tab a bare navigation stack whose only items are the rail buttons,
+/// and only on Duo closed: on a regular iPhone the page keeps its own header and gets no second bar.
+struct WebTabRail: ViewModifier {
+    let on: Bool
+    let sideRail: Bool
+
+    /// Duo closed: a compact, almost square portrait screen (outer screen ≈ 466×678), unlike any iPhone (≈ 0.46).
+    static func isSideRail(_ size: CGSize) -> Bool {
+        guard size.width > 0, size.height > 0, size.width < size.height else { return false }
+        return size.width / size.height > 0.6
+    }
+
+    func body(content: Content) -> some View {
+        if on {
+            NavigationStack {
+                content
+                    .toolbar {
+                        if sideRail { ToolbarItemGroup(placement: .primaryAction) { ShellRailButtons() } }
+                    }
+                    .toolbar(sideRail ? .visible : .hidden, for: .navigationBar)
+                    .toolbarBackground(.hidden, for: .navigationBar)
             }
         } else {
             content

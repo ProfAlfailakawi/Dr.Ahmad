@@ -17,7 +17,7 @@ export function BookShelf({ books }: { books: BookRecord[] }) {
         <p>اختر كتاباً من الرف.</p>
       </div>
       <div className="reading-shelf__case">
-        <ul className="reading-shelf__row">
+        <ul className="reading-shelf__row" role="list">
           {books.map((b, i) => {
             const s = spines[i]
             const t = spineTitle(b.title)

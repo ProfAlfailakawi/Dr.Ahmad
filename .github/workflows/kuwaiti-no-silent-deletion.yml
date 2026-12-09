@@ -41,3 +41,10 @@ jobs:
 
       - name: No approved ear ruling has vanished, and every gate still passes
         run: npm run podcast:kw:self-test
+
+      # رفّ الكتب وأنواع الموقع: ثوانٍ قليلة تمنع رفّاً مكسوراً أو خطأَ نوعٍ من الوصول إلى main.
+      - name: The bookshelf still lays out its spines
+        run: node scripts/test-bookshelf.mjs
+
+      - name: The site still type-checks
+        run: npm run lint

@@ -6,6 +6,7 @@ final class DrMacAppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillFinishLaunching(_ notification: Notification) {
         DrType.register()
         DrPDFPolicy.purgeTemporary()
+        DrMacFiles.pdfCache.removeLeftovers()
         DrMacThemeChoice.apply(UserDefaults.standard.string(forKey: "dr.mac.theme") ?? DrMacThemeChoice.auto.rawValue)
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
@@ -270,7 +271,7 @@ struct DrMacWindow: View {
                 }
                 .padding(12)
                 Divider()
-                DrMacWebView(webView: popup)
+                DrMacWebView(webView: popup).id(ObjectIdentifier(popup))
             }
             .frame(minWidth: 720, minHeight: 560)
             .environment(\.layoutDirection, .rightToLeft)

@@ -345,27 +345,64 @@ struct DrMacPDFReader: View {
         }
     }
 
+    /// A saved copy opens at once (and works offline); the server is then asked, with the copy's ETag or date,
+    /// whether the file changed. A new file is written beside the copy and takes its place only when it is
+    /// complete and checked, so a failed or cancelled download never costs the reader the copy they had.
     private func load(force: Bool) async {
+        let cache = DrMacFiles.pdfCache
         let file = DrMacFiles.pdf(document)
-        if force { try? FileManager.default.removeItem(at: file) }
-        // A copy read before is opened straight away (and works without a connection).
-        if !force, DrPDFPolicy.fileProblem(at: file) == nil, open(file) { return }
+        let hasCopy = DrPDFPolicy.fileProblem(at: file) == nil && (phase == .ready || open(file))
+        if hasCopy {
+            let known = force ? nil : cache.validators(for: file)
+            // Nothing to ask with: keep the copy (the menu's «إعادة تنزيل الملف» still fetches a fresh one).
+            if !force, known == nil { return }
+            if force { model.say("يُعاد تنزيل الملف…") }
+            let updated = await download(to: file, ifChangedFrom: known, showsProgress: false)
+            if Task.isCancelled { return }
+            switch updated {
+            case .some(true):
+                let page = controller.page
+                if let pdf = PDFDocument(url: file), !pdf.isLocked, pdf.pageCount > 0 {
+                    controller.show(pdf, startAt: min(page, pdf.pageCount - 1))
+                    model.say(force ? "نُزّلت نسخة جديدة من الملف." : "حُدّث الملف إلى أحدث نسخة.")
+                }
+            case .some(false):
+                if force { model.say("الملف المحفوظ هو أحدث نسخة.") }
+            case nil:
+                if force { model.say("تعذّر تنزيل الملف. بقيت النسخة المحفوظة كما هي.") }
+            }
+            return
+        }
         phase = .downloading(nil)
+        let fetched = await download(to: file, ifChangedFrom: nil, showsProgress: true)
+        if Task.isCancelled { return }
+        if fetched == true {
+            if !open(file) { phase = .failed("الملف لا يُفتح هنا. افتح صفحته في الموقع من الشاشة السابقة.") }
+        } else if case .downloading = phase {
+            phase = .failed("تحقق من اتصال الإنترنت ثم أعد المحاولة.")
+        }
+    }
+
+    /// true: a new file is in place. false: the saved copy is still current. nil: it failed (the copy, if any, is untouched).
+    private func download(to file: URL, ifChangedFrom known: DrPDFValidators?, showsProgress: Bool) async -> Bool? {
+        let cache = DrMacFiles.pdfCache
+        let incoming = cache.incoming(for: file)
+        defer { try? FileManager.default.removeItem(at: incoming) }
         do {
-            _ = try await DrPDFDownload.fetch(document.url, base: DrMacModel.home, to: file) { value in
+            let outcome = try await DrPDFDownload.fetch(document.url, base: DrMacModel.home, to: incoming, ifChangedFrom: known) { value in
+                guard showsProgress else { return }
                 Task { @MainActor in if case .downloading = phase { phase = .downloading(value) } }
             }
-            if Task.isCancelled { return }
-            if !open(file) {
-                try? FileManager.default.removeItem(at: file)
-                phase = .failed("الملف لا يُفتح هنا. افتح صفحته في الموقع من الشاشة السابقة.")
+            if Task.isCancelled { return nil }
+            switch outcome {
+            case .notModified: return false
+            case .file(let downloaded, let validators): return cache.install(downloaded, as: file, validators: validators) ? true : nil
             }
-        } catch is CancellationError {
-            try? FileManager.default.removeItem(at: file)
         } catch DrPDFPolicy.Problem.tooLarge {
-            phase = .failed("الملف أكبر من أن يُفتح داخل التطبيق. افتح صفحته في الموقع من الشاشة السابقة.")
+            if showsProgress { phase = .failed("الملف أكبر من أن يُفتح داخل التطبيق. افتح صفحته في الموقع من الشاشة السابقة.") }
+            return nil
         } catch {
-            if !Task.isCancelled { phase = .failed("تحقق من اتصال الإنترنت ثم أعد المحاولة.") }
+            return nil
         }
     }
 

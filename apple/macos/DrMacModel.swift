@@ -97,10 +97,9 @@ enum DrMacFiles {
         return dir
     }()
     static var snapshot: URL { root.appendingPathComponent("snapshot.json") }
-    static func pdf(_ document: DrMacDocument) -> URL {
-        root.appendingPathComponent("pdf", isDirectory: true)
-            .appendingPathComponent(DrPDFPolicy.fileName(kind: document.kind.rawValue, slug: document.slug))
-    }
+    /// Saved PDF copies, named by a hash of the whole record (see `DrPDFCache`).
+    static let pdfCache = DrPDFCache(directory: root.appendingPathComponent("pdf", isDirectory: true))
+    static func pdf(_ document: DrMacDocument) -> URL { pdfCache.file(kind: document.kind.rawValue, slug: document.slug) }
     static func body(_ slug: String) -> URL {
         root.appendingPathComponent("bodies", isDirectory: true)
             .appendingPathComponent(DrPDFPolicy.fileName(kind: "article", slug: slug)).deletingPathExtension().appendingPathExtension("txt")
@@ -295,33 +294,30 @@ final class DrMacModel: NSObject, ObservableObject {
 
     // MARK: Links from outside (drahmad://, Handoff from the iPhone)
 
+    /// `drahmad://article/<slug>` and `drahmad:///articles/<slug>` both open the piece itself.
     func openDeepLink(_ url: URL) {
-        guard url.scheme == "drahmad" else { return }
-        openLibraryPath(url.path)
+        guard let target = DrDeepLink.target(url) else { return }
+        open(target)
     }
 
     func continueActivity(_ activity: NSUserActivity) {
         guard activity.activityType == "com.dralfailakawi.library.browsing", let url = activity.webpageURL,
               isSite(url), url.user == nil, url.password == nil, url.query == nil, url.fragment == nil,
-              url.path.range(of: #"^/(articles|publications|research)(/[A-Za-z0-9_-]+)?$"#, options: .regularExpression) != nil else { return }
-        openLibraryPath(url.path)
+              let target = DrDeepLink.target(path: url.path) else { return }
+        open(target)
     }
 
-    private func openLibraryPath(_ raw: String) {
-        let parts = raw.split(separator: "/").map(String.init)
-        guard let first = parts.first, parts.count <= 2 else { return }
-        let slug = parts.count == 2 ? parts[1] : nil
-        switch first {
-        case "articles":
+    private func open(_ target: DrDeepLink.Target) {
+        switch target.shelf {
+        case .articles:
             go(.articles)
-            if let slug { if let a = snapshot.articles.first(where: { $0.s == slug }) { open(.article(a)) } else { openWeb("/articles/" + slug) } }
-        case "publications":
+            if let slug = target.slug { if let a = snapshot.articles.first(where: { $0.s == slug }) { open(.article(a)) } else { openWeb("/articles/" + slug) } }
+        case .books:
             go(.books)
-            if let slug { if let b = snapshot.books.first(where: { $0.s == slug }) { open(.book(b)) } else { openWeb("/publications/" + slug) } }
-        case "research":
+            if let slug = target.slug { if let b = snapshot.books.first(where: { $0.s == slug }) { open(.book(b)) } else { openWeb("/publications/" + slug) } }
+        case .research:
             go(.research)
-            if let slug { if let p = snapshot.papers.first(where: { $0.s == slug }) { open(.paper(p)) } else { openWeb("/research/" + slug) } }
-        default: break
+            if let slug = target.slug { if let p = snapshot.papers.first(where: { $0.s == slug }) { open(.paper(p)) } else { openWeb("/research/" + slug) } }
         }
     }
 
@@ -482,6 +478,15 @@ extension DrMacModel: WKNavigationDelegate, WKDownloadDelegate {
         if scheme == "blob", url.absoluteString.hasPrefix("blob:https://\(Self.home.host ?? "")/") { decisionHandler(.allow); return }
         openExternally(url)
         decisionHandler(.cancel)
+        closeIfEmptyPopup(webView)
+    }
+
+    /// A script-opened window whose only navigation went to the browser (or became a download) has nothing to
+    /// show: its sheet closes by itself instead of staying up blank.
+    private func closeIfEmptyPopup(_ webView: WKWebView) {
+        guard webView === popup else { return }
+        let committed = webView.url.map { $0.scheme?.lowercased() != "about" && !$0.absoluteString.isEmpty } ?? false
+        if !committed { popup = nil }
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
@@ -490,8 +495,15 @@ extension DrMacModel: WKNavigationDelegate, WKDownloadDelegate {
         else { decisionHandler(.allow) }
     }
 
-    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { download.delegate = self }
-    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) { download.delegate = self }
+    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+        download.delegate = self
+        closeIfEmptyPopup(webView)
+    }
+
+    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
+        download.delegate = self
+        closeIfEmptyPopup(webView)
+    }
 
     func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String,
                   completionHandler: @escaping (URL?) -> Void) {
@@ -507,7 +519,8 @@ extension DrMacModel: WKNavigationDelegate, WKDownloadDelegate {
             self?.downloadTargets[ObjectIdentifier(download)] = url
             completionHandler(url)
         }
-        if let window = sheetWindow(for: webView) { panel.beginSheetModal(for: window, completionHandler: finish) }
+        // The main window, not a popup's sheet: that sheet may be closing (its only job was this download).
+        if let window = sheetWindow(for: webView), window.attachedSheet == nil { panel.beginSheetModal(for: window, completionHandler: finish) }
         else { finish(panel.runModal()) }
     }
 
@@ -586,6 +599,8 @@ extension DrMacModel: WKUIDelegate, WKScriptMessageHandler {
         let blank = url == nil || url?.absoluteString.isEmpty == true || url?.scheme?.lowercased() == "about"
         if let url, !blank, !isSite(url) { openExternally(url); return nil }
         if !blank, action.navigationType == .linkActivated, webView === self.webView { webView.load(action.request); return nil }
+        // A second `window.open` while a sheet is up: the sheet shows the newest window (it is keyed by the web
+        // view, so SwiftUI swaps the view inside rather than keeping the old one).
         let child = WKWebView(frame: .zero, configuration: configuration)
         child.navigationDelegate = self
         child.uiDelegate = self

@@ -557,6 +557,7 @@ struct TabsShell: View {
         TabView(selection: Binding(get: { selection }, set: choose)) {
             ForEach(model.tabs) { item in
                 DrContent(model: model, id: item.id, placement: .tabs, stopsAtBottomBar: true)
+                    .modifier(AppQuickAccessTipModifier(hosts: item.id == model.tabs.first?.id, hintedOpen: selection == ShellScript.moreID))
                     .tabItem { Label(item.label, systemImage: ShellSymbols.symbol(for: item.id)) }
                     .tag(item.id)
                     .badge(item.badge)
@@ -577,7 +578,6 @@ struct TabsShell: View {
                 morePath = NavigationPath([r.id])
             }
         }
-        .modifier(AppQuickAccessTipModifier(hintedOpen: selection == ShellScript.moreID))
     }
 
     private func choose(_ new: String) {
@@ -910,29 +910,51 @@ private struct AppQuickAccessTip: Tip {
     var options: [TipOption] { Tips.MaxDisplayCount(1) }
 }
 
-/// The hint for «المزيد», drawn as an ordinary view at the top of the screen instead of a popover on the
-/// TabView: a popover is a presentation, so it sat over the tab bar and stood in the way of any `.sheet`
-/// opened while it was up. An inline `TipView` presents nothing, never touches the bar, and goes away for
-/// good when it is closed or when «المزيد» is opened.
+/// The hint for «المزيد» lives INSIDE the first tab's own page, as a row above its content: it is given its own
+/// space (the page, with its navigation bar and toolbar, starts below it), so it covers nothing, on that tab
+/// or any other, and it is nowhere near the tab bar. It is an ordinary view, not a popover: it presents
+/// nothing, so a `.sheet` opens over it as usual. Shown once (`MaxDisplayCount(1)`), and gone for good when it
+/// is closed or when «المزيد» is opened. While it is not showing, the page is laid out exactly as before.
 private struct AppQuickAccessTipModifier: ViewModifier {
+    /// Only the first tab carries the hint.
+    var hosts: Bool
     var hintedOpen: Bool
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        if #available(iOS 17.0, *) {
-            content
-                .overlay(alignment: .top) {
-                    TipView(AppQuickAccessTip())
-                        .frame(maxWidth: 420)
-                        .padding(.horizontal, 16)
-                        .padding(.top, 8)
-                }
-                .onAppear { if hintedOpen { AppQuickAccessTip().invalidate(reason: .actionPerformed) } }
-                .onChange(of: hintedOpen) { open in
-                    if open { AppQuickAccessTip().invalidate(reason: .actionPerformed) }
-                }
+        if #available(iOS 17.0, *), hosts {
+            AppQuickAccessTipHost(hintedOpen: hintedOpen) { content }
         } else {
             content
+        }
+    }
+}
+
+@available(iOS 17.0, *)
+private struct AppQuickAccessTipHost<Content: View>: View {
+    var hintedOpen: Bool
+    @ViewBuilder var content: () -> Content
+    @State private var showing = false
+    private let tip = AppQuickAccessTip()
+
+    var body: some View {
+        // The page keeps its place in this stack whether or not the hint is there, so it is never rebuilt.
+        VStack(spacing: 0) {
+            if showing {
+                TipView(tip)
+                    .frame(maxWidth: 420)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .frame(maxWidth: .infinity)
+            }
+            content()
+        }
+        .task {
+            for await eligible in tip.shouldDisplayUpdates { showing = eligible }
+        }
+        .onAppear { if hintedOpen { tip.invalidate(reason: .actionPerformed) } }
+        .onChange(of: hintedOpen) { open in
+            if open { tip.invalidate(reason: .actionPerformed) }
         }
     }
 }

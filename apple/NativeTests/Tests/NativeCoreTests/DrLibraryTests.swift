@@ -108,6 +108,101 @@ final class DrLibraryTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: target.path))
     }
 
+    /// Cancelling at any moment after the request was made always ends the call (the continuation is resumed
+    /// exactly once) and never leaves a file. `.invalid` never resolves, so no request reaches a server.
+    func testEarlyCancellationAlwaysReturnsAndLeavesNoFile() async {
+        let offline = url("https://pdf-test.invalid")
+        for round in 0..<40 {
+            let target = DrPDFPolicy.newTemporaryFile()
+            let task = Task { try await DrPDFDownload.fetch(self.url("https://pdf-test.invalid/files/a.pdf"), base: offline, to: target) }
+            if round % 4 == 1 { await Task.yield() }
+            if round % 4 == 2 { try? await Task.sleep(nanoseconds: 200_000) }
+            if round % 4 == 3 { try? await Task.sleep(nanoseconds: 3_000_000) }
+            task.cancel()
+            do { _ = try await task.value; XCTFail("nothing can be downloaded from .invalid") } catch {
+                XCTAssertTrue(error is CancellationError || (error as? DrPDFPolicy.Problem) == .failed, "\(error)")
+            }
+            XCTAssertFalse(FileManager.default.fileExists(atPath: target.path))
+        }
+    }
+
+    func testConditionalFetchStillRefusesForeignAddresses() async {
+        let known = DrPDFValidators(etag: "\"abc\"", lastModified: nil)
+        do {
+            _ = try await DrPDFDownload.fetch(url("https://evil.example/a.pdf"), base: base, to: DrPDFPolicy.newTemporaryFile(), ifChangedFrom: known)
+            XCTFail("a foreign address must not be fetched")
+        } catch { XCTAssertEqual(error as? DrPDFPolicy.Problem, .address) }
+    }
+
+    // MARK: PDF: the saved copies
+
+    func testCacheNamesNeverCollide() {
+        let long = String(repeating: "a", count: 120)
+        XCTAssertNotEqual(DrPDFCache.name(kind: "book", slug: long + "-one"), DrPDFCache.name(kind: "book", slug: long + "-two"))
+        XCTAssertNotEqual(DrPDFCache.name(kind: "book", slug: "x"), DrPDFCache.name(kind: "paper", slug: "x"))
+        XCTAssertNotEqual(DrPDFCache.name(kind: "book", slug: "a/b"), DrPDFCache.name(kind: "book", slug: "a_b"))
+        XCTAssertEqual(DrPDFCache.name(kind: "book", slug: "x"), DrPDFCache.name(kind: "book", slug: "x"))
+        let name = DrPDFCache.name(kind: "book", slug: "../../كتاب")
+        XCTAssertNotNil(name.range(of: #"^book-[0-9a-f]{32}$"#, options: .regularExpression), name)
+    }
+
+    func testCacheReplacesOnlyWithACompleteFile() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("dr-cache-test-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let cache = DrPDFCache(directory: dir)
+        let file = cache.file(kind: "book", slug: "teaching")
+        XCTAssertNil(cache.validators(for: file))
+
+        let first = cache.incoming(for: file)
+        XCTAssertEqual(first.deletingLastPathComponent().path, dir.path)
+        try Data("%PDF-1.4 first".utf8).write(to: first)
+        XCTAssertTrue(cache.install(first, as: file, validators: DrPDFValidators(etag: "\"v1\"", lastModified: "Tue, 08 Dec 2026 03:34:41 GMT")))
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "%PDF-1.4 first")
+        XCTAssertEqual(cache.validators(for: file)?.etag, "\"v1\"")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: first.path))
+
+        // A download that is not a PDF never touches the saved copy or what is known about it.
+        let broken = cache.incoming(for: file)
+        try Data("<html>error</html>".utf8).write(to: broken)
+        XCTAssertFalse(cache.install(broken, as: file, validators: DrPDFValidators(etag: "\"bad\"", lastModified: nil)))
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "%PDF-1.4 first")
+        XCTAssertEqual(cache.validators(for: file)?.etag, "\"v1\"")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: broken.path))
+
+        let second = cache.incoming(for: file)
+        try Data("%PDF-1.7 second".utf8).write(to: second)
+        XCTAssertTrue(cache.install(second, as: file, validators: DrPDFValidators(etag: nil, lastModified: nil)))
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "%PDF-1.7 second")
+        XCTAssertNil(cache.validators(for: file))                                // nothing to ask with next time
+
+        try Data("partial".utf8).write(to: cache.incoming(for: file))
+        cache.removeLeftovers()
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir.path), [file.lastPathComponent])
+    }
+
+    // MARK: Links
+
+    func testDeepLinks() {
+        func t(_ s: String) -> DrDeepLink.Target? { DrDeepLink.target(url(s)) }
+        XCTAssertEqual(t("drahmad://article/my-slug_1"), .init(shelf: .articles, slug: "my-slug_1"))   // the shelf as the host
+        XCTAssertEqual(t("drahmad://articles/my-slug"), .init(shelf: .articles, slug: "my-slug"))
+        XCTAssertEqual(t("drahmad:///articles/my-slug"), .init(shelf: .articles, slug: "my-slug"))    // the shelf in the path
+        XCTAssertEqual(t("drahmad://x")?.shelf, nil)
+        XCTAssertEqual(t("drahmad://articles"), .init(shelf: .articles, slug: nil))
+        XCTAssertEqual(t("drahmad:///publications"), .init(shelf: .books, slug: nil))
+        XCTAssertEqual(t("drahmad://book/teaching"), .init(shelf: .books, slug: "teaching"))
+        XCTAssertEqual(t("drahmad://research/p1"), .init(shelf: .research, slug: "p1"))
+        XCTAssertEqual(t("DRAHMAD://Paper/p1"), .init(shelf: .research, slug: "p1"))
+        XCTAssertNil(t("drahmad://admin"))
+        XCTAssertNil(t("drahmad://article/a/b"))
+        XCTAssertNil(t("drahmad://article/..%2F..%2Fadmin"))
+        XCTAssertNil(t("drahmad://article/a%20b"))
+        XCTAssertNil(t("https://articles/x"))
+        XCTAssertEqual(DrDeepLink.target(path: "/research/p1"), .init(shelf: .research, slug: "p1"))
+        XCTAssertNil(DrDeepLink.target(path: "/mihwar"))
+    }
+
     func testFileNamesAreSafe() {
         XCTAssertEqual(DrPDFPolicy.fileName(kind: "book", slug: "teaching"), "book-teaching.pdf")
         XCTAssertEqual(DrPDFPolicy.fileName(kind: "paper", slug: "../../etc/passwd"), "paper-______etc_passwd.pdf")

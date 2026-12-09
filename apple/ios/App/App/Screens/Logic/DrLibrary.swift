@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 // MARK: - Reading on the device: PDF files, article bodies, and where the reader stopped
@@ -85,55 +86,124 @@ enum DrPDFPolicy {
     }
 }
 
+/// What a server said about a file, kept beside the saved copy so the next opening can ask «has it changed?».
+struct DrPDFValidators: Codable, Equatable {
+    var etag: String?
+    var lastModified: String?
+    var isEmpty: Bool { (etag ?? "").isEmpty && (lastModified ?? "").isEmpty }
+}
+
 /// One PDF download, off the main actor: `URLSession` writes it to disk (nothing is held in memory), the
 /// progress is reported as it moves, and cancelling the surrounding task stops it and leaves no file behind.
 final class DrPDFDownload: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+    /// A new file, or nil-like «the copy you have is still the current one» (HTTP 304 to a conditional request).
+    enum Outcome: Equatable { case file(URL, DrPDFValidators), notModified }
+
     private let base: URL
     private let destination: URL
+    private let conditional: Bool
     private let onProgress: @Sendable (Double?) -> Void
     private let lock = NSLock()
-    private var continuation: CheckedContinuation<URL, Error>?
-    private var outcome: Result<URL, Error>?
+    // All four are read and written under `lock`.
+    private var continuation: CheckedContinuation<Outcome, Error>?
+    private var final: Result<Outcome, Error>?
+    private var pending: Result<Outcome, Error>?
+    private var cancelled = false
     private var checkedHeaders = false
 
-    private init(base: URL, destination: URL, onProgress: @escaping @Sendable (Double?) -> Void) {
-        self.base = base; self.destination = destination; self.onProgress = onProgress
+    private init(base: URL, destination: URL, conditional: Bool, onProgress: @escaping @Sendable (Double?) -> Void) {
+        self.base = base; self.destination = destination; self.conditional = conditional; self.onProgress = onProgress
     }
 
     /// Downloads `url` to `destination` and returns it. Throws `DrPDFPolicy.Problem` or `CancellationError`.
     /// `progress` is called off the main actor with 0...1, or nil while the size is unknown.
     static func fetch(_ url: URL, base: URL, to destination: URL,
                       progress: @escaping @Sendable (Double?) -> Void = { _ in }) async throws -> URL {
+        switch try await fetch(url, base: base, to: destination, ifChangedFrom: nil, progress: progress) {
+        case .file(let file, _): return file
+        case .notModified: throw DrPDFPolicy.Problem.status
+        }
+    }
+
+    /// The same, as a conditional request when `known` holds what the server said last time: `.notModified`
+    /// means nothing was written. The destination is only ever replaced by a complete, checked file.
+    static func fetch(_ url: URL, base: URL, to destination: URL, ifChangedFrom known: DrPDFValidators?,
+                      progress: @escaping @Sendable (Double?) -> Void = { _ in }) async throws -> Outcome {
         guard DrPDFPolicy.isAllowed(url, base: base) else { throw DrPDFPolicy.Problem.address }
         try Task.checkCancellation()
-        let worker = DrPDFDownload(base: base, destination: destination, onProgress: progress)
+        let known = known.flatMap { $0.isEmpty ? nil : $0 }
+        let worker = DrPDFDownload(base: base, destination: destination, conditional: known != nil, onProgress: progress)
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 30
         configuration.httpCookieStorage = nil
         configuration.httpShouldSetCookies = false
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         let session = URLSession(configuration: configuration, delegate: worker, delegateQueue: nil)
+        // Whatever happens (a result, an error, a cancellation), the session lets go of its delegate.
+        defer { session.invalidateAndCancel() }
         var request = URLRequest(url: url)
         request.setValue("application/pdf", forHTTPHeaderField: "Accept")
+        if let etag = known?.etag, !etag.isEmpty { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }
+        else if let date = known?.lastModified, !date.isEmpty { request.setValue(date, forHTTPHeaderField: "If-Modified-Since") }
         let task = session.downloadTask(with: request)
-        defer { session.finishTasksAndInvalidate() }
         return try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { (c: CheckedContinuation<URL, Error>) in
-                worker.lock.lock(); worker.continuation = c; worker.lock.unlock()
-                task.resume()
+            try await withCheckedThrowingContinuation { (c: CheckedContinuation<Outcome, Error>) in
+                // A cancellation (or a result) that arrived first is answered here, at once: the continuation is never left waiting.
+                if worker.install(c) { task.resume() }
             }
         } onCancel: {
+            worker.cancel()
             task.cancel()
         }
     }
 
-    private func settle(_ result: Result<URL, Error>) {
-        lock.lock(); if outcome == nil { outcome = result }; lock.unlock()
+    /// True when the continuation was stored and the request should start; false when it was already answered.
+    private func install(_ c: CheckedContinuation<Outcome, Error>) -> Bool {
+        lock.lock()
+        if let final {
+            lock.unlock()
+            c.resume(with: final)
+            return false
+        }
+        continuation = c
+        lock.unlock()
+        return true
+    }
+
+    /// The one place a result is delivered: the first one wins, and it is delivered exactly once.
+    /// Returns false when another result (a cancellation) had already won.
+    @discardableResult
+    private func finish(_ result: Result<Outcome, Error>) -> Bool {
+        lock.lock()
+        if final != nil { lock.unlock(); return false }
+        final = result
+        let c = continuation
+        continuation = nil
+        lock.unlock()
+        c?.resume(with: result)
+        return true
+    }
+
+    private func cancel() {
+        lock.lock(); cancelled = true; lock.unlock()
+        finish(.failure(CancellationError()))
+    }
+
+    private var isCancelled: Bool { lock.lock(); defer { lock.unlock() }; return cancelled }
+
+    /// What the delegate concluded, delivered when the task completes.
+    private func settle(_ result: Result<Outcome, Error>) {
+        lock.lock(); if pending == nil { pending = result }; lock.unlock()
     }
 
     private func headerProblem(_ response: URLResponse?) -> DrPDFPolicy.Problem? {
         guard let http = response as? HTTPURLResponse else { return .status }
         return DrPDFPolicy.responseProblem(status: http.statusCode, finalURL: http.url, mime: http.mimeType,
                                            expectedLength: http.expectedContentLength, base: base)
+    }
+
+    private func notModified(_ response: URLResponse?) -> Bool {
+        conditional && (response as? HTTPURLResponse)?.statusCode == 304
     }
 
     // A redirect is followed only to another allowed address; otherwise the 3xx answer itself fails the status check.
@@ -144,6 +214,7 @@ final class DrPDFDownload: NSObject, URLSessionDownloadDelegate, @unchecked Send
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64,
                     totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
+        if notModified(downloadTask.response) { return }
         if !checkedHeaders {
             checkedHeaders = true
             if let problem = headerProblem(downloadTask.response) { settle(.failure(problem)); downloadTask.cancel(); return }
@@ -154,36 +225,115 @@ final class DrPDFDownload: NSObject, URLSessionDownloadDelegate, @unchecked Send
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
         // `location` is removed by the system when this returns: check it, then move it, here.
+        if notModified(downloadTask.response) { settle(.success(.notModified)); return }
         if let problem = headerProblem(downloadTask.response) ?? DrPDFPolicy.fileProblem(at: location) {
             settle(.failure(problem)); return
         }
+        if isCancelled { return }
+        let http = downloadTask.response as? HTTPURLResponse
+        let validators = DrPDFValidators(etag: http?.value(forHTTPHeaderField: "ETag"),
+                                         lastModified: http?.value(forHTTPHeaderField: "Last-Modified"))
         do {
             let fm = FileManager.default
             try fm.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? fm.removeItem(at: destination)
             try fm.moveItem(at: location, to: destination)
-            settle(.success(destination))
+            settle(.success(.file(destination, validators)))
         } catch {
             settle(.failure(DrPDFPolicy.Problem.failed))
         }
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        lock.lock()
-        let c = continuation; continuation = nil
-        let result = outcome
-        lock.unlock()
-        guard let c else { return }
+        lock.lock(); let result = pending; lock.unlock()
+        let delivered: Bool
         switch result {
-        case .success(let url):
-            if let error, (error as? URLError)?.code == .cancelled { try? FileManager.default.removeItem(at: url); c.resume(throwing: CancellationError()) }
-            else { c.resume(returning: url) }
-        case .failure(let problem):
-            c.resume(throwing: problem)
-        case nil:
-            if (error as? URLError)?.code == .cancelled { c.resume(throwing: CancellationError()) }
-            else { c.resume(throwing: DrPDFPolicy.Problem.failed) }
+        case .some(let result): delivered = finish(result)
+        case nil: delivered = finish(.failure((error as? URLError)?.code == .cancelled ? CancellationError() : DrPDFPolicy.Problem.failed))
         }
+        // The caller was already told «cancelled»: a file that landed in the meantime must not stay.
+        if !delivered, case .success(.file(let url, _))? = result { try? FileManager.default.removeItem(at: url) }
+    }
+}
+
+/// Saved copies of PDF files (the Mac's reading shelf). A copy is named by a hash of the whole record, so two
+/// long slugs can never share a file; a new download lands beside the old copy and replaces it only when complete.
+struct DrPDFCache {
+    var directory: URL
+
+    static func name(kind: String, slug: String) -> String {
+        let digest = SHA256.hash(data: Data((kind + "\u{0}" + slug).utf8))
+        return kind.filter { $0.isASCII && $0.isLetter } + "-" + digest.prefix(16).map { String(format: "%02x", $0) }.joined()
+    }
+
+    func file(kind: String, slug: String) -> URL {
+        directory.appendingPathComponent(Self.name(kind: kind, slug: slug)).appendingPathExtension("pdf")
+    }
+
+    /// Where a download is written first (same folder, so the swap is a rename on one volume).
+    func incoming(for file: URL) -> URL {
+        directory.appendingPathComponent(file.deletingPathExtension().lastPathComponent + ".incoming-" + UUID().uuidString)
+    }
+
+    private func sidecar(_ file: URL) -> URL { file.deletingPathExtension().appendingPathExtension("json") }
+
+    func validators(for file: URL) -> DrPDFValidators? {
+        guard FileManager.default.fileExists(atPath: file.path), let data = try? Data(contentsOf: sidecar(file)),
+              let v = try? JSONDecoder().decode(DrPDFValidators.self, from: data), !v.isEmpty else { return nil }
+        return v
+    }
+
+    /// Puts a complete, checked download in place of the saved copy. The old copy stays if anything fails.
+    @discardableResult
+    func install(_ incoming: URL, as file: URL, validators: DrPDFValidators) -> Bool {
+        let fm = FileManager.default
+        guard DrPDFPolicy.fileProblem(at: incoming) == nil else { try? fm.removeItem(at: incoming); return false }
+        do {
+            try fm.createDirectory(at: directory, withIntermediateDirectories: true)
+            if fm.fileExists(atPath: file.path) { _ = try fm.replaceItemAt(file, withItemAt: incoming) }
+            else { try fm.moveItem(at: incoming, to: file) }
+        } catch {
+            try? fm.removeItem(at: incoming)
+            return false
+        }
+        if validators.isEmpty { try? fm.removeItem(at: sidecar(file)) }
+        else if let data = try? JSONEncoder().encode(validators) { try? data.write(to: sidecar(file), options: .atomic) }
+        return true
+    }
+
+    /// Half-written downloads left by a crash or a forced quit.
+    func removeLeftovers() {
+        let items = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+        for item in items where item.lastPathComponent.contains(".incoming-") { try? FileManager.default.removeItem(at: item) }
+    }
+}
+
+/// `drahmad://` links and the paths Handoff carries: which shelf, and which record on it.
+enum DrDeepLink {
+    enum Shelf: String, Equatable { case articles, books, research }
+    struct Target: Equatable { var shelf: Shelf; var slug: String? }
+
+    private static let shelves: [String: Shelf] = [
+        "articles": .articles, "article": .articles,
+        "publications": .books, "publication": .books, "books": .books, "book": .books,
+        "research": .research, "papers": .research, "paper": .research]
+
+    /// Both spellings are read: `drahmad://article/<slug>` (the shelf is the host) and `drahmad:///articles/<slug>`.
+    static func target(_ url: URL) -> Target? {
+        guard url.scheme?.lowercased() == "drahmad" else { return nil }
+        var parts = url.path.split(separator: "/").map(String.init)
+        if let host = url.host, !host.isEmpty { parts.insert(host, at: 0) }
+        return target(parts: parts)
+    }
+
+    static func target(path: String) -> Target? { target(parts: path.split(separator: "/").map(String.init)) }
+
+    private static func target(parts: [String]) -> Target? {
+        guard let first = parts.first, parts.count <= 2, let shelf = shelves[first.lowercased()] else { return nil }
+        guard parts.count == 2 else { return Target(shelf: shelf, slug: nil) }
+        let slug = parts[1]
+        guard slug.range(of: #"^[A-Za-z0-9_-]{1,200}$"#, options: .regularExpression) != nil else { return nil }
+        return Target(shelf: shelf, slug: slug)
     }
 }
 

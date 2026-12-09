@@ -211,31 +211,37 @@ struct DrMacWindow: View {
     private var detail: some View {
         ZStack {
             DrMacWebPane(model: model)
-                .opacity(model.section.isWeb ? 1 : 0)
-                .allowsHitTesting(model.section.isWeb)
-                .accessibilityHidden(!model.section.isWeb)
+                .opacity(model.showsWeb ? 1 : 0)
+                .allowsHitTesting(model.showsWeb)
+                .accessibilityHidden(!model.showsWeb)
             if !model.section.isWeb {
+                // A book's or a paper's page is the site's own, drawn by the web view underneath: the shelf stays
+                // (hidden, with its scroll place) and comes back with «رجوع».
                 NavigationStack(path: $model.path) {
                     DrMacLibrary(model: model)
                         .navigationDestination(for: DrMacRoute.self) { route in
                             switch route {
                             case .article(let article): DrMacArticleReader(model: model, article: article)
-                            case .book(let book): DrMacBookDetail(model: model, book: book)
-                            case .paper(let paper): DrMacPaperDetail(model: model, paper: paper)
                             case .pdf(let document): DrMacPDFReader(model: model, document: document)
                             }
                         }
                 }
                 .background(DrInk.canvas)
+                .opacity(model.showsWeb ? 0 : 1)
+                .allowsHitTesting(!model.showsWeb)
+                .accessibilityHidden(model.showsWeb)
             }
         }
         .toolbar {
-            if model.section.isWeb {
+            if model.showsWeb {
                 ToolbarItemGroup(placement: .navigation) {
                     Button { model.goBack() } label: { Label("رجوع", systemImage: "chevron.backward") }
-                        .disabled(!model.canGoBack).help("رجوع (⌘[)")
+                        .disabled(!model.backAvailable).help("رجوع (⌘[)")
                     Button { model.goForward() } label: { Label("تقدّم", systemImage: "chevron.forward") }
                         .disabled(!model.canGoForward).help("تقدّم (⌘])")
+                }
+                if model.shelfPage != nil, let piece = model.piece, let document = piece.document {
+                    ToolbarItem(placement: .primaryAction) { readButton(piece, document) }
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button { model.printCurrent() } label: { Label("طباعة", systemImage: "printer") }.help("طباعة الصفحة (⌘P)")
@@ -243,9 +249,20 @@ struct DrMacWindow: View {
             }
             ToolbarItem(placement: .primaryAction) {
                 Button { model.refresh() } label: { Label("تحديث", systemImage: "arrow.clockwise") }
-                    .help(model.section.isWeb ? "تحديث الصفحة (⌘R)" : "تحديث المحتوى (⌘R)")
+                    .help(model.showsWeb ? "تحديث الصفحة (⌘R)" : "تحديث المحتوى (⌘R)")
             }
         }
+    }
+
+    /// The book or the paper in the app's own PDF reader (its place kept, Handoff of the file), over the site's page.
+    private func readButton(_ piece: DrMacPiece, _ document: DrMacDocument) -> some View {
+        let saved = DrReading.entry(piece.kind, slug: piece.slug, in: model.reading)
+        let title = saved.map { $0.position > 0 ? "تابع من الصفحة \($0.position + 1)" : nil } ?? nil
+        return Button { model.open(.pdf(document)) } label: {
+            Label(title ?? (piece.kind == .book ? "اقرأ الكتاب" : "اقرأ البحث"), systemImage: piece.kind == .book ? "book" : "doc.richtext")
+        }
+        .labelStyle(.titleAndIcon)
+        .help("افتح الملف في قارئ التطبيق")
     }
 
     @ViewBuilder private var noticeBar: some View {

@@ -127,3 +127,14 @@ final class DrParityTests: XCTestCase {
         XCTAssertEqual(DrPendingRoute.decide(found: false, freshReading: true), .drop)
     }
 }
+
+final class DrShelfPageTests: XCTestCase {
+    func testBackClosesOnTheOpeningPageAndWalksBackElsewhere() {
+        XCTAssertEqual(DrShelfPage.back(currentPath: "/publications/a", startPath: "/publications/a", webCanGoBack: true), .close)
+        XCTAssertEqual(DrShelfPage.back(currentPath: "/publications/a/", startPath: "/publications/a", webCanGoBack: true), .close)
+        XCTAssertEqual(DrShelfPage.back(currentPath: "/research/%D8%A8", startPath: "/research/ب", webCanGoBack: true), .close, "encoded and decoded paths are the same page")
+        XCTAssertEqual(DrShelfPage.back(currentPath: "/research/b", startPath: "/publications/a", webCanGoBack: true), .web, "a link followed inside the page goes back first")
+        XCTAssertEqual(DrShelfPage.back(currentPath: "/research/b", startPath: "/publications/a", webCanGoBack: false), .close)
+        XCTAssertEqual(DrShelfPage.back(currentPath: nil, startPath: "/publications/a", webCanGoBack: true), .close)
+    }
+}

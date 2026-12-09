@@ -66,10 +66,6 @@ private struct DrShelfTitle: View {
     }
 }
 
-private func sitePath(_ prefix: String, _ slug: String) -> String {
-    prefix + (slug.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? slug)
-}
-
 // MARK: - المكتبة
 
 struct DrMacHome: View {
@@ -143,7 +139,7 @@ struct DrMacHome: View {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(alignment: .top, spacing: 26) {
                             ForEach(model.snapshot.books) { book in
-                                Button { model.open(.book(book)) } label: { DrBookTile(book: book, width: 138) }
+                                Button { model.openBook(book) } label: { DrBookTile(book: book, width: 138) }
                                     .buttonStyle(.plain)
                             }
                         }
@@ -351,66 +347,11 @@ struct DrMacBooks: View {
             }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 180, maximum: 230), spacing: 30)], alignment: .leading, spacing: 38) {
                 ForEach(filtered) { book in
-                    Button { model.open(.book(book)) } label: { DrBookTile(book: book, width: 170) }.buttonStyle(.plain)
+                    Button { model.openBook(book) } label: { DrBookTile(book: book, width: 170) }.buttonStyle(.plain)
                 }
             }
             .padding(.top, 6)
         }
-    }
-}
-
-struct DrMacBookDetail: View {
-    @ObservedObject var model: DrMacModel
-    let book: DrBook
-
-    private var facts: [(String, String)] {
-        [("سنة النشر", book.y), ("الناشر", book.pub), ("الطبعة", book.ed), ("عدد الصفحات", book.pg),
-         ("بالاشتراك مع", book.co), ("ISBN", book.isbn)].filter { !$0.1.isEmpty }
-    }
-
-    var body: some View {
-        let document = model.document(for: book)
-        let saved = DrReading.entry(.book, slug: book.s, in: model.reading)
-        DrPage(width: 1040) {
-            HStack(alignment: .top, spacing: 44) {
-                DrCover(book: book, width: 250)
-                VStack(alignment: .leading, spacing: 18) {
-                    DrEyebrow(text: "كتاب", tint: DrInk.ember)
-                    Text(book.t).font(DrType.display(34)).foregroundStyle(DrInk.ink).lineSpacing(5).textSelection(.enabled)
-                    if !facts.isEmpty {
-                        Grid(alignment: .leading, horizontalSpacing: 22, verticalSpacing: 9) {
-                            ForEach(facts, id: \.0) { fact in
-                                GridRow {
-                                    Text(fact.0).font(.system(size: 12.5)).foregroundStyle(DrInk.soft)
-                                    Text(verbatim: fact.1).font(.system(size: 13.5)).foregroundStyle(DrInk.ink).textSelection(.enabled)
-                                }
-                            }
-                        }
-                        .padding(.vertical, 14)
-                        .overlay(alignment: .top) { Rectangle().fill(DrInk.hair).frame(height: 1) }
-                        .overlay(alignment: .bottom) { Rectangle().fill(DrInk.hair).frame(height: 1) }
-                    }
-                    if !book.desc.isEmpty {
-                        Text(book.desc).font(.system(size: 15)).foregroundStyle(DrInk.ink).lineSpacing(8).textSelection(.enabled)
-                    }
-                    HStack(spacing: 12) {
-                        if let document {
-                            Button { model.open(.pdf(document)) } label: {
-                                Label(saved.map { $0.position > 0 ? "تابع من الصفحة \($0.position + 1)" : "اقرأ الكتاب" } ?? "اقرأ الكتاب", systemImage: "book")
-                            }
-                            .buttonStyle(.borderedProminent).tint(DrInk.accent)
-                        }
-                        Button { model.openWeb(sitePath("/publications/", book.s)) } label: { Label("صفحة الكتاب في الموقع", systemImage: "globe") }
-                            .buttonStyle(.bordered)
-                    }
-                    .controlSize(.large)
-                    .padding(.top, 4)
-                    if let saved, saved.position > 0 { DrProgressLine(progress: saved.progress).frame(maxWidth: 320) }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-        .navigationTitle(book.t)
     }
 }
 
@@ -450,7 +391,7 @@ struct DrPaperRow: View {
     @ObservedObject var model: DrMacModel
     let paper: DrPaper
     var body: some View {
-        Button { model.open(.paper(paper)) } label: {
+        Button { model.openPaper(paper) } label: {
             DrPaperCard(padding: 18) {
                 HStack(alignment: .top, spacing: 20) {
                     Text(verbatim: paper.y.isEmpty ? "—" : paper.y).font(DrType.numeral(20, weight: .regular)).foregroundStyle(DrInk.ember)
@@ -477,57 +418,6 @@ struct DrPaperRow: View {
             }
         }
         .buttonStyle(.plain)
-    }
-}
-
-struct DrMacPaperDetail: View {
-    @ObservedObject var model: DrMacModel
-    let paper: DrPaper
-
-    var body: some View {
-        let document = model.document(for: paper)
-        let saved = DrReading.entry(.paper, slug: paper.s, in: model.reading)
-        DrPage(width: 820) {
-            VStack(alignment: .leading, spacing: 16) {
-                DrEyebrow(text: ["بحث", paper.y, paper.meta].filter { !$0.isEmpty }.joined(separator: " · "), tint: DrInk.ember)
-                if !paper.ar.isEmpty {
-                    Text(paper.ar).font(DrType.display(30)).foregroundStyle(DrInk.ink).lineSpacing(5).textSelection(.enabled)
-                }
-                Text(verbatim: paper.t)
-                    .font(.system(size: paper.ar.isEmpty ? 26 : 17, weight: paper.ar.isEmpty ? .semibold : .regular, design: .serif))
-                    .foregroundStyle(paper.ar.isEmpty ? DrInk.ink : DrInk.soft)
-                    .environment(\.layoutDirection, .leftToRight)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .textSelection(.enabled)
-                Rectangle().fill(DrInk.hair).frame(height: 1)
-                if !paper.j.isEmpty { Label(paper.j, systemImage: "text.book.closed").font(.system(size: 13.5)).foregroundStyle(DrInk.soft) }
-                if !paper.co.isEmpty { Label(paper.co, systemImage: "person.2").font(.system(size: 13.5)).foregroundStyle(DrInk.soft) }
-            }
-            if !paper.abs.isEmpty {
-                DrPaperCard(padding: 26, hoverable: false) {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("الملخص").font(DrType.display(20)).foregroundStyle(DrInk.ink)
-                        Text(paper.abs).font(.system(size: 15.5)).foregroundStyle(DrInk.ink).lineSpacing(9).textSelection(.enabled)
-                    }
-                }
-            }
-            HStack(spacing: 12) {
-                if let document {
-                    Button { model.open(.pdf(document)) } label: {
-                        Label(saved.map { $0.position > 0 ? "تابع من الصفحة \($0.position + 1)" : "اقرأ البحث" } ?? "اقرأ البحث", systemImage: "doc.richtext")
-                    }
-                    .buttonStyle(.borderedProminent).tint(DrInk.accent)
-                }
-                Button { model.openWeb(sitePath("/research/", paper.s)) } label: { Label("صفحة البحث في الموقع", systemImage: "globe") }
-                    .buttonStyle(.bordered)
-                if let external = URL(string: paper.url), external.scheme?.lowercased() == "https" {
-                    Button { model.openInBrowser(paper.url) } label: { Label("المصدر في المتصفح", systemImage: "arrow.up.forward.square") }
-                        .buttonStyle(.bordered)
-                }
-            }
-            .controlSize(.large)
-        }
-        .navigationTitle(paper.ar.isEmpty ? paper.t : paper.ar)
     }
 }
 
@@ -570,14 +460,14 @@ struct DrMacSearch: View {
                 if !books.isEmpty {
                     group("الكتب", books.count) {
                         ForEach(books) { b in
-                            DrCompactRow(eyebrow: [b.y, b.pub].filter { !$0.isEmpty }.joined(separator: " · "), title: b.t) { model.open(.book(b)) }
+                            DrCompactRow(eyebrow: [b.y, b.pub].filter { !$0.isEmpty }.joined(separator: " · "), title: b.t) { model.openBook(b) }
                         }
                     }
                 }
                 if !papers.isEmpty {
                     group("الأبحاث", papers.count) {
                         ForEach(papers.prefix(40)) { p in
-                            DrCompactRow(eyebrow: [p.y, p.j].filter { !$0.isEmpty }.joined(separator: " · "), title: p.ar.isEmpty ? p.t : p.ar) { model.open(.paper(p)) }
+                            DrCompactRow(eyebrow: [p.y, p.j].filter { !$0.isEmpty }.joined(separator: " · "), title: p.ar.isEmpty ? p.t : p.ar) { model.openPaper(p) }
                         }
                     }
                 }

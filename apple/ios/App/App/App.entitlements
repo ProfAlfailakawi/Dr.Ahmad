@@ -11,6 +11,7 @@
 	<key>com.apple.developer.associated-domains</key>
 	<array>
 		<string>appclips:dr-alfailakawi.com</string>
+		<string>applinks:dr-alfailakawi.com</string>
 	</array>
 </dict>
 </plist>

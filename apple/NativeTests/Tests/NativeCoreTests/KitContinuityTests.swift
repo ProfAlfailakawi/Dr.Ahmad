@@ -35,6 +35,23 @@ final class KitContinuityTests: XCTestCase {
         XCTAssertNil(KitContinuity.activity(bundleID: bundle, title: "T", page: URL(string: "https://example.web.app/token/abc"), base: base))
     }
 
+    func testUniversalLinkOpensOnlyTheAppsOwnHost() {
+        XCTAssertEqual(KitContinuity.universalLink(URL(string: "https://example.web.app/research/x?y=1#concept"), base: base)?.absoluteString,
+                       "https://example.web.app/research/x?y=1#concept", "an incoming link keeps its query and fragment")
+        XCTAssertEqual(KitContinuity.universalLink(URL(string: "https://www.example.web.app/a"), base: base)?.absoluteString, "https://example.web.app/a")
+        XCTAssertEqual(KitContinuity.universalLink(URL(string: "https://u:p@example.web.app:8443"), base: base)?.absoluteString, "https://example.web.app/")
+        XCTAssertNil(KitContinuity.universalLink(URL(string: "https://evil.example.com/a"), base: base))
+        XCTAssertNil(KitContinuity.universalLink(URL(string: "https://example.web.app.evil.com/a"), base: base))
+        XCTAssertNil(KitContinuity.universalLink(URL(string: "http://example.web.app/a"), base: base))
+        XCTAssertNil(KitContinuity.universalLink(nil as URL?, base: base))
+        let web = NSUserActivity(activityType: NSUserActivityTypeBrowsingWeb)
+        web.webpageURL = URL(string: "https://example.web.app/articles/x")
+        XCTAssertEqual(KitContinuity.universalLink(web, base: base)?.path, "/articles/x")
+        let other = NSUserActivity(activityType: "com.example.app.browsing")
+        other.webpageURL = web.webpageURL
+        XCTAssertNil(KitContinuity.universalLink(other, base: base), "only a browsing-web activity is a universal link")
+    }
+
     func testSpotlightRouteIDsAndItems() {
         XCTAssertEqual(KitSpotlight.routeID(fromUniqueIdentifier: "shell:journey"), "journey")
         XCTAssertNil(KitSpotlight.routeID(fromUniqueIdentifier: "shell:"))

@@ -78,7 +78,10 @@ final class ShellContinuity {
 
     /// The person continued this app's page from another device: open the same page once signed in.
     func continueActivity(_ activity: NSUserActivity) -> Bool {
-        guard let url = KitContinuity.incoming(activity, bundleID: bundleID, base: KitConfig.current.baseURL) else { return false }
+        // Handoff from the person's other device, or a link to the site tapped elsewhere (universal link).
+        let base = KitConfig.current.baseURL
+        guard let url = KitContinuity.incoming(activity, bundleID: bundleID, base: base)
+                ?? KitContinuity.universalLink(activity, base: base) else { return false }
         let literal = (try? JSONSerialization.data(withJSONObject: [url.absoluteString])).map { String(decoding: $0, as: UTF8.self) } ?? "[]"
         ShellModel.shared.whenSignedIn {
             // `literal` is a one-element JSON array holding the validated address.

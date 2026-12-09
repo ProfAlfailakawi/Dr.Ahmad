@@ -1,6 +1,6 @@
 import { FadeUp } from './ui'
 
-export function CvDownloadCards({ academicHref }: { academicHref: string }) {
+export function CvDownloadCards({ academicHref, englishHref }: { academicHref: string; englishHref?: string }) {
   return (
     <FadeUp>
       <section className="cv-downloads mb-14" aria-labelledby="cv-downloads-title">
@@ -40,6 +40,17 @@ export function CvDownloadCards({ academicHref }: { academicHref: string }) {
             <span className="mt-2 block font-display text-[.72rem] font-bold leading-snug text-ink transition-colors group-hover:text-accent sm:mt-4 sm:text-[1.05rem]">السيرة الذاتية الإعلامية</span>
             <span className="mt-1 block text-[.68rem] font-semibold text-soft sm:text-[.72rem]">PDF</span>
           </a>
+          {englishHref && (
+            <a href={englishHref} target="_blank" rel="noreferrer" dir="ltr" lang="en" aria-label="Academic CV in English, PDF" className="group col-span-full flex items-center justify-between gap-3 rounded-full border border-hair bg-canvas px-4 py-2.5 transition-all duration-300 hover:border-accent hover:shadow-md sm:px-6 sm:py-3">
+              <span className="flex min-w-0 items-center gap-3">
+                <span aria-hidden className="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-accent text-[.62rem] font-bold tracking-wider text-canvas">EN</span>
+                <span className="truncate text-[.78rem] font-semibold text-ink transition-colors group-hover:text-accent sm:text-[.9rem]">Academic CV <span className="font-normal text-soft">· English edition</span></span>
+              </span>
+              <span className="flex flex-none items-center gap-2 text-[.68rem] font-semibold text-soft sm:text-[.72rem]">PDF
+                <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4 text-accent transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+              </span>
+            </a>
+          )}
         </div>
       </section>
     </FadeUp>

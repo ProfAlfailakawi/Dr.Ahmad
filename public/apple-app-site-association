@@ -1,0 +1,141 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": [
+          "55V8UB9X3H.com.dralfailakawi.library"
+        ],
+        "components": [
+          {
+            "/": "/admin*",
+            "exclude": true,
+            "comment": "لوحة التحكم تبقى في المتصفح"
+          },
+          {
+            "/": "/api/*",
+            "exclude": true
+          },
+          {
+            "/": "/audio/*",
+            "exclude": true
+          },
+          {
+            "/": "/cv-file/*",
+            "exclude": true
+          },
+          {
+            "/": "/*.*",
+            "exclude": true,
+            "comment": "الملفات (PDF، vcf، pkpass، xml…) تُفتح كما هي"
+          },
+          {
+            "/": "/card",
+            "comment": "البطاقة الرقمية"
+          },
+          {
+            "/": "/",
+            "comment": "الرئيسية"
+          },
+          {
+            "/": "/articles"
+          },
+          {
+            "/": "/articles/*"
+          },
+          {
+            "/": "/publications"
+          },
+          {
+            "/": "/publications/*"
+          },
+          {
+            "/": "/research"
+          },
+          {
+            "/": "/research/*"
+          },
+          {
+            "/": "/listen"
+          },
+          {
+            "/": "/radio"
+          },
+          {
+            "/": "/search"
+          },
+          {
+            "/": "/ask"
+          },
+          {
+            "/": "/atlas"
+          },
+          {
+            "/": "/media"
+          },
+          {
+            "/": "/media/*"
+          },
+          {
+            "/": "/questions"
+          },
+          {
+            "/": "/paths"
+          },
+          {
+            "/": "/paths/*"
+          },
+          {
+            "/": "/thought-paths"
+          },
+          {
+            "/": "/concept/*"
+          },
+          {
+            "/": "/curated"
+          },
+          {
+            "/": "/upcoming"
+          },
+          {
+            "/": "/inbox"
+          },
+          {
+            "/": "/decade"
+          },
+          {
+            "/": "/thought"
+          },
+          {
+            "/": "/radar"
+          },
+          {
+            "/": "/about"
+          },
+          {
+            "/": "/cv"
+          },
+          {
+            "/": "/contact"
+          },
+          {
+            "/": "/privacy"
+          },
+          {
+            "/": "/terms"
+          },
+          {
+            "/": "/en"
+          },
+          {
+            "/": "/en/*"
+          }
+        ]
+      }
+    ]
+  },
+  "appclips": {
+    "apps": [
+      "55V8UB9X3H.com.dralfailakawi.library.Clip"
+    ]
+  }
+}

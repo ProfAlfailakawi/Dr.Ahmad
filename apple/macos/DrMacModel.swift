@@ -61,9 +61,22 @@ struct DrMacDocument: Hashable {
 
 enum DrMacRoute: Hashable {
     case article(DrArticle)
-    case book(DrBook)
-    case paper(DrPaper)
     case pdf(DrMacDocument)
+}
+
+/// A book or a paper whose full page is open over its shelf. The page is the site's (table of contents, citations,
+/// evidence passport, previous/next), the same one the iPhone shows; the app adds what only it has: its PDF reader
+/// and the Handoff entry.
+struct DrMacPiece: Equatable {
+    var kind: DrReadingEntry.Kind
+    var slug: String
+    var title: String
+    var document: DrMacDocument?
+
+    var path: String {
+        let enc = slug.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? slug
+        return (kind == .book ? "/publications/" : "/research/") + enc
+    }
 }
 
 enum DrMacThemeChoice: String, CaseIterable, Identifiable {
@@ -180,6 +193,12 @@ final class DrMacModel: NSObject, ObservableObject {
     @Published private(set) var canGoBack = false
     @Published private(set) var canGoForward = false
     @Published var popup: WKWebView?
+    /// The site page a shelf shows now (a book's or a paper's), nil on the shelf itself.
+    @Published private(set) var shelfPage: String?
+    /// The book or paper that page is about; it follows links followed inside the page.
+    @Published private(set) var piece: DrMacPiece?
+    /// The site is what the window shows: a web section, or a book's or paper's page over its shelf.
+    var showsWeb: Bool { section.isWeb || (shelfPage != nil && path.isEmpty) }
     /// Set by the PDF reader while it is on screen, so ⌘P prints the document rather than the page behind it.
     var printDocument: (() -> Void)?
     /// Set by the PDF reader too: ⌘F then looks inside the open file.
@@ -190,6 +209,7 @@ final class DrMacModel: NSObject, ObservableObject {
     private var readTask: Task<Void, Never>?
     private var noticeTask: Task<Void, Never>?
     private var downloadTargets: [ObjectIdentifier: URL] = [:]
+    private var urlObservation: NSKeyValueObservation?
     private enum Keys { static let section = "dr.mac.section", reading = "dr.mac.reading", textScale = "dr.mac.textScale" }
 
     override init() {
@@ -214,6 +234,11 @@ final class DrMacModel: NSObject, ObservableObject {
         webView.uiDelegate = self
         webView.allowsBackForwardNavigationGestures = true
         webView.underPageBackgroundColor = DrInk.canvasNS
+        // The page's own router moves without a navigation: the piece follows the address shown.
+        urlObservation = webView.observe(\.url, options: [.new]) { [weak self] web, _ in
+            let url = web.url
+            Task { @MainActor in self?.pageURLChanged(url) }
+        }
         if let data = try? Data(contentsOf: DrMacFiles.snapshot), let text = String(data: data, encoding: .utf8),
            let saved = DrSnapshot.decode(text) {
             snapshot = saved
@@ -226,6 +251,7 @@ final class DrMacModel: NSObject, ObservableObject {
     // MARK: Moving around
 
     func go(_ new: DrMacSection) {
+        closeShelfPage()
         path = []
         if section != new { section = new; defaults.set(new.rawValue, forKey: Keys.section) }
         if new != .search, new != .articles, new != .books, new != .research { query = "" }
@@ -235,12 +261,63 @@ final class DrMacModel: NSObject, ObservableObject {
 
     func open(_ route: DrMacRoute) {
         if section.isWeb { go(.home) }
+        // The piece's own file opens over its page (back returns to the page); anything else leaves the page.
+        if case .pdf(let document) = route, document.slug == piece?.slug, shelfPage != nil {} else { closeShelfPage() }
         path.append(route)
+    }
+
+    func openBook(_ book: DrBook) {
+        openPiece(DrMacPiece(kind: .book, slug: book.s, title: book.t, document: document(for: book)))
+    }
+
+    func openPaper(_ paper: DrPaper) {
+        openPiece(DrMacPiece(kind: .paper, slug: paper.s, title: paper.ar.isEmpty ? paper.t : paper.ar, document: document(for: paper)))
+    }
+
+    /// The site's page of a book or a paper, over the shelf it was opened from (a web section goes to its shelf first).
+    private func openPiece(_ new: DrMacPiece) {
+        if section.isWeb { go(new.kind == .book ? .books : .research) }
+        path = []
+        shelfPage = URL(string: new.path, relativeTo: Self.home)?.path ?? new.path
+        piece = new
+        offerPiece(new)
+        showWeb(new.path)
+    }
+
+    /// Back to the shelf: the page and its Handoff entry go.
+    func closeShelfPage() {
+        guard shelfPage != nil || piece != nil else { return }
+        shelfPage = nil
+        if let old = piece { piece = nil; endOffer(slug: old.slug) }
+    }
+
+    /// Handoff offers the page itself (the other device opens the same book or paper); the PDF reader offers its file.
+    private func offerPiece(_ p: DrMacPiece) {
+        offerReading(p.kind, slug: p.slug, title: p.title, position: 0, total: 0, document: false)
+    }
+
+    /// A link inside the page went to another book or paper (the piece follows), or away from them (nothing is offered).
+    private func pageURLChanged(_ url: URL?) {
+        guard shelfPage != nil, let url, isSite(url) else { return }
+        guard let found = DrCatalog.piece(atPath: url.path) else {
+            if let old = piece { piece = nil; endOffer(slug: old.slug) }
+            return
+        }
+        if found.slug == piece?.slug { return }
+        let next: DrMacPiece?
+        switch found.kind {
+        case .book: next = snapshot.books.first { $0.s == found.slug }.map { DrMacPiece(kind: .book, slug: $0.s, title: $0.t, document: document(for: $0)) }
+        case .paper: next = snapshot.papers.first { $0.s == found.slug }.map { DrMacPiece(kind: .paper, slug: $0.s, title: $0.ar.isEmpty ? $0.t : $0.ar, document: document(for: $0)) }
+        default: next = nil
+        }
+        if let old = piece { piece = nil; endOffer(slug: old.slug) }
+        if let next { piece = next; if path.isEmpty { offerPiece(next) } }
     }
 
     /// One of the site's own pages, in the web section of this window.
     func openWeb(_ sitePath: String) {
         guard sitePath.hasPrefix("/"), !sitePath.hasPrefix("//") else { return }
+        closeShelfPage()
         path = []
         query = ""
         let target = DrMacSection.web.first { $0.webPath == sitePath } ?? .site
@@ -260,27 +337,36 @@ final class DrMacModel: NSObject, ObservableObject {
     }
 
     func refresh() {
-        if section.isWeb {
+        if showsWeb {
             if webFailed { webView.load(URLRequest(url: webView.url ?? Self.home)) } else { webView.reload() }
             return
         }
         if webFailed || webView.url == nil { webView.load(URLRequest(url: Self.home)) } else { readSnapshot() }
     }
 
-    func goBack() { if section.isWeb { if webView.canGoBack { webView.goBack() } } else if !path.isEmpty { path.removeLast() } }
-    func goForward() { if section.isWeb, webView.canGoForward { webView.goForward() } }
-    var backAvailable: Bool { section.isWeb ? canGoBack : !path.isEmpty }
+    func goBack() {
+        if section.isWeb { if webView.canGoBack { webView.goBack() } }
+        else if !path.isEmpty { path.removeLast() }
+        else if let start = shelfPage {
+            switch DrShelfPage.back(currentPath: webView.url?.path, startPath: start, webCanGoBack: webView.canGoBack) {
+            case .web: webView.goBack()
+            case .close: closeShelfPage()
+            }
+        }
+    }
+    func goForward() { if showsWeb, webView.canGoForward { webView.goForward() } }
+    var backAvailable: Bool { section.isWeb ? canGoBack : (!path.isEmpty || shelfPage != nil) }
 
     func focusSearch() {
-        if let findInDocument, !section.isWeb, !path.isEmpty { findInDocument(); return }
-        if section.isWeb || !path.isEmpty { go(.search) }
+        if let findInDocument, !showsWeb, !path.isEmpty { findInDocument(); return }
+        if showsWeb || !path.isEmpty { go(.search) }
         searchFocused = true
     }
 
     /// Typing outside a shelf that filters in place opens the search section.
     func queryChanged() {
         guard !query.trimmingCharacters(in: .whitespaces).isEmpty else { return }
-        if !path.isEmpty || ![.articles, .books, .research, .search].contains(section) { go(.search) }
+        if !path.isEmpty || shelfPage != nil || ![.articles, .books, .research, .search].contains(section) { go(.search) }
     }
 
     func say(_ text: String) {
@@ -320,10 +406,10 @@ final class DrMacModel: NSObject, ObservableObject {
             if let slug = target.slug { if let a = snapshot.articles.first(where: { $0.s == slug }) { open(.article(a)) } else { openWeb("/articles/" + slug) } }
         case .books:
             go(.books)
-            if let slug = target.slug { if let b = snapshot.books.first(where: { $0.s == slug }) { open(.book(b)) } else { openWeb("/publications/" + slug) } }
+            if let slug = target.slug { if let b = snapshot.books.first(where: { $0.s == slug }) { openBook(b) } else { openWeb("/publications/" + slug) } }
         case .research:
             go(.research)
-            if let slug = target.slug { if let p = snapshot.papers.first(where: { $0.s == slug }) { open(.paper(p)) } else { openWeb("/research/" + slug) } }
+            if let slug = target.slug { if let p = snapshot.papers.first(where: { $0.s == slug }) { openPaper(p) } else { openWeb("/research/" + slug) } }
         }
     }
 
@@ -373,6 +459,8 @@ final class DrMacModel: NSObject, ObservableObject {
     /// The reader for this piece closed: nothing is offered any more.
     func endOffer(slug: String) {
         guard let h = handoff, (h.userInfo?[DrHandoff.Key.slug] as? String) == slug else { return }
+        // The PDF reader closed back onto the piece's page: the page is offered again.
+        if let piece, piece.slug == slug, showsWeb { offerPiece(piece); return }
         h.invalidate()
         handoff = nil
     }
@@ -398,12 +486,14 @@ final class DrMacModel: NSObject, ObservableObject {
         case .book:
             if let b = snapshot.books.first(where: { $0.s == entry.slug }) {
                 go(.books)
-                if let doc = document(for: b) { path = [.book(b), .pdf(doc)] } else { open(.book(b)) }
+                openBook(b)
+                if let doc = document(for: b) { open(.pdf(doc)) }
             }
         case .paper:
             if let p = snapshot.papers.first(where: { $0.s == entry.slug }) {
                 go(.research)
-                if let doc = document(for: p) { path = [.paper(p), .pdf(doc)] } else { open(.paper(p)) }
+                openPaper(p)
+                if let doc = document(for: p) { open(.pdf(doc)) }
             }
         }
     }
@@ -450,11 +540,11 @@ final class DrMacModel: NSObject, ObservableObject {
 
     // MARK: Printing
 
-    var canPrint: Bool { printDocument != nil || section.isWeb }
+    var canPrint: Bool { printDocument != nil || showsWeb }
 
     func printCurrent() {
-        if let printDocument, !section.isWeb { printDocument(); return }
-        guard section.isWeb, let window = webView.window else { return }
+        if let printDocument, !showsWeb { printDocument(); return }
+        guard showsWeb, let window = webView.window else { return }
         let info = NSPrintInfo.shared.copy() as? NSPrintInfo ?? NSPrintInfo.shared
         info.horizontalPagination = .fit
         info.isVerticallyCentered = false
@@ -673,7 +763,7 @@ extension DrMacModel: WKUIDelegate, WKScriptMessageHandler {
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard message.name == "drPrint", message.frameInfo.isMainFrame, message.webView === webView, section.isWeb else { return }
+        guard message.name == "drPrint", message.frameInfo.isMainFrame, message.webView === webView, showsWeb else { return }
         printCurrent()
     }
 }

@@ -636,6 +636,12 @@ struct MoreView: View {
                 DrContent(model: model, id: id, placement: .stack, stopsAtBottomBar: true, embedded: true)
                     .navigationTitle(DrScreen.screen(for: id) == nil ? model.label(for: id) : "")
                     .navigationBarTitleDisplayMode(DrScreen.screen(for: id) == nil ? .inline : .large)
+                    // A web page under «المزيد» carries search and alerts too, as in الجدول (native screens have DrToolbar).
+                    .toolbar {
+                        if DrScreen.screen(for: id) == nil {
+                            ToolbarItemGroup(placement: .primaryAction) { ShellRailButtons() }
+                        }
+                    }
                     .onAppear {
                         selectionHaptic()
                         // The account sheet and search open over the page the teacher was on.
@@ -984,16 +990,6 @@ struct ShellRailButtons: View {
                 shell.open(alerts.id)
             } label: { Image(systemName: alerts.badge > 0 ? "bell.badge" : "bell") }
             .accessibilityLabel(alerts.badge > 0 ? "\(alerts.label)، \(alerts.badge) جديدة" : alerts.label)
-        }
-    }
-}
-
-/// On iOS 26 and later: the options button stands in its own glass circle at the top of the side
-/// bar, with search and alerts in a capsule beneath it, then the tabs. Earlier systems keep one group.
-struct ShellRailSpacer: ToolbarContent {
-    var body: some ToolbarContent {
-        if #available(iOS 26.0, *) {
-            ToolbarSpacer(.fixed, placement: .primaryAction)
         }
     }
 }

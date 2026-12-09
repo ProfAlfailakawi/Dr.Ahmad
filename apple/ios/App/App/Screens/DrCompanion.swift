@@ -99,10 +99,30 @@ final class DrCompanion {
             }
             return true
         }
+        if activity.activityType == NSUserActivityTypeBrowsingWeb {
+            _ = DrNative.shared   // the site's address is set before the link is checked
+            return openUniversalLink(activity)
+        }
         guard activity.activityType == CSSearchableItemActionType,
               let raw = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String,
               let (kind, slug) = DrCatalog.parseSpotlightID(raw) else { return false }
         open(kind: kind, slug: slug)
+        return true
+    }
+
+    /// A link to the site tapped elsewhere (Messages, Mail, Notes): a book or a paper opens as a piece of «الكتب»
+    /// (its file capsule and Handoff), a page a native screen owns opens in that screen's web layer. Any other page
+    /// returns false and the shell opens it in the web view (ShellContinuity).
+    private func openUniversalLink(_ activity: NSUserActivity) -> Bool {
+        guard let url = KitContinuity.universalLink(activity, base: DrConfig.baseURL) else { return false }
+        if let (kind, slug) = DrCatalog.piece(atPath: url.path) { open(kind: kind, slug: slug); return true }
+        let path = url.path.count > 1 && url.path.hasSuffix("/") ? String(url.path.dropLast()) : url.path
+        guard let screen = DrScreen.owner(of: path) else { return false }
+        let page = path + (url.query.map { "?" + $0 } ?? "")
+        ShellModel.shared.whenSignedIn {
+            ShellModel.shared.open(screen.webPath)
+            if page != screen.webPath { DrNative.shared.pendingPath = page }
+        }
         return true
     }
 

@@ -690,3 +690,22 @@ enum DrPendingRoute {
         found ? .open : (freshReading ? .drop : .wait)
     }
 }
+
+// MARK: - The Mac: a book's or a paper's site page over its shelf
+
+/// On the Mac a book or a paper opens as the site's own page (table of contents, citations, previous/next), as on the
+/// iPhone. «رجوع» first walks back through the links followed inside that page, and closes it once on the page it
+/// opened with (or when the page has no history of its own).
+enum DrShelfPage {
+    enum Back: Equatable { case web, close }
+
+    static func back(currentPath: String?, startPath: String, webCanGoBack: Bool) -> Back {
+        guard webCanGoBack, let currentPath else { return .close }
+        return trimmed(currentPath) == trimmed(startPath) ? .close : .web
+    }
+
+    private static func trimmed(_ path: String) -> String {
+        let decoded = path.removingPercentEncoding ?? path
+        return decoded.count > 1 && decoded.hasSuffix("/") ? String(decoded.dropLast()) : decoded
+    }
+}

@@ -314,6 +314,14 @@ enum DrScreen: Equatable {
         }
     }
 
+    /// The native screen that owns a page of the site, if any (a universal link opens there).
+    static func owner(of path: String) -> DrScreen? {
+        [DrScreen.articles, .library, .listen, .contact, .card].first { screen in
+            let roots = screen == .library ? ["/publications", "/research"] : [screen.webPath]
+            return roots.contains { path == $0 || path.hasPrefix($0 + "/") }
+        }
+    }
+
     /// Pages of the site this screen owns (a path asked for from outside opens in the screen that owns it).
     func owns(_ path: String) -> Bool {
         switch self {
@@ -530,9 +538,7 @@ struct DrToolbar: ToolbarContent {
                 Button { openWeb() } label: { Label("افتح هذه الشاشة في الويب", systemImage: "safari") }
             } label: { Image(systemName: "ellipsis.circle") }
                 .accessibilityLabel("المزيد من الخيارات")
-        }
-        ShellRailSpacer()
-        ToolbarItemGroup(placement: .primaryAction) {
+            // One group, as in الجدول: on iPhone Duo closed it is the single capsule at the top of the side bar.
             ShellRailButtons()
         }
     }

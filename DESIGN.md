@@ -146,7 +146,7 @@
 `blur(26px) saturate(1.15)`.
 
 **الشريط السفلي `nav.bottom-tabs`** (`src/components/BottomTabs.tsx`، الأنماط في
-`src/polish.css:121-135`): هاتف فقط (`md:hidden`)، خمسة تبويبات (الرئيسية،
+`src/polish.css:121-135`): هاتف فقط (يُخفى من 768px في `polish.css`)، خمسة تبويبات (الرئيسية،
 المقالات، الكتب، استمع، بحث). زجاج: `rgb(var(--c-canvas) / .78)` مع
 `blur(20px) saturate(1.6)` وحدّ علويّ `hair`، `z-index: 220`، حشوة سفلية
 `calc(.35rem + env(safe-area-inset-bottom))`. التبويب: ارتفاع أدنى `2.9rem`، خطّ

@@ -137,6 +137,8 @@ main h3 { text-wrap: balance; }
 .bottom-tabs .lg-tab:focus-visible { outline: 2px solid rgb(var(--c-accent)); outline-offset: 2px; }
 /* القائمة الكاملة نافذة مشروطة: لا يغطي الشريط أسفلها (حجز موعد و«المظهر» وروابط التواصل). */
 html:has(#site-menu-dialog) .bottom-tabs { display: none; }
+/* الشريط للجوال وحده. `md:hidden` على العنصر لا يكفي: قاعدة `.bottom-tabs` أعلاه تُحمَّل بعد أدوات Tailwind فتغلبها. */
+@media (min-width: 768px) { .bottom-tabs { display: none; } }
 @media (max-width: 767.98px) {
   html.has-tabbar body { padding-bottom: calc(76px + env(safe-area-inset-bottom)); } /* الشريط 60px + فجوة 8px + نَفَس */
   /* الأزرار العائمة والمشغّل ترتفع فوق الشريط ولا تغطّي المحتوى ولا بعضها */

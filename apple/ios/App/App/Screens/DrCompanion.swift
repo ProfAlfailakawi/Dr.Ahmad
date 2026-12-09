@@ -34,13 +34,27 @@ final class DrCompanion {
         if signature != lastSignature {
             lastSignature = signature
             DrShared.writeBriefing(b)
-            // The share extension's search («ابحث في أرشيف د. أحمد») reads this public reading, cut down.
-            if let index = DrShareLogic.encodeIndex(s) { DrShared.writeData(index, account: DrShared.indexAccount) }
+            // The share extension's search («ابحث في أرشيف د. أحمد») reads this public reading, cut down (off the main actor).
+            Task.detached(priority: .utility) {
+                if let index = DrShareLogic.encodeIndex(s) { DrShared.writeData(index, account: DrShared.indexAccount) }
+            }
             WidgetCenter.shared.reloadAllTimelines()
             indexSpotlight(s)
             // The «افتح/اقرأ …» phrases name the library's pieces: Siri learns the new set.
             DrShortcuts.updateAppShortcutParameters()
         }
+    }
+
+    // MARK: What the share sheet left
+
+    /// The app came to the front: pieces saved from the share sheet join «للقراءة لاحقاً», and a message drafted there
+    /// waits in the contact form, which opens once so the person can read it and press send himself.
+    func takeShareDrops() {
+        DrLaterStore.shared.collectDrops()
+        guard let data = DrShared.drops().first(where: { $0.account == DrShared.contactDropAccount })?.data else { return }
+        DrShared.removeDrop(account: DrShared.contactDropAccount)
+        guard let words = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines), !words.isEmpty else { return }
+        open(.contact(String(words.prefix(DrShared.textLimit))))
     }
 
     // MARK: Links

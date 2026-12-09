@@ -119,17 +119,34 @@ enum DrShareLogic {
     /// The public reading cut down for the shared keychain item: titles and the searched words, short excerpts, no
     /// episodes, no files. The same content for everybody; nothing about the person.
     static let excerptLimit = 160
+    /// The keychain item stays small: at most this many pieces and this many bytes, whichever is smaller.
+    static let indexMaxItems = 1500
+    static let indexMaxBytes = 300_000
 
-    static func slim(_ s: DrSnapshot) -> DrSnapshot {
+    /// Books and papers first (few, and not dated), then the newest articles, up to `maxItems` in all.
+    static func slim(_ s: DrSnapshot, maxItems: Int = indexMaxItems) -> DrSnapshot {
         func cut(_ text: String) -> String { text.count > excerptLimit ? String(text.prefix(excerptLimit)) : text }
+        let cap = max(0, maxItems)
+        let books = Array(s.books.prefix(cap))
+        let papers = Array(s.papers.prefix(cap - books.count))
+        let articles = s.articles.sorted { $0.d != $1.d ? $0.d > $1.d : $0.t < $1.t }.prefix(cap - books.count - papers.count)
         return DrSnapshot(
             v: s.v, at: s.at,
-            articles: s.articles.map { DrArticle(s: $0.s, t: $0.t, d: $0.d, dt: $0.dt, c: $0.c, e: cut($0.e)) },
-            books: s.books.map { DrBook(s: $0.s, t: $0.t, y: $0.y, co: $0.co, desc: cut($0.desc)) },
-            papers: s.papers.map { DrPaper(s: $0.s, t: $0.t, ar: $0.ar, y: $0.y, meta: cut($0.meta), j: $0.j, co: $0.co, st: $0.st) })
+            articles: articles.map { DrArticle(s: $0.s, t: $0.t, d: $0.d, dt: $0.dt, c: $0.c, e: cut($0.e)) },
+            books: books.map { DrBook(s: $0.s, t: $0.t, y: $0.y, co: $0.co, desc: cut($0.desc)) },
+            papers: papers.map { DrPaper(s: $0.s, t: $0.t, ar: $0.ar, y: $0.y, meta: cut($0.meta), j: $0.j, co: $0.co, st: $0.st) })
     }
 
-    static func encodeIndex(_ s: DrSnapshot) -> Data? { try? JSONEncoder().encode(slim(s)) }
+    /// The slim reading within both caps: fewer (older) pieces until it fits. Nil when nothing fits.
+    static func encodeIndex(_ s: DrSnapshot, maxItems: Int = indexMaxItems, maxBytes: Int = indexMaxBytes) -> Data? {
+        var cap = maxItems
+        while cap > 0 {
+            guard let data = try? JSONEncoder().encode(slim(s, maxItems: cap)) else { return nil }
+            if data.count <= maxBytes { return data }
+            cap = cap * 3 / 4
+        }
+        return nil
+    }
 
     static func decodeIndex(_ data: Data?) -> DrSnapshot? {
         guard let data, let text = String(data: data, encoding: .utf8) else { return nil }
@@ -171,6 +188,17 @@ enum DrLater {
     }
 
     static func encode(_ list: [DrLaterItem]) -> Data? { try? JSONEncoder().encode(list) }
+
+    /// One piece the extension left as its own keychain item (nil when damaged or not a piece).
+    static func decodeItem(_ data: Data) -> DrLaterItem? {
+        guard let item = try? JSONDecoder().decode(DrLaterItem.self, from: data), let kind = item.libraryKind, kind != .episode else { return nil }
+        return item
+    }
+
+    /// The pieces the extension left, joined to the app's list in the order they were saved (the newest ends on top).
+    static func merge(_ drops: [DrLaterItem], into list: [DrLaterItem]) -> [DrLaterItem] {
+        drops.sorted { $0.at < $1.at }.reduce(list) { add($1, to: $0) }
+    }
 
     /// The title a saved piece shows: the reading's own when the app knows the piece, else what was saved with it.
     static func title(of item: DrLaterItem, in s: DrSnapshot) -> String {

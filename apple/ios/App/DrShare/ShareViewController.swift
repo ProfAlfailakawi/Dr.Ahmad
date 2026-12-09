@@ -4,12 +4,12 @@ import UniformTypeIdentifiers
 
 // MARK: - «د. أحمد الفيلكاوي» in the share sheet
 //
-// Text or one link, shared from any app:
-//  • a page of the site that is an article, a book or a paper → «افتح في التطبيق» / «احفظ للقراءة لاحقاً»;
-//  • anything else → «ابحث في أرشيف د. أحمد» (the public reading the app left in the shared keychain group) and
-//    «راسل د. أحمد بهذا» (the app's contact form opens with the words in it; the person sends it himself).
-// Nothing is sent from here, nothing is spoken, no network. No App Group: the app and this extension share only the
-// keychain access group the widget already uses.
+// Text or one link, shared from any app. The extension never opens the app and never sends anything:
+//  • a page of the site that is an article, a book or a paper → «احفظ للقراءة لاحقاً»;
+//  • anything else → «ابحث في أرشيف د. أحمد» (results shown here; a tap saves the piece for later or copies its link),
+//    and «راسل د. أحمد بهذا» (the words wait as a draft; the app's contact form shows them the next time it opens,
+//    and the person sends the message from there himself).
+// What it leaves for the app are separate keychain items in the group the widget already uses (no App Group, no network).
 
 final class ShareViewController: UIViewController {
     private let model = ShareModel()
@@ -17,7 +17,6 @@ final class ShareViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         model.close = { [weak self] in self?.extensionContext?.completeRequest(returningItems: nil) }
-        model.openApp = { [weak self] url in self?.openApp(url) }
         let host = UIHostingController(rootView: ShareSheet(model: model).environment(\.layoutDirection, .rightToLeft))
         addChild(host)
         host.view.translatesAutoresizingMaskIntoConstraints = false
@@ -32,33 +31,6 @@ final class ShareViewController: UIViewController {
         let items = (extensionContext?.inputItems as? [NSExtensionItem]) ?? []
         Task { await model.load(items) }
     }
-
-    /// The app opens on its own `drahmad://` link. The documented call first; a share extension is not always allowed it,
-    /// so the app object is then asked through the responder chain (the person pressed the button: nothing opens by itself).
-    private func openApp(_ url: URL) {
-        guard url.scheme == DrShared.scheme else { return }
-        extensionContext?.open(url) { [weak self] opened in
-            DispatchQueue.main.async {
-                guard let self else { return }
-                if !opened { self.openThroughResponders(url) }
-                self.extensionContext?.completeRequest(returningItems: nil)
-            }
-        }
-    }
-
-    private func openThroughResponders(_ url: URL) {
-        typealias OpenURL = @convention(c) (AnyObject, Selector, NSURL, NSDictionary, AnyObject?) -> Void
-        let selector = NSSelectorFromString("openURL:options:completionHandler:")
-        var responder: UIResponder? = self
-        while let current = responder {
-            if let app = current as? UIApplication, app.responds(to: selector) {
-                let open = unsafeBitCast(app.method(for: selector), to: OpenURL.self)
-                open(app, selector, url as NSURL, NSDictionary(), nil)
-                return
-            }
-            responder = current.next
-        }
-    }
 }
 
 // MARK: - What was shared, and what the person can do with it
@@ -69,12 +41,18 @@ final class ShareModel: ObservableObject {
     @Published private(set) var loaded = false
     @Published var query = "" { didSet { if query != oldValue { runSearch() } } }
     @Published private(set) var results: [DrLibraryItem] = []
-    @Published private(set) var saved = false
+    /// Ids («article:<slug>») saved in this sheet.
+    @Published private(set) var saved: Set<String> = []
+    @Published private(set) var copied: String?
+    @Published private(set) var drafted = false
+    @Published private(set) var failed = false
     /// Nil when the app was never opened on this device (nothing to search yet).
-    private(set) var index: DrSnapshot?
+    @Published private(set) var index: DrSnapshot?
+    private(set) var sharedLink: URL?
 
     var close: () -> Void = {}
-    var openApp: (URL) -> Void = { _ in }
+
+    static let savedLine = "حُفظ — تجده في التطبيق ضمن «للقراءة لاحقاً»."
 
     func load(_ items: [NSExtensionItem]) async {
         var text = ""
@@ -96,14 +74,15 @@ final class ShareModel: ObservableObject {
         }
         text = String(text.prefix(DrShareLogic.textLimit * 2))
         input = DrShareLogic.classify(text: text, url: link)
-        index = DrShareLogic.decodeIndex(DrShared.readData(account: DrShared.indexAccount))
-        if case .text(let words)? = input { query = DrShareLogic.searchQuery(from: words) }
         sharedLink = link
+        // The reading is read and decoded off the main actor (up to ~300 KB).
+        index = await Task.detached(priority: .userInitiated) {
+            DrShareLogic.decodeIndex(DrShared.readData(account: DrShared.indexAccount))
+        }.value
+        if case .text(let words)? = input { query = DrShareLogic.searchQuery(from: words) }
         loaded = true
         runSearch()
     }
-
-    private(set) var sharedLink: URL?
 
     private func runSearch() {
         guard let index, !query.trimmingCharacters(in: .whitespaces).isEmpty else { results = []; return }
@@ -116,21 +95,26 @@ final class ShareModel: ObservableObject {
         return DrCatalog.lookup([kind.rawValue + ":" + slug], in: index).first?.title
     }
 
-    func open(kind: DrLibraryItem.Kind, slug: String) {
-        openApp(DrShared.url(piece: kind.rawValue, slug: slug))
-    }
-
+    /// One keychain item per save (never a read-modify-write): the app joins it to its list when it next comes up.
     func save(kind: DrLibraryItem.Kind, slug: String) {
         let item = DrLaterItem(kind: kind.rawValue, slug: slug, title: title(kind: kind, slug: slug) ?? "", at: Date().timeIntervalSince1970)
-        let list = DrLater.add(item, to: DrLater.decode(DrShared.readData(account: DrShared.laterAccount)))
-        if let data = DrLater.encode(list), DrShared.writeData(data, account: DrShared.laterAccount) { saved = true }
+        guard DrLater.add(item, to: []).count == 1, let data = try? JSONEncoder().encode(item),
+              DrShared.drop(data, account: DrShared.laterDropPrefix + UUID().uuidString) else { failed = true; return }
+        saved.insert(item.id)
     }
 
-    func contact() {
+    func copyLink(_ item: DrLibraryItem) {
+        guard let url = URL(string: DrCatalog.sitePath(item), relativeTo: URL(string: "https://dr-alfailakawi.com"))?.absoluteURL else { return }
+        UIPasteboard.general.url = url
+        copied = item.id
+    }
+
+    /// The draft waits for the app (one item, the newest draft wins); the app's contact form shows it next time.
+    func draftContact() {
         guard case .text(let words)? = input else { return }
         let message = DrShareLogic.contactMessage(text: words, url: sharedLink)
-        guard !message.isEmpty else { return }
-        openApp(DrShared.url(contact: message))
+        guard !message.isEmpty, DrShared.drop(Data(message.utf8), account: DrShared.contactDropAccount) else { failed = true; return }
+        drafted = true
     }
 }
 
@@ -161,7 +145,8 @@ struct ShareSheet: View {
             }
             .navigationTitle("د. أحمد الفيلكاوي")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("إغلاق") { model.close() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("تم") { model.close() } } }
+            .alert("تعذّر الحفظ على هذا الجهاز.", isPresented: .constant(model.failed)) { Button("حسناً") { model.close() } }
         }
         .tint(ShareInk.accent)
     }
@@ -177,24 +162,19 @@ struct ShareSheet: View {
             Section {
                 Label {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(model.title(kind: kind, slug: slug) ?? url.absoluteString)
-                            .font(.headline).lineLimit(3)
+                        Text(model.title(kind: kind, slug: slug) ?? url.absoluteString).font(.headline).lineLimit(3)
                         Text(kindWord(kind) + " من موقع د. أحمد الفيلكاوي").font(.footnote).foregroundStyle(.secondary)
                     }
                 } icon: { Image(systemName: DrLibraryItem.symbol(kind)).foregroundStyle(ShareInk.accent) }
             }
             Section {
-                Button { model.open(kind: kind, slug: slug) } label: {
-                    Label("افتح في التطبيق", systemImage: "arrow.up.forward.app")
-                }
-                if model.saved {
-                    Label("حُفظ في «للقراءة لاحقاً»", systemImage: "bookmark.fill").foregroundStyle(.secondary)
-                    Button { model.openApp(DrShared.laterURL) } label: { Label("افتح القائمة في التطبيق", systemImage: "list.bullet") }
+                if model.saved.contains(kind.rawValue + ":" + slug) {
+                    Label(ShareModel.savedLine, systemImage: "bookmark.fill").foregroundStyle(.secondary)
                 } else {
                     Button { model.save(kind: kind, slug: slug) } label: { Label("احفظ للقراءة لاحقاً", systemImage: "bookmark") }
                 }
             } footer: {
-                Text("القائمة على جهازك وحده، وتجدها في «المقالات» عند زر الحفظ.")
+                Text("القائمة على جهازك وحده، في «المقالات» عند زر الحفظ.")
             }
         }
     }
@@ -213,31 +193,42 @@ struct ShareSheet: View {
                     .autocorrectionDisabled()
                 if model.index == nil {
                     Text("افتح التطبيق مرة واحدة ليجهّز الأرشيف للبحث من هنا.").font(.footnote).foregroundStyle(.secondary)
-                    Button { model.openApp(DrShared.url(search: model.query)) } label: {
-                        Label("ابحث في التطبيق", systemImage: "magnifyingglass")
-                    }
-                    .disabled(model.query.trimmingCharacters(in: .whitespaces).isEmpty)
                 } else if model.results.isEmpty {
                     Text(model.query.isEmpty ? "اكتب كلمة للبحث." : "لا نتائج مطابقة. جرّب كلمة أخرى.").font(.footnote).foregroundStyle(.secondary)
                 } else {
-                    ForEach(model.results) { item in
-                        Button { model.open(kind: item.kind, slug: item.slug) } label: {
-                            Label {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(item.title).foregroundStyle(.primary).lineLimit(2)
-                                    Text(item.subtitle).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
-                                }
-                            } icon: { Image(systemName: DrLibraryItem.symbol(item.kind)) }
-                        }
-                    }
+                    ForEach(model.results) { item in result(item) }
                 }
-            } header: { Text("ابحث في أرشيف د. أحمد") }
+            } header: { Text("ابحث في أرشيف د. أحمد") } footer: {
+                if model.index != nil && !model.results.isEmpty { Text("اضغط نتيجة لحفظها للقراءة لاحقاً، أو اضغط مطوّلاً لنسخ رابطها.") }
+            }
 
             Section {
-                Button { model.contact() } label: { Label("راسل د. أحمد بهذا", systemImage: "envelope") }
+                if model.drafted {
+                    Label("حُفظت المسودة. افتح التطبيق: يظهر نموذج التواصل والنص فيه، وترسله أنت من هناك.", systemImage: "checkmark.circle")
+                        .foregroundStyle(.secondary)
+                } else {
+                    Button { model.draftContact() } label: { Label("راسل د. أحمد بهذا", systemImage: "envelope") }
+                }
             } footer: {
-                Text("يفتح نموذج التواصل في التطبيق والنص فيه. لا يُرسل شيء حتى تضغط «إرسال» بنفسك.")
+                Text("لا يُرسل شيء من هنا. تُحفظ الرسالة مسودةً في نموذج التواصل داخل التطبيق، وترسلها أنت بنفسك.")
             }
+        }
+    }
+
+    private func result(_ item: DrLibraryItem) -> some View {
+        let isSaved = model.saved.contains(item.id)
+        return Button { if !isSaved { model.save(kind: item.kind, slug: item.slug) } } label: {
+            Label {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.title).foregroundStyle(.primary).lineLimit(2)
+                    Text(isSaved ? ShareModel.savedLine : model.copied == item.id ? "نُسخ الرابط." : (item.kind == .article ? "مقال" + (item.subtitle.isEmpty ? "" : " · " + item.subtitle) : item.subtitle))
+                        .font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                }
+            } icon: { Image(systemName: isSaved ? "bookmark.fill" : DrLibraryItem.symbol(item.kind)) }
+        }
+        .contextMenu {
+            Button { model.save(kind: item.kind, slug: item.slug) } label: { Label("احفظ للقراءة لاحقاً", systemImage: "bookmark") }
+            Button { model.copyLink(item) } label: { Label("انسخ الرابط", systemImage: "link") }
         }
     }
 

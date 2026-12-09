@@ -57,11 +57,35 @@ final class DrShareTests: XCTestCase {
     func testIndexRoundTripIsSlim() throws {
         let data = try XCTUnwrap(DrShareLogic.encodeIndex(snap))
         let back = try XCTUnwrap(DrShareLogic.decodeIndex(data))
-        XCTAssertEqual(back.articles.map(\.s), snap.articles.map(\.s))
+        XCTAssertEqual(back.articles.map(\.s), ["exam-goal", "ai-classroom"])  // newest first
         XCTAssertEqual(back.books.first?.desc.count, DrShareLogic.excerptLimit)
         XCTAssertTrue(back.listen.isEmpty)
         XCTAssertNil(DrShareLogic.decodeIndex(Data("nope".utf8)))
         XCTAssertNil(DrShareLogic.decodeIndex(nil))
+    }
+
+    func testIndexIsCappedNewestFirst() throws {
+        let many = DrSnapshot(articles: (0..<3000).map { DrArticle(s: "a\($0)", t: "عنوان \($0)", d: String(format: "2026-01-%04d", $0), e: String(repeating: "ك", count: 300)) },
+                              books: [DrBook(s: "b", t: "كتاب")])
+        let data = try XCTUnwrap(DrShareLogic.encodeIndex(many))
+        XCTAssertLessThanOrEqual(data.count, DrShareLogic.indexMaxBytes)
+        let back = try XCTUnwrap(DrShareLogic.decodeIndex(data))
+        XCTAssertLessThanOrEqual(back.articles.count + back.books.count + back.papers.count, DrShareLogic.indexMaxItems)
+        XCTAssertEqual(back.books.map(\.s), ["b"])
+        XCTAssertEqual(back.articles.first?.s, "a2999")
+        let small = try XCTUnwrap(DrShareLogic.decodeIndex(DrShareLogic.encodeIndex(many, maxItems: 10)))
+        XCTAssertEqual(small.articles.count + small.books.count, 10)
+        XCTAssertNil(DrShareLogic.encodeIndex(many, maxBytes: 10))
+    }
+
+    func testDropsMergeInSaveOrder() throws {
+        let one = DrLaterItem(kind: "article", slug: "x", title: "س", at: 5)
+        XCTAssertEqual(DrLater.decodeItem(try JSONEncoder().encode(one)), one)
+        XCTAssertNil(DrLater.decodeItem(Data(#"{"kind":"episode","slug":"e","title":"","at":0}"#.utf8)))
+        XCTAssertNil(DrLater.decodeItem(Data("x".utf8)))
+        let list = [DrLaterItem(kind: "book", slug: "b", title: "", at: 1)]
+        let merged = DrLater.merge([DrLaterItem(kind: "paper", slug: "p", title: "", at: 9), one], into: list)
+        XCTAssertEqual(merged.map(\.id), ["paper:p", "article:x", "book:b"])
     }
 
     // MARK: Contact

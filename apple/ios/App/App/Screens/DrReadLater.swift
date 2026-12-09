@@ -49,9 +49,21 @@ final class DrLaterStore: ObservableObject {
         return (r as? Bool) ?? ((r as? NSNumber)?.boolValue ?? false)
     }
 
+    /// The pieces the extension left (one keychain item each) join the app's own list; each item goes once taken.
+    /// Only the app writes the list, so the app and the extension never overwrite each other.
+    func collectDrops() {
+        let drops = DrShared.drops().filter { $0.account.hasPrefix(DrShared.laterDropPrefix) }
+        guard !drops.isEmpty else { return }
+        let items = drops.compactMap { DrLater.decodeItem($0.data) }
+        let list = DrLater.merge(items, into: pending)
+        guard items.isEmpty || DrLater.encode(list).map({ DrShared.writeData($0, account: DrShared.laterAccount) }) == true else { return }
+        for d in drops { DrShared.removeDrop(account: d.account) }
+    }
+
     /// Articles saved from the share sheet join the page's own list (so «مساحتي» on the site shows them too).
     /// An article stays in the keychain item until the page took it.
     func drain() async {
+        collectDrops()
         let list = pending
         guard list.contains(where: { $0.libraryKind == .article }) else { return }
         var left = list

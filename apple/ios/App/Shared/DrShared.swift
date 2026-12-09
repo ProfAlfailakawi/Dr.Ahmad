@@ -101,14 +101,46 @@ enum DrShared {
     /// the pieces saved for later (written by the extension, read and emptied by the app).
     static let indexAccount = "share-index"
     static let laterAccount = "read-later"
+    /// What the extension leaves for the app, one keychain item per action (never a read-modify-write, so the app and
+    /// the extension can never overwrite each other): `later.<uuid>` = one saved piece, `contact` = the message draft.
+    /// Only the app reads and deletes these.
+    static let dropService = "com.dralfailakawi.library.shared.drop"
+    static let contactDropAccount = "contact"
+    static let laterDropPrefix = "later."
 
-    private static func query(_ account: String = account) -> [String: Any] {
+    private static func query(_ account: String = account, service: String = service) -> [String: Any] {
         var q: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
                                 kSecAttrService as String: service,
                                 kSecAttrAccount as String: account]
         if let g = accessGroup { q[kSecAttrAccessGroup as String] = g }
         return q
     }
+
+    /// Leaves one item for the app (replacing an item of the same account, which only `contact` reuses).
+    @discardableResult
+    static func drop(_ data: Data, account: String) -> Bool {
+        SecItemDelete(query(account, service: dropService) as CFDictionary)
+        var add = query(account, service: dropService)
+        add[kSecValueData as String] = data
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
+    }
+
+    /// Every item the extension left, by account (the app reads them, then deletes each one it took).
+    static func drops() -> [(account: String, data: Data)] {
+        var q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: dropService,
+                                kSecMatchLimit as String: kSecMatchLimitAll, kSecReturnAttributes as String: true,
+                                kSecReturnData as String: true]
+        if let g = accessGroup { q[kSecAttrAccessGroup as String] = g }
+        var out: AnyObject?
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let list = out as? [[String: Any]] else { return [] }
+        return list.compactMap { item in
+            guard let account = item[kSecAttrAccount as String] as? String, let data = item[kSecValueData as String] as? Data else { return nil }
+            return (account, data)
+        }
+    }
+
+    static func removeDrop(account: String) { SecItemDelete(query(account, service: dropService) as CFDictionary) }
 
     static func readData(account: String) -> Data? {
         var q = query(account)

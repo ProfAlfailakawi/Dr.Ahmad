@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
+import { EventEmitter } from 'node:events'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { openDatabase } from './db.mjs'
 import { buildContentIndex, latestAudioContent, searchContent } from './content-index.mjs'
 import { classifyIntent, classifyIntentWithLearning, confirmPendingLearning, handleIncoming, recordUnresolvedLearning, setSuppression, shouldRespondToMessage } from './intent-engine.mjs'
-import { MockTransport, canonicalChatJid, hasMediaPayload, resolveSelfJid } from './transport.mjs'
+import { MockTransport, canonicalChatJid, createWhatsAppTransport, hasMediaPayload, resolveSelfJid } from './transport.mjs'
 import { createAgent } from './agent.mjs'
 import { quoteCardPayload } from './quote-card.mjs'
 import { runCostAudit } from './cost-audit.mjs'
@@ -355,6 +356,73 @@ export async function runSelfTest(root) {
   assert.equal(hasMediaPayload({ viewOnceMessage: {} }), true, '★ ورسالة المرّة الواحدة كذلك')
   assert.equal(hasMediaPayload({ conversation: 'موقع د. أحمد' }), false, 'والنصّ المحض يبقى نصّاً')
   assert.equal(hasMediaPayload({ extendedTextMessage: { text: 'مرحبا' }, messageContextInfo: {} }), false, 'والنصّ المقتبس نصٌّ أيضاً')
+
+  /* ★ فكُّ الارتباط (401): مكتبةٌ وهمية بلا شبكة — تُمسح الجلسة الميتة ويُجدول اقترانٌ جديد */
+  {
+    const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+    const authDb = openDatabase(':memory:', { cryptoOptions: { allowEphemeral: true } })
+    const sockets = []
+    const fakeBaileys = {
+      default: (config) => { const socket = { config, ev: new EventEmitter(), end() {} }; sockets.push(socket); return socket },
+      initAuthCreds: () => ({ fresh: true }),
+      fetchLatestBaileysVersion: async () => ({ version: [2, 3000, 7], isLatest: true }),
+    }
+    const authRows = () => authDb.get('SELECT COUNT(*) AS c FROM whatsapp_auth').c
+    const closeWith = (socket, statusCode) => socket.ev.emit('connection.update', { connection: 'close', lastDisconnect: { error: { output: { statusCode } } } })
+    authDb.saveAuth('creds', 'main', JSON.stringify({ me: { id: '96500000000:3@s.whatsapp.net' }, registered: true }))
+    authDb.saveAuth('keys:session', 'old', JSON.stringify({ dead: true }))
+    const live = await createWhatsAppTransport({ db: authDb, baileysModule: fakeBaileys, relinkDelayMs: 5 })
+    const loggedOut = []
+    live.events.on('logged-out', (payload) => loggedOut.push(payload))
+    await live.connect()
+    assert.deepEqual(sockets[0].config.version, [2, 3000, 7], '★ يتصل بأحدث إصدارٍ لواتساب ويب حين يتيسّر')
+    closeWith(sockets[0], 401)
+    assert.equal(authRows(), 0, '★ فكُّ الارتباط يمحو الجلسة الميتة')
+    assert.equal(authDb.state().status, 'pairing', '★ ويعود إلى الاقتران لا إلى «مفصول»')
+    assert.match(authDb.state().last_error || '', /فصل جهاز الوكيل/u)
+    assert.deepEqual(loggedOut, [{ code: 401 }], '★ ويُعلن الحدث لتنبيه الدكتور')
+    assert.ok(authDb.get("SELECT id FROM audit_log WHERE action='whatsapp-logged-out'"), 'ويُسجَّل في التدقيق')
+    await pause(40)
+    assert.equal(sockets.length, 2, '★ ويُجدول اتصالاً جديداً يطلب QR')
+    assert.equal(sockets[1].config.auth.creds.fresh, true, '★ ببيانات اعتمادٍ جديدة لا بالميتة')
+    await sockets[0].config.auth.keys.set({ session: { late: { stale: true } } })
+    assert.equal(authRows(), 0, '★ وكتابة المقبس القديم المتأخرة تُهمَل')
+    sockets[1].config.auth.creds.me = { id: '96500000000:4@s.whatsapp.net' }
+    sockets[1].ev.emit('creds.update', {})
+    assert.equal(authRows(), 1, 'والمقبس الجديد يحفظ جلسته')
+    await live.disconnect()
+    closeWith(sockets[1], 401)
+    assert.equal(authDb.state().status, 'disconnected', 'الإيقاف اليدوي يبقى كما كان')
+    assert.equal(authRows(), 1, '★ والإيقاف اليدوي لا يمسح الجلسة')
+    await pause(40)
+    assert.equal(sockets.length, 2, 'ولا يعيد الاتصال بعد الإيقاف اليدوي')
+
+    authDb.deleteAuth()
+    const offline = { ...fakeBaileys, fetchLatestBaileysVersion: async () => ({ version: [2, 3000, 1], isLatest: false, error: new Error('offline') }) }
+    const unpaired = await createWhatsAppTransport({ db: authDb, baileysModule: offline, relinkDelayMs: 5 })
+    await unpaired.connect()
+    assert.equal(sockets[2].config.version, undefined, '★ وإن تعذّر جلب الإصدار فالمضمَّن في المكتبة')
+    authDb.setState({ status: 'pairing', qr: 'expired-qr' })
+    closeWith(sockets[2], 401)
+    assert.equal(authRows(), 0, '★ و401 بلا جلسةٍ مسجّلة لا يُدخل حلقة مسحٍ')
+    assert.equal(authDb.state().status, 'pairing', '★ وانتهاء نافذة الرمز يبقيه في الاقتران')
+    assert.equal(authDb.state().qr, null, '★ ويمحو الرمز المنتهي فلا يُمسح رمزٌ ميت')
+    await pause(40)
+    assert.equal(sockets.length, 4, 'ويفتح النافذة التالية')
+    closeWith(sockets[3], 408)
+    await pause(40)
+    assert.equal(sockets.length, 5, 'ثم الثالثة')
+    closeWith(sockets[4], 408)
+    await pause(40)
+    assert.equal(authDb.state().status, 'needs-link', '★ وبعد ثلاث نوافذ بلا مسح يسكت')
+    assert.equal(sockets.length, 5, '★ ولا يولّد رموزاً لا يراها أحد')
+    assert.equal(unpaired.wake(), true, '★ وفتح اللوحة يوقظه')
+    await pause(40)
+    assert.equal(sockets.length, 6, 'بنافذة رموزٍ جديدة')
+    assert.equal(unpaired.wake(), false, 'ولا يوقظه مرتين')
+    await unpaired.disconnect()
+    authDb.close()
+  }
 
   const first = db.get('SELECT * FROM content_items LIMIT 1')
   assert.ok(quoteCardPayload(first))

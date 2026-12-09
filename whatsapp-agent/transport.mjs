@@ -99,9 +99,19 @@ export class MockTransport extends EventEmitter {
   async logout() { await this.disconnect() }
 }
 
-export async function createWhatsAppTransport({ db, onMessage, onContacts, onQr, onPairingCode, maxReconnects = 4 } = {}) {
-  let baileys
-  try { baileys = await import('@whiskeysockets/baileys') } catch (initialError) {
+/* رموز إغلاقٍ تعني أن واتساب فكّ ارتباط الجهاز: loggedOut وforbidden وmultideviceMismatch */
+const UNLINKED_CODES = new Set([401, 403, 411])
+const RESTART_REQUIRED_CODE = 515
+const VERSION_TIMEOUT_MS = 8000
+const VERSION_RETRY_MS = 30 * 60 * 1000
+/* نوافذ رموز الربط قبل السكون: كل نافذة نحو دقيقتين ونصف (رمزٌ لستين ثانية ثم
+   رموزٌ لعشرين). بعدها لا نولّد رموزاً لا يراها أحد؛ فتحُ اللوحة يوقظ نافذة جديدة. */
+const LINK_WINDOWS = 3
+
+/* baileysModule وrelinkDelayMs للاختبار وحده: مكتبةٌ وهمية ومهلةٌ قصيرة */
+export async function createWhatsAppTransport({ db, onMessage, onContacts, onQr, onPairingCode, maxReconnects = 4, baileysModule = null, relinkDelayMs = 2000 } = {}) {
+  let baileys = baileysModule
+  if (!baileys) try { baileys = await import('@whiskeysockets/baileys') } catch (initialError) {
     /* شفاء ذاتي: استبدال مجلد المشروع بنسخة جديدة يمحو node_modules فيدخل
        البوت حلقة انهيار صامتة (هذا ما أوقفه فعلاً في ٢٠٢٦-٠٧-٢٢). نحاول
        تثبيت الاعتماديات مرة واحدة من قفل الحزم نفسه ثم نعيد الاستيراد. */
@@ -142,42 +152,92 @@ export async function createWhatsAppTransport({ db, onMessage, onContacts, onQr,
   let qrcodeTerminal = null
   try { qrcodeTerminal = (await import('qrcode-terminal')).default || (await import('qrcode-terminal')) } catch { /* optional terminal renderer */ }
 
+  /* حقبة الجلسة: بعد فكّ الارتباط يُهمَل ما يكتبه المقبس القديم متأخراً،
+     كي لا تعود مفاتيح جلسةٍ ميتة إلى الجدول بعد مسحه. */
+  let authEpoch = 0
+  const makeKeys = (epoch) => ({
+    get: async (type, ids) => {
+      const result = {}
+      for (const id of ids) {
+        const value = db.loadAuth(`keys:${type}`, id)
+        result[id] = value ? decode(value) : undefined
+      }
+      return result
+    },
+    set: async (data) => {
+      if (epoch !== authEpoch) return
+      for (const [type, values] of Object.entries(data)) for (const [id, value] of Object.entries(values)) {
+        if (value == null) db.run('DELETE FROM whatsapp_auth WHERE kind=? AND name=?', `keys:${type}`, id)
+        else db.saveAuth(`keys:${type}`, id, encode(value))
+      }
+    },
+  })
   const authState = {
     creds: db.loadAuth('creds', 'main') ? decode(db.loadAuth('creds', 'main')) : baileys.initAuthCreds(),
-    keys: {
-      get: async (type, ids) => {
-        const result = {}
-        for (const id of ids) {
-          const value = db.loadAuth(`keys:${type}`, id)
-          result[id] = value ? decode(value) : undefined
-        }
-        return result
-      },
-      set: async (data) => {
-        for (const [type, values] of Object.entries(data)) for (const [id, value] of Object.entries(values)) {
-          if (value == null) db.run('DELETE FROM whatsapp_auth WHERE kind=? AND name=?', `keys:${type}`, id)
-          else db.saveAuth(`keys:${type}`, id, encode(value))
-        }
-      },
-    },
+    keys: makeKeys(authEpoch),
+  }
+  let restartRequiredAt = 0
+  let linkWindowsLeft = LINK_WINDOWS
+  let linkIdle = false
+
+  /* رقم إصدار واتساب ويب: المضمَّن في المكتبة يشيخ فيرفضه الخادم. نجلب الأحدث
+     مرة للعملية، ونعود بصمت إلى المضمَّن إن تعذّر الجلب. */
+  let latestVersion = null
+  let versionFailedAt = 0
+  const resolveVersion = async () => {
+    if (latestVersion) return latestVersion
+    if (typeof baileys.fetchLatestBaileysVersion !== 'function' || Date.now() - versionFailedAt < VERSION_RETRY_MS) return null
+    let timer
+    try {
+      const result = await Promise.race([
+        baileys.fetchLatestBaileysVersion(),
+        new Promise((resolve) => { timer = setTimeout(() => resolve(null), VERSION_TIMEOUT_MS) }),
+      ])
+      const version = result?.isLatest && !result.error ? result.version : null
+      if (Array.isArray(version) && version.length === 3 && version.every(Number.isInteger)) return (latestVersion = version)
+    } catch { /* نكمل بالإصدار المضمَّن */ } finally { clearTimeout(timer) }
+    versionFailedAt = Date.now()
+    return null
   }
 
   const setStatus = (next, extra = {}) => { status = next; db.setState({ status: next, ...extra }); events.emit('status', { status: next, ...extra }) }
+
+  /* واتساب فكّ ارتباط الجهاز: كانت الجلسة الميتة تبقى فيُطرد بها كل إقلاعٍ
+     بلا QR إلى الأبد. نمحوها ونبدأ اقتراناً جديداً بلا socket.logout(). */
+  const relinkAfterLogout = (code, phoneNumber) => {
+    authEpoch += 1
+    db.deleteAuth()
+    authState.creds = baileys.initAuthCreds()
+    authState.keys = makeKeys(authEpoch)
+    reconnects = 0
+    linkWindowsLeft = LINK_WINDOWS
+    linkIdle = false
+    db.addAudit('whatsapp-logged-out', '', `code=${code}`)
+    setStatus('pairing', { qr: null, pairing_code: null, last_error: 'واتساب فصل جهاز الوكيل، فمُسحت جلسته القديمة. امسح رمز QR الجديد لإعادة الربط.' })
+    events.emit('logged-out', { code })
+    setTimeout(() => { if (!stopping) void connect({ phoneNumber }) }, relinkDelayMs)
+  }
+
   const connect = async ({ phoneNumber } = {}) => {
     stopping = false
     /* لا نمسح qr هنا: باييليز يُطلق connection.update مرّاتٍ متتابعة أثناء
        الاقتران، فكان كل تحديثٍ يمحو الرمز الذي حفظه سابقه — فيبقى الحقل فارغاً
        دائماً ولا تعرضه اللوحة أبداً. الرمز يُمحى عند الاتصال الناجح وحده. */
     setStatus(reconnects ? 'reconnecting' : 'pairing', { pairing_code: null })
+    const version = await resolveVersion()
+    if (stopping) return socket
+    const epoch = authEpoch
     socket = makeWASocket({
-      auth: authState,
+      ...(version ? { version } : {}),
+      /* كائن مستقل لكل مقبس، فلا يرى المقبس القديم مفاتيح الجلسة الجديدة */
+      auth: { creds: authState.creds, keys: authState.keys },
       printQRInTerminal: false,
       browser: ['Dr Ahmad WhatsApp Agent', 'Chrome', '1.0.0'],
       syncFullHistory: false,
       markOnlineOnConnect: false,
       generateHighQualityLinkPreview: false,
     })
-    socket.ev.on('creds.update', () => db.saveAuth('creds', 'main', encode(authState.creds)))
+    socket.ev.on('creds.update', () => { if (epoch === authEpoch) db.saveAuth('creds', 'main', encode(authState.creds)) })
     /* دفتر الأسماء: واتساب لا يسلّم قوائم البث لجهازٍ مرتبط، لكنه يزامن
        جهات الاتصال بأسمائها — ومنها يبني الدكتور قوائمه في اللوحة. */
     const harvest = (contacts, origin) => {
@@ -225,6 +285,8 @@ export async function createWhatsAppTransport({ db, onMessage, onContacts, onQr,
       }
       if (update.connection === 'open') {
         reconnects = 0
+        linkWindowsLeft = LINK_WINDOWS
+        linkIdle = false
         setStatus('connected', { qr: null, pairing_code: null, device_name: 'WhatsApp Agent – MacBook M2' })
         /* أُزيل استدعاء resyncAppState(['critical_unblock_low'], true).
            أضفتُه لسحب دفتر الجهات، والقيمة true تعني «أجبر المزامنة من الصفر»
@@ -239,13 +301,36 @@ export async function createWhatsAppTransport({ db, onMessage, onContacts, onQr,
       }
       if (update.connection === 'close') {
         const code = update.lastDisconnect?.error?.output?.statusCode
-        if (stopping || code === baileys.DisconnectReason?.loggedOut) { setStatus('disconnected'); return }
+        if (stopping) { setStatus('disconnected'); return }
+        /* لا يُعدّ فكّاً للارتباط إلا إن كانت ثمة جلسة؛ وإلا لدارت حلقةٌ سريعة */
+        if (UNLINKED_CODES.has(code) && authState.creds?.me?.id) { relinkAfterLogout(code, phoneNumber); return }
+        /* 515 يصل بعد مسح QR: نعيد الاتصال فوراً بلا عدّه إخفاقاً، وإلا بقي الرمز
+           المستعمَل على اللوحة دقيقتين. وتكراره خلال دقيقة يُعامَل كأي انقطاع. */
+        if (code === RESTART_REQUIRED_CODE && Date.now() - restartRequiredAt > 60_000) {
+          restartRequiredAt = Date.now()
+          setTimeout(() => { if (!stopping) void connect({ phoneNumber }) }, 1000)
+          return
+        }
+        /* لم يُربط بعد: انتهت نافذة الرمز (408) أو تعذّر الاتصال أثناءها. كان
+           الرمز المنتهي يبقى على اللوحة دقيقتين فيُمسح رمزٌ ميت؛ يُمحى الآن فوراً.
+           وبعد ثلاث نوافذ بلا مسح نسكت (needs-link) حتى تُفتح اللوحة فتوقظنا. */
+        if (!authState.creds?.me?.id) {
+          linkWindowsLeft -= 1
+          if (linkWindowsLeft > 0) {
+            db.setState({ status: 'pairing', qr: null })
+            setTimeout(() => { if (!stopping && !linkIdle) void connect({ phoneNumber }) }, relinkDelayMs)
+            return
+          }
+          linkIdle = true
+          setStatus('needs-link', { qr: null, pairing_code: null, last_error: 'لم يُمسح رمز الربط. افتح لوحة الوكيل ليظهر رمز جديد.' })
+          return
+        }
         reconnects += 1
         /* أربع محاولاتٍ ثم استسلامٌ نهائي: أيُّ انقطاعٍ عابر في الإنترنت — أو
            نومُ الشبكة دقيقةً — كان يُسكت البوت حتى يُعيد الدكتور تشغيله بيده،
            فيمرّ يومٌ وهو يظنّه يعمل. الانقطاع العابر ليس تسجيل خروج: نُبطئ
            بعد المحاولات الأولى إلى دقيقتين ونظلّ نحاول ما دام واتساب لم
-           يطردنا (وحالةُ loggedOut تُعالَج أعلاه وتوقف كل شيء كما ينبغي). */
+           يطردنا (وفكُّ الارتباط يُعالَج أعلاه بمسح الجلسة وطلب QR جديد). */
         const patient = reconnects > maxReconnects
         if (patient && reconnects === maxReconnects + 1) {
           console.log('⚠ تعذّر الاتصال بعد محاولاتٍ سريعة — نتمهّل ونواصل المحاولة بلا استسلام.')
@@ -256,7 +341,7 @@ export async function createWhatsAppTransport({ db, onMessage, onContacts, onQr,
             : redactError(update.lastDisconnect?.error),
         })
         const delay = patient ? 120_000 : Math.min(30000, 1200 * 2 ** reconnects)
-        setTimeout(() => { void connect({ phoneNumber }) }, delay)
+        setTimeout(() => { if (!stopping) void connect({ phoneNumber }) }, delay)
       }
     })
     if (phoneNumber && typeof socket.requestPairingCode === 'function' && !authState.creds.registered) {
@@ -267,6 +352,14 @@ export async function createWhatsAppTransport({ db, onMessage, onContacts, onQr,
   const transport = {
     events,
     connect,
+    /* اللوحة مفتوحة والوكيل ساكنٌ بلا ربط: نافذة رموزٍ جديدة */
+    wake() {
+      if (!linkIdle || stopping) return false
+      linkIdle = false
+      linkWindowsLeft = LINK_WINDOWS
+      void connect({})
+      return true
+    },
     async disconnect() { stopping = true; if (socket) socket.end?.(new Error('manual disconnect')); setStatus('disconnected') },
     getConnectionStatus: () => status,
     async sendText(jid, text) {

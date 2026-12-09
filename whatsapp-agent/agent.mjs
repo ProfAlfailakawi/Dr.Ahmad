@@ -1,6 +1,7 @@
 import { arabicCountPhrase, CELL_FORMS, CONSECUTIVE_OCCURRENCE_FORMS, CONVERSATION_AFTER_PREPOSITION_FORMS, ENTITY_FORMS } from './dialect-lexicon.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
+import { execFile } from 'node:child_process'
 import { AUDIO_PUBLIC_BASE_URL, BRIDGE_PORT, BRIDGE_SECRET_MIN_LENGTH, BROADCAST_DEFAULT_INTERVAL_SECONDS, BROADCAST_MIN_INTERVAL_SECONDS, HEARTBEAT_INTERVAL_MS, HEARTBEAT_STALE_MS, MANUAL_TAKEOVER_MINUTES, MAX_CAMPAIGN_TARGETS, MAX_MESSAGE_CHARS, SITE_URL, TIME_ZONE, flags, projectRoot, redactError } from './config.mjs'
 import { openDatabase } from './db.mjs'
 import { syncContentIndex } from './content-index.mjs'
@@ -17,6 +18,19 @@ import { KNOWLEDGE_MODES, SOURCE_POLICIES } from './knowledge-modes.mjs'
 
 function safeText(text) { return String(text || '').slice(0, MAX_MESSAGE_CHARS).trim() }
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/* تنبيه إعادة الربط: لافتةٌ في مركز إشعارات الماك وحدها، بلا نوافذ منبثقة.
+   النصوص ثابتة وتمرّ معاملاتٍ إلى AppleScript فلا يُبنى أمرٌ من نص. */
+const RELINK_ALERT_TITLE = 'بوت موقعك يحتاج إعادة ربط'
+const RELINK_ALERT_LOGGED_OUT = 'واتساب فصل جهاز الوكيل. افتح لوحة الوكيل وامسح رمز QR.'
+const RELINK_ALERT_WAITING = 'الوكيل ينتظر مسح رمز QR ولن يردّ قبل ذلك. افتح لوحة الوكيل وامسح الرمز.'
+const RELINK_ALERT_EVERY_MS = 6 * 60 * 60 * 1000
+function postMacNotification(title, body) {
+  if (process.platform !== 'darwin') return
+  try {
+    execFile('/usr/bin/osascript', ['-e', 'on run argv', '-e', 'display notification (item 2 of argv) with title (item 1 of argv)', '-e', 'end run', title, body], { timeout: 15_000 }, () => {})
+  } catch { /* التنبيه لا يُسقط البوت */ }
+}
 
 const DEFAULT_KNOWLEDGE_PERSONALITY = Object.freeze({
   verbosity: 'layered',
@@ -466,6 +480,11 @@ export function createAgent({ db = openDatabase(), transport, root = projectRoot
       })
       state.takeoverBound = true
     }
+    /* فكُّ الارتباط يُنبَّه له فوراً، لا بعد دورة الحارس */
+    if (!state.loggedOutBound && state.transport?.events?.on) {
+      state.transport.events.on('logged-out', () => alertRelink(RELINK_ALERT_LOGGED_OUT, { force: true }))
+      state.loggedOutBound = true
+    }
     const transportEvents = state.transport.events || state.transport
     transportEvents?.on?.('status', (payload) => db.setState(typeof payload === 'string' ? { status: payload } : payload))
     /* رمز الاقتران يُحفظ ليراه الدكتور في لوحته. كان هذان المستمعان يمحوانه
@@ -574,6 +593,17 @@ export function createAgent({ db = openDatabase(), transport, root = projectRoot
   /* عتبات الإنعاش — بأرقام الدكتور */
   const READY_GRACE_MS = 5 * 60 * 1000    // خمس دقائق لتكتمل الجاهزية
   const POLL_FAIL_LIMIT = 20              // عشرون إخفاقاً متتالياً في الطابور
+  const RECONNECT_RESTART_MS = 30 * 60 * 1000   // نصف ساعة من إعادة المحاولة المتصلة
+
+  /* لافتة إعادة الربط: مرةً حين يبدأ الانقطاع، ثم مرةً كل ست ساعات على الأكثر.
+     الطابع يُصفَّر عند الاتصال، فيُنبَّه لكل انقطاعٍ جديد من أوله. */
+  function alertRelink(body, { force = false } = {}) {
+    const last = Number(db.getSetting('health.relinkAlertAt', 0) || 0)
+    if (!force && last && Date.now() - last < RELINK_ALERT_EVERY_MS) return
+    db.setSetting('health.relinkAlertAt', Date.now())
+    db.addAudit('health-relink-alert', '', force ? 'logged-out' : 'needs-qr')
+    if (!mock) postMacNotification(RELINK_ALERT_TITLE, body)
+  }
 
   /**
    * حارسٌ يمرّ كل دقيقة. لا يُصلح منطقاً — يُعيد التشغيل حين يثبت العطب، ويصمت
@@ -582,8 +612,10 @@ export function createAgent({ db = openDatabase(), transport, root = projectRoot
   function selfHeal() {
     try {
       const health = healthState()
+      const status = String(db.state()?.status || '')
 
       if (health.needsAuthScan) {
+        state.reconnectingSince = 0
         /* لا تُعد التشغيل: الجلسة انتهت، وإقلاعٌ جديد يُنتج رمزاً جديداً وحسب.
            نُنادي إنساناً — والإشعار محكومٌ بمرّةٍ كل ساعة كي لا يصير إزعاجاً. */
         const lastCall = Number(db.getSetting('bridge.qrAlertAt', 0) || 0)
@@ -592,14 +624,36 @@ export function createAgent({ db = openDatabase(), transport, root = projectRoot
           db.addAudit('health-needs-qr', '', 'البوت يطلب ربطاً بـ QR — إعادة التشغيل لا تنفع')
           console.error('⚠ البوت يحتاج مسح رمز QR من اللوحة. لن يردّ حتى تُعيد ربطه.')
         }
+        alertRelink(RELINK_ALERT_WAITING)
         return
       }
 
-      if (!health.ready && Date.now() - (state.watchdogSince || 0) > READY_GRACE_MS) {
-        db.addAudit('health-restart', '', 'لم تكتمل الجاهزية خلال خمس دقائق')
-        console.error('⚠ لم تكتمل الجاهزية خلال خمس دقائق — أُعيد التشغيل.')
-        void stop().finally(() => process.exit(0))   // launchd يُقلعه من جديد
-        return
+      if (health.ready) {
+        state.watchdogSince = Date.now()   // صحيحٌ الآن: تُصفَّر المهلة
+        state.reconnectingSince = 0
+        for (const key of ['health.relinkAlertAt', 'health.reconnectRestartAt']) if (db.getSetting(key, 0)) db.setSetting(key, 0)
+      } else if (status === 'reconnecting') {
+        /* كان الحارس يُقلع البوت كل خمس دقائق والناقل يعيد المحاولة بنفسه
+           (سبعة آلاف إقلاعٍ بلا فائدة). الآن ننتظره، فإن طال الانقطاع نصف ساعة
+           متصلة أُعيد التشغيل مرةً واحدة لكل انقطاع. */
+        state.reconnectingSince ||= Date.now()
+        if (Date.now() - state.reconnectingSince > RECONNECT_RESTART_MS && !db.getSetting('health.reconnectRestartAt', 0)) {
+          db.setSetting('health.reconnectRestartAt', Date.now())
+          db.addAudit('health-restart', '', 'إعادة المحاولة متصلة منذ نصف ساعة — إقلاعٌ واحد')
+          console.error('⚠ الاتصال متعذّر منذ نصف ساعة — أُعيد التشغيل مرةً واحدة.')
+          void stop().finally(() => process.exit(0))   // launchd يُقلعه من جديد
+          return
+        }
+      } else {
+        state.reconnectingSince = 0
+        /* pairing بلا رمزٍ بعدُ ينتظر الناقل، فلا إقلاع له. الإقلاع لحالةٍ واحدة:
+           متصلٌ بواتساب والوكيل لم يجهز خمس دقائق. */
+        if (status === 'connected' && !state.started && Date.now() - (state.watchdogSince || 0) > READY_GRACE_MS) {
+          db.addAudit('health-restart', '', 'لم تكتمل الجاهزية خلال خمس دقائق')
+          console.error('⚠ لم تكتمل الجاهزية خلال خمس دقائق — أُعيد التشغيل.')
+          void stop().finally(() => process.exit(0))   // launchd يُقلعه من جديد
+          return
+        }
       }
 
       if (health.pollFailures >= POLL_FAIL_LIMIT) {
@@ -609,8 +663,6 @@ export function createAgent({ db = openDatabase(), transport, root = projectRoot
         void stop().finally(() => process.exit(0))
         return
       }
-
-      if (health.ready) state.watchdogSince = Date.now()   // صحيحٌ الآن: تُصفَّر المهلة
     } catch (error) {
       db.addAudit('health-check-failed', '', redactError(error))
     }
@@ -1155,6 +1207,8 @@ export function createAgent({ db = openDatabase(), transport, root = projectRoot
        خارجية لرسمه: النصّ اعتمادُ اقترانٍ حيّ، ومن ملكه ربط جهازه بحساب الدكتور
        وقرأ رسائله. فالرسم محليٌّ أو لا يكون. */
     const snapshot = db.state()
+    /* الوكيل ساكنٌ بلا ربط والدكتور فتح اللوحة الآن: نوقظ نافذة رموزٍ جديدة */
+    if (snapshot?.status === 'needs-link') state.transport?.wake?.()
     let qrImage = null
     if (snapshot?.qr && snapshot.status !== 'connected') {
       try {
@@ -1178,7 +1232,7 @@ export function createAgent({ db = openDatabase(), transport, root = projectRoot
    */
   function healthState() {
     const snapshot = db.state()
-    const needsAuthScan = Boolean(snapshot?.qr) && snapshot?.status !== 'connected'
+    const needsAuthScan = (Boolean(snapshot?.qr) && snapshot?.status !== 'connected') || snapshot?.status === 'needs-link'
     const connected = snapshot?.status === 'connected'
     const ready = Boolean(state.started && connected)
     const pollFailures = Number(db.getSetting('bridge.pollFailures', 0) || 0)
@@ -1198,7 +1252,7 @@ export function createAgent({ db = openDatabase(), transport, root = projectRoot
       fix = 'اضغط «تشغيل الردود» من اللوحة عندما تريد إعادتها.'
     } else if (needsAuthScan) {
       code = 'needs-qr'; label = 'يحتاج ربطاً بـ QR'
-      why = 'انتهت جلسة واتساب. إعادة التشغيل لا تنفع هنا.'
+      why = 'واتساب فكّ ارتباط جهاز الوكيل (أو لم يُربط بعد)، فلن يردّ حتى يُربط من جديد. إعادة التشغيل لا تنفع هنا.'
       fix = 'امسح رمز QR من اللوحة بجوالك.'
     } else if (!connected) {
       code = 'disconnected'; label = 'مفصول عن واتساب'

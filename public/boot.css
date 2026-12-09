@@ -1,6 +1,11 @@
 html, body { background: #FCFCFA; }
 html.dark, html.dark body { background: #111215; }
 html.js #seo-fallback { display: none !important; }
+/* زواحف البحث والإعلانات (boot.js يضع is-crawler): النصّ الثابت ظاهرٌ من أوّل رسمةٍ حتى يُركَّب
+   التطبيق، فلا تلتقط صفحةً خالية. */
+html.js.is-crawler:not([data-app-ready]) #seo-fallback { display: block !important; }
+/* متى رُكِّب التطبيق غاب النصّ الثابت، ولو جاء التركيب بعد أن كشفته مهلة الإقلاع. */
+html[data-app-ready] #seo-fallback { display: none !important; }
 #root:empty { min-height: 100svh; }
 
 /* ————— أوّل رسمة: افتتاحية الويب —————

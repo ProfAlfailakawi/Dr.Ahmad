@@ -50,6 +50,31 @@ final class DrNative: ObservableObject {
     @Published private(set) var revision = 0
     /// A page of the site asked for from outside (Spotlight, the widget): the native screen that owns it opens it in the web layer.
     @Published var pendingPath: String?
+    /// A book or a paper asked for from outside (Shortcuts, Spotlight, Handoff): «الكتب والأبحاث» opens its native page.
+    @Published var pendingRoute: DrLibraryRoute?
+    /// Words asked for from Shortcuts: «المقالات» opens with them already in its search field.
+    @Published var pendingQuery: String?
+    /// An episode asked for from Shortcuts or Spotlight: «استمع» shows it ready, paused, until the person presses play.
+    @Published var cuedEpisode: String?
+    /// One short line after a reading arrived from the person's other device («الصفحة 48 من 210»), shown for a moment.
+    @Published var handoffNote: String?
+    private var noteTask: Task<Void, Never>?
+
+    func showHandoffNote(_ text: String) {
+        handoffNote = text
+        noteTask?.cancel()
+        noteTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 6_000_000_000)
+            if !Task.isCancelled { self?.handoffNote = nil }
+        }
+    }
+
+    /// The last reading on this device (the cache the screens open from), for Shortcuts and Spotlight when the page
+    /// has not been read in this launch yet. Empty when nothing was ever read.
+    var cachedSnapshot: DrSnapshot {
+        if let v = feed.value { return v }
+        return store.load(DrSnapshot.self, key: "snapshot")?.value ?? DrSnapshot()
+    }
     private var refreshTask: Task<Void, Never>?
     private var lastRefresh = Date.distantPast
 
@@ -157,6 +182,15 @@ final class DrNative: ObservableObject {
     }
 }
 
+/// A book or paper page of «الكتب والأبحاث», asked for from outside the screen.
+struct DrLibraryRoute: Equatable {
+    enum Kind: Equatable { case book, paper }
+    var kind: Kind
+    var slug: String
+    /// Open the paper's file (Quick Look) at once: it was open on the other device.
+    var openDocument = false
+}
+
 // MARK: - Which destinations have a native screen
 
 enum DrScreen: Equatable {
@@ -238,8 +272,25 @@ struct DrHost<Content: View>: View {
                 .transition(.scale.combined(with: .opacity))
             }
         }
+        .overlay(alignment: .top) {
+            if let note = model.handoffNote {
+                Label(note, systemImage: "macbook.and.iphone")
+                    .font(.footnote.weight(.semibold))
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(.regularMaterial, in: Capsule())
+                    .overlay(Capsule().strokeBorder(KitTheme.separator, lineWidth: 0.5))
+                    .foregroundStyle(KitTheme.accent)
+                    .padding(.top, 6)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .onTapGesture { model.handoffNote = nil }
+            }
+        }
+        .animation(KitMotion.animation(KitMotion.pageAnimation, reduce: reduceMotion), value: model.handoffNote)
         .sheet(isPresented: $showPlayer) { NowPlayingSheet() }
         .onChange(of: model.pendingPath) { _ in consumePending() }
+        .onChange(of: model.pendingRoute) { r in if r != nil, screen == .library, showWeb { toggle(false, path: nil) } }
+        .onChange(of: model.pendingQuery) { q in if q != nil, screen == .articles, showWeb { toggle(false, path: nil) } }
+        .onChange(of: model.cuedEpisode) { e in if e != nil, screen == .listen, showWeb { toggle(false, path: nil) } }
         .onAppear { consumePending() }
     }
 

@@ -68,7 +68,14 @@ struct DrMacArticleReader: View {
         .onChange(of: top) { _, new in
             guard let new, case .ready(let blocks, _) = phase else { return }
             model.recordReading(.article, slug: article.s, title: article.t, position: new, total: blocks.count)
+            model.offerReading(.article, slug: article.s, title: article.t, position: new, total: blocks.count, document: false)
         }
+        // Handoff: the iPhone or another Mac can pick this article up.
+        .onAppear {
+            let saved = DrReading.entry(.article, slug: article.s, in: model.reading)
+            model.offerReading(.article, slug: article.s, title: article.t, position: saved?.position ?? 0, total: saved?.total ?? 0, document: false)
+        }
+        .onDisappear { model.endOffer(slug: article.s) }
     }
 
     private var header: some View {
@@ -313,13 +320,18 @@ struct DrMacPDFReader: View {
         .onChange(of: controller.page) { _, new in
             guard phase == .ready else { return }
             model.recordReading(document.kind, slug: document.slug, title: document.title, position: new, total: controller.count)
+            model.offerReading(document.kind, slug: document.slug, title: document.title, position: new, total: controller.count, document: true)
         }
         .onAppear {
+            // Handoff: the iPhone opens the same file; another Mac opens it at this page.
+            let saved = DrReading.entry(document.kind, slug: document.slug, in: model.reading)
+            model.offerReading(document.kind, slug: document.slug, title: document.title,
+                               position: saved?.position ?? 0, total: saved?.total ?? 0, document: true)
             let pdf = controller
             model.printDocument = { [weak pdf] in pdf?.printDocument() }
             model.findInDocument = { findFocused = true }
         }
-        .onDisappear { model.printDocument = nil; model.findInDocument = nil }
+        .onDisappear { model.printDocument = nil; model.findInDocument = nil; model.endOffer(slug: document.slug) }
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {

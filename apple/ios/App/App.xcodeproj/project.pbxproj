@@ -38,6 +38,7 @@
 		64EAF143D82F7F83BB3C4664 /* DrScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BB2EC56F5C7A27B6C4C68DE /* DrScreens.swift */; };
 		090E0D58FFCAA1F6E07B373E /* DrListen.swift in Sources */ = {isa = PBXBuildFile; fileRef = D32AC5C42C167110EB8BEB59 /* DrListen.swift */; };
 		39405E3348943A0549A9B221 /* DrCompanion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94004D572EF1256D8B7A6860 /* DrCompanion.swift */; };
+		D7E1A0C0FFEE000000000001 /* DrIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7E1A0C0FFEE000000000002 /* DrIntents.swift */; };
 		E90E15FE5CCA89CDA554EF4B /* DrLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C9A8D16D33D43E235289C2C /* DrLogic.swift */; };
 		D7A11B0C5E3F4A6B9C2D1E01 /* DrLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A11B0C5E3F4A6B9C2D1E02 /* DrLibrary.swift */; };
 		C03B52B3F85908F125876FFD /* DrWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = D46CF8922165F94B5728A65B /* DrWidgets.swift */; };
@@ -128,6 +129,7 @@
 		1BB2EC56F5C7A27B6C4C68DE /* DrScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrScreens.swift; sourceTree = "<group>"; };
 		D32AC5C42C167110EB8BEB59 /* DrListen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrListen.swift; sourceTree = "<group>"; };
 		94004D572EF1256D8B7A6860 /* DrCompanion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrCompanion.swift; sourceTree = "<group>"; };
+		D7E1A0C0FFEE000000000002 /* DrIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrIntents.swift; sourceTree = "<group>"; };
 		8C9A8D16D33D43E235289C2C /* DrLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrLogic.swift; sourceTree = "<group>"; };
 		D7A11B0C5E3F4A6B9C2D1E02 /* DrLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrLibrary.swift; sourceTree = "<group>"; };
 		D46CF8922165F94B5728A65B /* DrWidgets.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DrWidgets.swift; sourceTree = "<group>"; };
@@ -268,6 +270,7 @@
 				1BB2EC56F5C7A27B6C4C68DE /* DrScreens.swift */,
 				D32AC5C42C167110EB8BEB59 /* DrListen.swift */,
 				94004D572EF1256D8B7A6860 /* DrCompanion.swift */,
+				D7E1A0C0FFEE000000000002 /* DrIntents.swift */,
 				1E22AEDB55AB812C457E8E27 /* Logic */,
 			);
 			path = Screens;
@@ -456,6 +459,7 @@
 				64EAF143D82F7F83BB3C4664 /* DrScreens.swift in Sources */,
 				090E0D58FFCAA1F6E07B373E /* DrListen.swift in Sources */,
 				39405E3348943A0549A9B221 /* DrCompanion.swift in Sources */,
+				D7E1A0C0FFEE000000000001 /* DrIntents.swift in Sources */,
 				E90E15FE5CCA89CDA554EF4B /* DrLogic.swift in Sources */,
 				D7A11B0C5E3F4A6B9C2D1E01 /* DrLibrary.swift in Sources */,
 				E14C69B1912B44BBAF0EE593 /* DrShared.swift in Sources */,

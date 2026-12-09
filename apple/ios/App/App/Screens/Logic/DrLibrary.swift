@@ -461,3 +461,80 @@ enum DrReading {
     /// «37%» with Western digits.
     static func percent(_ progress: Double) -> String { "\(Int((min(1, max(0, progress)) * 100).rounded()))%" }
 }
+
+// MARK: Continue reading on the other device (Handoff between the iPhone, the iPad and the Mac)
+
+/// One reading travels as the site's own address (so Safari on a device without the app opens the same page) plus a
+/// small, checked note: which piece, its public title, and where the reader is (a paragraph or a page, from zero).
+/// Nothing about the person: the site has no visitor accounts and the pieces are public. Both apps use the
+/// `browsing` type they already declare, so an older build on the other device still opens the address.
+enum DrHandoff {
+    static let activityType = "com.dralfailakawi.library.browsing"
+    static let version = 1
+    /// A page number or a paragraph index past this is not a reading this app makes.
+    static let maxPosition = 100_000
+    static let titleLimit = 200
+
+    enum Key {
+        static let version = "dr.v", kind = "dr.kind", slug = "dr.slug", title = "dr.title"
+        static let position = "dr.position", total = "dr.total", document = "dr.document"
+    }
+
+    /// What arrived: the piece and where it was, and whether its file (the PDF) was open rather than its page.
+    struct Reading: Equatable {
+        var entry: DrReadingEntry
+        var document: Bool
+    }
+
+    static func shelf(for kind: DrReadingEntry.Kind) -> DrDeepLink.Shelf {
+        switch kind { case .article: return .articles; case .book: return .books; case .paper: return .research }
+    }
+
+    /// The site's page for the piece (`/articles/<slug>`, `/publications/<slug>`, `/research/<slug>`).
+    static func sitePath(kind: DrReadingEntry.Kind, slug: String) -> String? {
+        guard isSlug(slug) else { return nil }
+        switch kind {
+        case .article: return "/articles/" + slug
+        case .book: return "/publications/" + slug
+        case .paper: return "/research/" + slug
+        }
+    }
+
+    static func isSlug(_ slug: String) -> Bool {
+        slug.range(of: #"^[A-Za-z0-9_-]{1,200}$"#, options: .regularExpression) != nil
+    }
+
+    /// The note an activity carries (property-list types only).
+    static func userInfo(_ entry: DrReadingEntry, document: Bool) -> [String: Any] {
+        [Key.version: version, Key.kind: entry.kind.rawValue, Key.slug: entry.slug,
+         Key.title: String(entry.title.prefix(titleLimit)),
+         Key.position: max(0, min(entry.position, maxPosition)), Key.total: max(0, min(entry.total, maxPosition)),
+         Key.document: document]
+    }
+
+    /// The address and the note together, checked: the address must name the same piece the note names, so a note
+    /// can never send the reader anywhere the address would not. Nil when anything is missing or out of range.
+    static func reading(userInfo: [AnyHashable: Any]?, url: URL?, base: URL, now: Date = Date()) -> Reading? {
+        guard let info = userInfo, (info[Key.version] as? Int) == version,
+              let raw = info[Key.kind] as? String, let kind = DrReadingEntry.Kind(rawValue: raw),
+              let slug = info[Key.slug] as? String, isSlug(slug),
+              let url, url.scheme?.lowercased() == "https", url.query == nil, url.user == nil, url.password == nil,
+              let host = url.host?.lowercased(), let baseHost = base.host?.lowercased(),
+              host == baseHost || host == "www." + baseHost || "www." + host == baseHost,
+              let target = DrDeepLink.target(path: url.path), target.shelf == shelf(for: kind), target.slug == slug
+        else { return nil }
+        let total = (info[Key.total] as? Int) ?? 0
+        let position = (info[Key.position] as? Int) ?? 0
+        guard (0...maxPosition).contains(total), (0...maxPosition).contains(position), total == 0 || position < total else { return nil }
+        let title = String(((info[Key.title] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(titleLimit))
+        let entry = DrReadingEntry(kind: kind, slug: slug, title: title, position: position, total: total, at: now)
+        return Reading(entry: entry, document: (info[Key.document] as? Bool) ?? false)
+    }
+
+    /// «الصفحة 48 من 210» / «الفقرة 12 من 40» (counted from one, Western digits); nil when nothing was read yet.
+    static func whereLine(_ entry: DrReadingEntry) -> String? {
+        guard entry.position > 0 else { return nil }
+        let unit = entry.kind == .article ? "الفقرة" : "الصفحة"
+        return entry.total > 0 ? "\(unit) \(entry.position + 1) من \(entry.total)" : "\(unit) \(entry.position + 1)"
+    }
+}

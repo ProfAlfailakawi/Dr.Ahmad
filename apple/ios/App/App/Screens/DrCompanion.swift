@@ -1,7 +1,6 @@
 import UIKit
 @preconcurrency import CoreSpotlight
 import WidgetKit
-import AppIntents
 
 /// Everything that lives outside the app's own screens: the widget's reading (shared through one keychain group,
 /// not an App Group), Spotlight entries for the articles, books and research, and the `drahmad://` links the widget uses.
@@ -12,9 +11,6 @@ final class DrCompanion {
     static let shared = DrCompanion()
 
     private static let spotlightDomain = "dr.content"
-    private static let articlePrefix = "dr.article:"
-    private static let bookPrefix = "dr.book:"
-    private static let paperPrefix = "dr.paper:"
     private var lastSignature = ""
 
     /// The quick actions: the screens the native shell has, first, then the rest in the page's order.
@@ -34,12 +30,14 @@ final class DrCompanion {
             DrBriefing.Item(id: $0.s, title: $0.t, category: $0.c, date: $0.dt)
         }
         let b = DrBriefing(updatedAt: Date(), pool: Array(pool), episodeCount: s.listen.count)
-        let signature = "\(b.pool.map(\.id).joined(separator: ","))|\(b.episodeCount)"
+        let signature = "\(b.pool.map(\.id).joined(separator: ","))|\(s.articles.count)|\(s.books.count)|\(s.papers.count)|\(s.listen.map(\.s).joined(separator: ","))"
         if signature != lastSignature {
             lastSignature = signature
             DrShared.writeBriefing(b)
             WidgetCenter.shared.reloadAllTimelines()
             indexSpotlight(s)
+            // The «افتح/اقرأ …» phrases name the library's pieces: Siri learns the new set.
+            DrShortcuts.updateAppShortcutParameters()
         }
     }
 
@@ -62,49 +60,66 @@ final class DrCompanion {
         }
     }
 
-    /// A Spotlight result for one article, book or paper: its page opens in the web layer of the right screen.
+    /// One piece of the library (Shortcuts, Spotlight): an article opens in the web layer of «المقالات», a book or a
+    /// paper on its native page, an episode waits on «استمع», paused, for the person to press play.
+    func open(kind: DrLibraryItem.Kind, slug: String, openDocument: Bool = false) {
+        switch kind {
+        case .article: open(.article(slug))
+        case .book, .paper:
+            ShellModel.shared.whenSignedIn {
+                ShellModel.shared.open("/publications")
+                DrNative.shared.pendingRoute = DrLibraryRoute(kind: kind == .book ? .book : .paper, slug: slug, openDocument: openDocument)
+            }
+        case .episode:
+            ShellModel.shared.whenSignedIn {
+                ShellModel.shared.open("/listen")
+                DrNative.shared.cuedEpisode = slug
+            }
+        }
+    }
+
+    /// Words to look for among the articles: «المقالات» opens with them in its search field.
+    func search(_ words: String) {
+        ShellModel.shared.whenSignedIn {
+            ShellModel.shared.open("/articles")
+            DrNative.shared.pendingQuery = words
+        }
+    }
+
+    /// A Spotlight result for one article, book, paper or episode, or a piece continued from the person's other device.
     func handle(activity: NSUserActivity) -> Bool {
+        if activity.activityType == DrHandoff.activityType {
+            _ = DrNative.shared   // the site's address is set before the reading is checked
+            guard let r = DrHandoff.reading(userInfo: activity.userInfo, url: activity.webpageURL, base: DrConfig.baseURL) else { return false }
+            let kind: DrLibraryItem.Kind = r.entry.kind == .article ? .article : r.entry.kind == .book ? .book : .paper
+            open(kind: kind, slug: r.entry.slug, openDocument: r.document && kind == .paper)
+            if let line = DrHandoff.whereLine(r.entry) {
+                // Quick Look cannot be sent to a page: the person is told where they were instead.
+                DrNative.shared.showHandoffNote(KitConfig.say("كنت هنا على جهازك الآخر: ", "You were here on your other device: ") + line)
+            }
+            return true
+        }
         guard activity.activityType == CSSearchableItemActionType,
-              let raw = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String else { return false }
-        let enc = { (s: String) in s.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? s }
-        if raw.hasPrefix(Self.articlePrefix) { open(.article(String(raw.dropFirst(Self.articlePrefix.count)))); return true }
-        if raw.hasPrefix(Self.bookPrefix) {
-            let slug = enc(String(raw.dropFirst(Self.bookPrefix.count)))
-            ShellModel.shared.whenSignedIn { ShellModel.shared.open("/publications"); DrNative.shared.pendingPath = "/publications/" + slug }
-            return true
-        }
-        if raw.hasPrefix(Self.paperPrefix) {
-            let slug = enc(String(raw.dropFirst(Self.paperPrefix.count)))
-            ShellModel.shared.whenSignedIn { ShellModel.shared.open("/publications"); DrNative.shared.pendingPath = "/research/" + slug }
-            return true
-        }
-        return false
+              let raw = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String,
+              let (kind, slug) = DrCatalog.parseSpotlightID(raw) else { return false }
+        open(kind: kind, slug: slug)
+        return true
     }
 
     // MARK: Spotlight
 
     private func indexSpotlight(_ s: DrSnapshot) {
         var items: [CSSearchableItem] = []
-        for a in s.articles.sorted(by: { $0.d > $1.d }).prefix(200) {
+        let articles = Array(DrCatalog.items(s, kinds: [.article]).prefix(200))
+        let rest = DrCatalog.items(s, kinds: [.book, .paper]) + Array(DrCatalog.items(s, kinds: [.episode]).prefix(300))
+        let excerpts = Dictionary(s.articles.map { ($0.s, $0.e) }, uniquingKeysWith: { a, _ in a })
+        for item in articles + rest {
             let attrs = CSSearchableItemAttributeSet(contentType: .content)
-            attrs.title = a.t
-            attrs.contentDescription = [a.c, a.dt].filter { !$0.isEmpty }.joined(separator: " · ") + (a.e.isEmpty ? "" : "\n" + a.e)
-            attrs.keywords = [a.c, "مقال", "الفيلكاوي"].filter { !$0.isEmpty }
-            items.append(CSSearchableItem(uniqueIdentifier: Self.articlePrefix + a.s, domainIdentifier: Self.spotlightDomain, attributeSet: attrs))
-        }
-        for b in s.books {
-            let attrs = CSSearchableItemAttributeSet(contentType: .content)
-            attrs.title = b.t
-            attrs.contentDescription = ["كتاب", b.y].filter { !$0.isEmpty }.joined(separator: " · ")
-            attrs.keywords = ["كتاب", "الفيلكاوي"]
-            items.append(CSSearchableItem(uniqueIdentifier: Self.bookPrefix + b.s, domainIdentifier: Self.spotlightDomain, attributeSet: attrs))
-        }
-        for p in s.papers {
-            let attrs = CSSearchableItemAttributeSet(contentType: .content)
-            attrs.title = p.ar.isEmpty ? p.t : p.ar
-            attrs.contentDescription = ["بحث", p.y, p.j].filter { !$0.isEmpty }.joined(separator: " · ")
-            attrs.keywords = ["بحث", "الفيلكاوي"]
-            items.append(CSSearchableItem(uniqueIdentifier: Self.paperPrefix + p.s, domainIdentifier: Self.spotlightDomain, attributeSet: attrs))
+            attrs.title = item.title
+            let excerpt = item.kind == .article ? (excerpts[item.slug] ?? "") : ""
+            attrs.contentDescription = item.subtitle + (excerpt.isEmpty ? "" : "\n" + excerpt)
+            attrs.keywords = DrCatalog.keywords(item)
+            items.append(CSSearchableItem(uniqueIdentifier: DrCatalog.spotlightID(item), domainIdentifier: Self.spotlightDomain, attributeSet: attrs))
         }
         // Public content only (no account, no name, nothing private). Every item expires, so a stale list fades out by itself.
         for item in items { item.expirationDate = Date().addingTimeInterval(30 * 24 * 3600) }
@@ -112,53 +127,5 @@ final class DrCompanion {
         CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: [Self.spotlightDomain]) { _ in
             if !items.isEmpty { CSSearchableIndex.default().indexSearchableItems(items) { _ in } }
         }
-    }
-}
-
-// MARK: - Shortcuts (App Intents): open a screen, or today's article. Nothing is spoken.
-
-enum DrSectionEntity: String, AppEnum {
-    case articles, books, listen, contact, card
-    static var typeDisplayRepresentation: TypeDisplayRepresentation = "قسم"
-    static var caseDisplayRepresentations: [DrSectionEntity: DisplayRepresentation] = [
-        .articles: "المقالات", .books: "الكتب والأبحاث", .listen: "استمع", .contact: "تواصل", .card: "البطاقة الرقمية"]
-}
-
-struct DrOpenSectionIntent: AppIntent {
-    static var title: LocalizedStringResource = "افتح قسماً"
-    static var description = IntentDescription("يفتح قسماً من موقع د. أحمد الفيلكاوي داخل التطبيق.")
-    static var openAppWhenRun = true
-    @Parameter(title: "القسم") var section: DrSectionEntity
-    init() {}
-    init(section: DrSectionEntity) { self.section = section }
-
-    @MainActor func perform() async throws -> some IntentResult {
-        DrCompanion.shared.open(.screen(DrShared.screens[section.rawValue] ?? "/articles"))
-        return .result()
-    }
-}
-
-struct DrTodayArticleIntent: AppIntent {
-    static var title: LocalizedStringResource = "مقال اليوم"
-    static var description = IntentDescription("يفتح مقال اليوم من مقالات الدكتور.")
-    static var openAppWhenRun = true
-
-    @MainActor func perform() async throws -> some IntentResult {
-        if let item = DrShared.readBriefing()?.featured() { DrCompanion.shared.open(.article(item.id)) }
-        else { DrCompanion.shared.open(.screen("/articles")) }
-        return .result()
-    }
-}
-
-struct DrShortcuts: AppShortcutsProvider {
-    static var appShortcuts: [AppShortcut] {
-        AppShortcut(intent: DrTodayArticleIntent(), phrases: ["مقال اليوم في \(.applicationName)", "افتح مقال اليوم في \(.applicationName)"],
-                    shortTitle: "مقال اليوم", systemImageName: "doc.text")
-        AppShortcut(intent: DrOpenSectionIntent(section: .listen), phrases: ["افتح استمع في \(.applicationName)"],
-                    shortTitle: "استمع", systemImageName: "headphones")
-        AppShortcut(intent: DrOpenSectionIntent(section: .articles), phrases: ["افتح المقالات في \(.applicationName)"],
-                    shortTitle: "المقالات", systemImageName: "doc.text.magnifyingglass")
-        AppShortcut(intent: DrOpenSectionIntent(section: .contact), phrases: ["تواصل مع الدكتور في \(.applicationName)"],
-                    shortTitle: "تواصل", systemImageName: "envelope")
     }
 }

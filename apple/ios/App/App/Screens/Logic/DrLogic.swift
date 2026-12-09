@@ -292,3 +292,115 @@ enum DrListening {
         return position
     }
 }
+
+// MARK: - One catalogue of the library (Shortcuts, Siri suggestions and Spotlight read it)
+
+/// An article, a book, a paper or an episode, as the system sees it: a stable id («article:<slug>») that is the same on
+/// every launch and every device, a public title and one line under it. Built from the reading the native screens
+/// already use (the page's own snapshot, cached on the device); nothing private, nothing about the person.
+struct DrLibraryItem: Hashable, Identifiable {
+    enum Kind: String, CaseIterable { case article, book, paper, episode }
+    var kind: Kind
+    var slug: String
+    var title: String
+    var subtitle: String
+    var id: String { kind.rawValue + ":" + slug }
+
+    /// `article:<slug>` → (kind, slug); nil for anything else.
+    static func parse(_ id: String) -> (kind: Kind, slug: String)? {
+        guard let colon = id.firstIndex(of: ":"), let kind = Kind(rawValue: String(id[..<colon])) else { return nil }
+        let slug = String(id[id.index(after: colon)...])
+        guard slug.range(of: #"^[A-Za-z0-9_-]{1,200}$"#, options: .regularExpression) != nil else { return nil }
+        return (kind, slug)
+    }
+
+    /// The SF Symbol of each kind (the same ones the screens use).
+    static func symbol(_ kind: Kind) -> String {
+        switch kind {
+        case .article: return "doc.text"
+        case .book: return "book.closed"
+        case .paper: return "doc.text.magnifyingglass"
+        case .episode: return "headphones"
+        }
+    }
+}
+
+enum DrCatalog {
+    static func item(_ a: DrArticle) -> DrLibraryItem {
+        DrLibraryItem(kind: .article, slug: a.s, title: a.t, subtitle: [a.c, a.dt].filter { !$0.isEmpty }.joined(separator: " · "))
+    }
+    static func item(_ b: DrBook) -> DrLibraryItem {
+        DrLibraryItem(kind: .book, slug: b.s, title: b.t, subtitle: ["كتاب", b.y].filter { !$0.isEmpty }.joined(separator: " · "))
+    }
+    static func item(_ p: DrPaper) -> DrLibraryItem {
+        DrLibraryItem(kind: .paper, slug: p.s, title: p.ar.isEmpty ? p.t : p.ar,
+                      subtitle: ["بحث", p.y, p.j].filter { !$0.isEmpty }.joined(separator: " · "))
+    }
+    static func item(_ e: DrEpisode) -> DrLibraryItem {
+        DrLibraryItem(kind: .episode, slug: e.s, title: e.q.isEmpty ? e.t : e.q,
+                      subtitle: ["مجلس الفكرة", e.c, DrFormat.minutes(e.dur)].filter { !$0.isEmpty }.joined(separator: " · "))
+    }
+
+    /// Everything of the asked kinds: the newest articles first, then the books, then the papers, then the episodes.
+    static func items(_ s: DrSnapshot, kinds: Set<DrLibraryItem.Kind> = [.article, .book, .paper]) -> [DrLibraryItem] {
+        var out: [DrLibraryItem] = []
+        if kinds.contains(.article) { out += s.articles.sorted { $0.d != $1.d ? $0.d > $1.d : $0.t < $1.t }.map(item) }
+        if kinds.contains(.book) { out += s.books.map(item) }
+        if kinds.contains(.paper) { out += s.papers.map(item) }
+        if kinds.contains(.episode) { out += s.listen.sorted { $0.iso > $1.iso }.map(item) }
+        return out
+    }
+
+    /// The items with these ids, in the order asked; an id the reading no longer holds is left out.
+    static func lookup(_ ids: [String], in s: DrSnapshot) -> [DrLibraryItem] {
+        var byID: [String: DrLibraryItem] = [:]
+        let kinds = Set(ids.compactMap { DrLibraryItem.parse($0)?.kind })
+        for i in items(s, kinds: kinds) where byID[i.id] == nil { byID[i.id] = i }
+        return ids.compactMap { byID[$0] }
+    }
+
+    /// The site's own search rule (every word must match, Arabic-insensitive), over the same fields the screens search.
+    static func search(_ query: String, in s: DrSnapshot, kinds: Set<DrLibraryItem.Kind> = [.article, .book, .paper], limit: Int = 40) -> [DrLibraryItem] {
+        var out: [DrLibraryItem] = []
+        if kinds.contains(.article) { out += DrFilter.articles(s.articles, query: query).sorted { $0.d > $1.d }.map(item) }
+        if kinds.contains(.book) { out += DrFilter.books(s.books, query: query).map(item) }
+        if kinds.contains(.paper) { out += DrFilter.papers(s.papers, query: query).map(item) }
+        if kinds.contains(.episode) { out += DrFilter.episodes(s.listen, query: query).map(item) }
+        return Array(out.prefix(max(0, limit)))
+    }
+
+    /// Spotlight's id for an item: «dr.article:<slug>», «dr.book:…», «dr.paper:…», «dr.episode:…» (the first three are the
+    /// ids the app always used, so results already on the device keep opening).
+    static func spotlightID(_ item: DrLibraryItem) -> String { "dr." + item.id }
+
+    static func parseSpotlightID(_ raw: String) -> (kind: DrLibraryItem.Kind, slug: String)? {
+        guard raw.hasPrefix("dr.") else { return nil }
+        return DrLibraryItem.parse(String(raw.dropFirst(3)))
+    }
+
+    /// Words Spotlight also matches an item by (its kind in Arabic, its category, the author's name).
+    static func keywords(_ item: DrLibraryItem) -> [String] {
+        let kind: String
+        switch item.kind {
+        case .article: kind = "مقال"
+        case .book: kind = "كتاب"
+        case .paper: kind = "بحث"
+        case .episode: kind = "استمع"
+        }
+        let category = item.subtitle.components(separatedBy: " · ").first ?? ""
+        var out: [String] = []
+        for w in [kind, category, "الفيلكاوي"] where !w.isEmpty && !out.contains(w) { out.append(w) }
+        return out
+    }
+
+    /// The site's page for an item (episodes live on «استمع»).
+    static func sitePath(_ item: DrLibraryItem) -> String {
+        let enc = item.slug.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? item.slug
+        switch item.kind {
+        case .article: return "/articles/" + enc
+        case .book: return "/publications/" + enc
+        case .paper: return "/research/" + enc
+        case .episode: return "/listen"
+        }
+    }
+}

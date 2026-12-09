@@ -13,6 +13,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         ShellNotifications.registerCategories()
         // A preview file left by a crash or a forced quit does not stay on the device.
         DrPDFPolicy.purgeTemporary()
+        // The pieces the «افتح/اقرأ …» Siri phrases can name (from the last reading kept on the device).
+        DrShortcuts.updateAppShortcutParameters()
         return true
     }
 

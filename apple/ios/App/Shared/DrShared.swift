@@ -33,9 +33,12 @@ extension DrBriefing {
     }
 
     /// One article for the day: the same one all day, the next one tomorrow. Nil for an empty pool.
-    func featured(now: Date = Date()) -> Item? {
+    func featured(now: Date = Date()) -> Item? { featured(now: now, step: 0) }
+
+    /// The day's article moved on `step` places by the widget's «التالي» button (wraps round the pool).
+    func featured(now: Date, step: Int) -> Item? {
         guard !pool.isEmpty else { return nil }
-        let i = ((Self.dayNumber(now) % pool.count) + pool.count) % pool.count
+        let i = (((Self.dayNumber(now) + step) % pool.count) + pool.count) % pool.count
         return pool[i]
     }
 
@@ -48,6 +51,36 @@ extension DrBriefing {
 
     /// The three newest (for the medium widget).
     var latest: [Item] { Array(pool.prefix(3)) }
+}
+
+/// How far the person moved the widget past today's article with «التالي». Kept by the widget extension alone (its own
+/// defaults: no App Group, nothing shared), and only for the day it was set: tomorrow the widget starts at the new day's article.
+struct DrWidgetBrowse: Codable, Equatable {
+    var day: Int
+    var step: Int
+
+    static let key = "dr.widget.browse"
+
+    /// The step to show now (0 on another day or with nothing stored).
+    static func step(_ stored: DrWidgetBrowse?, now: Date = Date()) -> Int {
+        guard let stored, stored.day == DrBriefing.dayNumber(now) else { return 0 }
+        return stored.step
+    }
+
+    /// One place on, wrapping round a pool of `count` (so the number never grows without end).
+    static func next(_ stored: DrWidgetBrowse?, count: Int, now: Date = Date()) -> DrWidgetBrowse {
+        let day = DrBriefing.dayNumber(now)
+        let current = step(stored, now: now)
+        return DrWidgetBrowse(day: day, step: count > 0 ? (current + 1) % count : 0)
+    }
+
+    static func load(_ defaults: UserDefaults = .standard) -> DrWidgetBrowse? {
+        defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(DrWidgetBrowse.self, from: $0) }
+    }
+
+    static func save(_ value: DrWidgetBrowse, _ defaults: UserDefaults = .standard) {
+        if let data = try? JSONEncoder().encode(value) { defaults.set(data, forKey: key) }
+    }
 }
 
 enum DrShared {

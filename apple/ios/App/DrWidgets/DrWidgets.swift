@@ -1,5 +1,6 @@
 import WidgetKit
 import SwiftUI
+import AppIntents
 #if canImport(ActivityKit)
 import ActivityKit
 #endif
@@ -17,21 +18,28 @@ struct DrWidgetsBundle: WidgetBundle {
 struct DrEntry: TimelineEntry {
     let date: Date
     let briefing: DrBriefing?
+    /// Places past the day's article the person moved with «مقال آخر» (0 on a new day).
+    var step: Int = 0
+
+    var item: DrBriefing.Item? { briefing?.featured(now: date, step: step) }
 }
 
 struct DrProvider: TimelineProvider {
     func placeholder(in context: Context) -> DrEntry { DrEntry(date: Date(), briefing: .sample) }
     func getSnapshot(in context: Context, completion: @escaping (DrEntry) -> Void) {
-        completion(DrEntry(date: Date(), briefing: DrShared.readBriefing() ?? (context.isPreview ? .sample : nil)))
+        let now = Date()
+        completion(DrEntry(date: now, briefing: DrShared.readBriefing() ?? (context.isPreview ? .sample : nil),
+                           step: DrWidgetBrowse.step(DrWidgetBrowse.load(), now: now)))
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<DrEntry>) -> Void) {
         let now = Date()
         let stored = DrShared.readBriefing()
+        let browse = DrWidgetBrowse.load()
         // One entry now and one at each of the next Kuwait midnights, so «مقال اليوم» moves on by itself.
         var dates = [now]
         var t = now
         for _ in 0..<6 { t = DrBriefing.nextMidnight(after: t); dates.append(t.addingTimeInterval(1)) }
-        completion(Timeline(entries: dates.map { DrEntry(date: $0, briefing: stored) }, policy: .after(dates.last ?? now.addingTimeInterval(86_400))))
+        completion(Timeline(entries: dates.map { DrEntry(date: $0, briefing: stored, step: DrWidgetBrowse.step(browse, now: $0)) }, policy: .after(dates.last ?? now.addingTimeInterval(86_400))))
     }
 }
 
@@ -41,10 +49,10 @@ struct DrTodayWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "DrToday", provider: DrProvider()) { entry in
             DrTodayView(entry: entry)
-                .widgetURL(entry.briefing?.featured(now: entry.date).map { DrShared.url(article: $0.id) } ?? DrShared.url(screen: "articles"))
+                .widgetURL(entry.item.map { DrShared.url(article: $0.id) } ?? DrShared.url(screen: "articles"))
         }
         .configurationDisplayName("مقال اليوم")
-        .description("مقال من مقالات د. أحمد الفيلكاوي، يتجدد كل يوم.")
+        .description("مقال من مقالات د. أحمد الفيلكاوي، يتجدد كل يوم. «مقال آخر» يعرض غيره من أحدث المقالات.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])
     }
 }
@@ -68,7 +76,7 @@ struct DrTodayView: View {
     @Environment(\.widgetFamily) private var family
 
     var body: some View {
-        let item = entry.briefing?.featured(now: entry.date)
+        let item = entry.item
         Group {
             switch family {
             case .accessoryInline:
@@ -107,14 +115,48 @@ struct DrTodayView: View {
                 Text(item.title).font(.headline).foregroundStyle(.white).lineLimit(family == .systemSmall ? 4 : 3).multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
                 HStack(spacing: 6) {
-                    if !item.category.isEmpty { Text(item.category).font(.caption2.weight(.semibold)).foregroundStyle(DrPalette.sky) }
-                    if !item.date.isEmpty && family != .systemSmall { Text(item.date).font(.caption2).foregroundStyle(.white.opacity(0.7)) }
+                    if !item.category.isEmpty { Text(item.category).font(.caption2.weight(.semibold)).foregroundStyle(DrPalette.sky).lineLimit(1) }
+                    if !item.date.isEmpty && family != .systemSmall { Text(item.date).font(.caption2).foregroundStyle(.white.opacity(0.7)).lineLimit(1) }
+                    Spacer(minLength: 0)
+                    if (entry.briefing?.pool.count ?? 0) > 1 { DrNextButton() }
                 }
             } else {
                 Text("افتح التطبيق لتحميل المقالات").font(.subheadline).foregroundStyle(.white.opacity(0.85))
                 Spacer(minLength: 0)
             }
         }
+    }
+}
+
+/// «مقال آخر»: moves the widget to another of the newest articles, right on the Home Screen (iOS 17+).
+/// It only changes which title this widget shows; the app is not opened and nothing is fetched.
+private struct DrNextButton: View {
+    var body: some View {
+        if #available(iOS 17.0, *) {
+            Button(intent: DrWidgetNextIntent()) {
+                Image(systemName: "chevron.forward")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 26, height: 26)
+                    .background(Circle().fill(Color.white.opacity(0.18)))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("مقال آخر")
+        }
+    }
+}
+
+@available(iOS 17.0, *)
+struct DrWidgetNextIntent: AppIntent {
+    static var title: LocalizedStringResource = "مقال آخر في الودجت"
+    static var description = IntentDescription("يعرض في ودجت «مقال اليوم» مقالاً آخر من أحدث المقالات.")
+    /// A button of the widget, not an action for Shortcuts.
+    static var isDiscoverable = false
+
+    func perform() async throws -> some IntentResult {
+        let count = DrShared.readBriefing()?.pool.count ?? 0
+        DrWidgetBrowse.save(DrWidgetBrowse.next(DrWidgetBrowse.load(), count: count))
+        return .result()
     }
 }
 

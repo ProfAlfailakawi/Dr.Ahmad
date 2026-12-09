@@ -301,7 +301,13 @@ final class DrMacModel: NSObject, ObservableObject {
     }
 
     func continueActivity(_ activity: NSUserActivity) {
-        guard activity.activityType == "com.dralfailakawi.library.browsing", let url = activity.webpageURL,
+        // A piece read on the iPhone, the iPad or another Mac: open it here at the same place (the file itself when
+        // the file was open there). The note is checked against the address it travels with (DrHandoff).
+        if let r = DrHandoff.reading(userInfo: activity.userInfo, url: activity.webpageURL, base: Self.home) {
+            continueReading(r)
+            return
+        }
+        guard activity.activityType == DrHandoff.activityType, let url = activity.webpageURL,
               isSite(url), url.user == nil, url.password == nil, url.query == nil, url.fragment == nil,
               let target = DrDeepLink.target(path: url.path) else { return }
         open(target)
@@ -319,6 +325,56 @@ final class DrMacModel: NSObject, ObservableObject {
             go(.research)
             if let slug = target.slug { if let p = snapshot.papers.first(where: { $0.s == slug }) { open(.paper(p)) } else { openWeb("/research/" + slug) } }
         }
+    }
+
+    private func continueReading(_ r: DrHandoff.Reading) {
+        let e = r.entry
+        let known: Bool
+        switch e.kind {
+        case .article: known = snapshot.articles.contains { $0.s == e.slug }
+        case .book: known = snapshot.books.contains { $0.s == e.slug }
+        case .paper: known = snapshot.papers.contains { $0.s == e.slug }
+        }
+        guard known else { open(DrDeepLink.Target(shelf: DrHandoff.shelf(for: e.kind), slug: e.slug)); return }
+        // A place on the other device wins over this Mac's older one; «nothing read yet» never erases this Mac's place.
+        if e.position > 0 {
+            let title = e.title.isEmpty ? (DrReading.entry(e.kind, slug: e.slug, in: reading)?.title ?? "") : e.title
+            recordReading(e.kind, slug: e.slug, title: title, position: e.position, total: e.total)
+        }
+        if e.kind == .article || r.document || e.position > 0 {
+            resume(DrReading.entry(e.kind, slug: e.slug, in: reading) ?? e)
+        } else {
+            open(DrDeepLink.Target(shelf: DrHandoff.shelf(for: e.kind), slug: e.slug))
+        }
+        if let line = DrHandoff.whereLine(e) { say("تابعتَ من جهازك الآخر: " + line) }
+    }
+
+    // MARK: Handoff (this Mac's reading, offered to the person's iPhone, iPad or other Mac)
+
+    private var handoff: NSUserActivity?
+
+    /// The piece on screen and where the reader is in it. The iPhone opens the same piece (its file when `document`).
+    func offerReading(_ kind: DrReadingEntry.Kind, slug: String, title: String, position: Int, total: Int, document: Bool) {
+        guard let path = DrHandoff.sitePath(kind: kind, slug: slug),
+              let url = URL(string: path, relativeTo: Self.home)?.absoluteURL else { return }
+        let entry = DrReadingEntry(kind: kind, slug: slug, title: title, position: max(0, position), total: total, at: Date())
+        let activity = handoff?.webpageURL == url ? handoff! : NSUserActivity(activityType: DrHandoff.activityType)
+        activity.title = title
+        activity.webpageURL = url
+        activity.isEligibleForHandoff = true
+        activity.isEligibleForSearch = false
+        activity.isEligibleForPublicIndexing = false
+        activity.userInfo = DrHandoff.userInfo(entry, document: document)
+        activity.needsSave = true
+        if activity !== handoff { handoff?.invalidate(); handoff = activity }
+        activity.becomeCurrent()
+    }
+
+    /// The reader for this piece closed: nothing is offered any more.
+    func endOffer(slug: String) {
+        guard let h = handoff, (h.userInfo?[DrHandoff.Key.slug] as? String) == slug else { return }
+        h.invalidate()
+        handoff = nil
     }
 
     // MARK: Continue reading

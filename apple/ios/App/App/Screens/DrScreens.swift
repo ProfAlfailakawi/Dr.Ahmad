@@ -70,6 +70,16 @@ struct ArticlesScreen: View {
             }
         }
         .task { await native.refresh(force: false) }
+        .onAppear(perform: takeQuery)
+        .onChange(of: native.pendingQuery) { _ in takeQuery() }
+    }
+
+    /// Words asked for from Shortcuts: they go in the search field, the filters are cleared so nothing hides a match.
+    private func takeQuery() {
+        guard let q = native.pendingQuery else { return }
+        native.pendingQuery = nil
+        category = nil; year = nil
+        query = q
     }
 
     private var yearMenu: some View {
@@ -151,6 +161,10 @@ struct LibraryScreen: View {
     @State private var part = 0
     @State private var query = ""
     @State private var year: String?
+    /// A book or paper asked for from outside (Shortcuts, Spotlight, Handoff), pushed like a tap would.
+    @State private var routedBook: DrBook?
+    @State private var routedPaper: DrPaper?
+    @State private var routedOpensDocument = false
 
     var body: some View {
         DrNav(embedded: embedded) {
@@ -173,9 +187,34 @@ struct LibraryScreen: View {
             }
             .navigationDestination(for: DrBook.self) { BookDetail(book: $0, openWeb: openWeb) }
             .navigationDestination(for: DrPaper.self) { PaperDetail(paper: $0, openWeb: openWeb) }
+            .navigationDestination(isPresented: Binding(get: { routedBook != nil }, set: { if !$0 { routedBook = nil } })) {
+                if let b = routedBook { BookDetail(book: b, openWeb: openWeb) }
+            }
+            .navigationDestination(isPresented: Binding(get: { routedPaper != nil }, set: { if !$0 { routedPaper = nil } })) {
+                if let p = routedPaper { PaperDetail(paper: p, openWeb: openWeb, opensDocument: routedOpensDocument) }
+            }
         }
-        .task { await native.refresh(force: false) }
+        .task { await native.refresh(force: false); takeRoute() }
+        .onAppear(perform: takeRoute)
+        .onChange(of: native.pendingRoute) { _ in takeRoute() }
+        .onChange(of: native.revision) { _ in takeRoute() }
         .onChange(of: part) { _ in query = ""; year = nil }
+    }
+
+    /// The page asked for opens once the reading holds it (a cold launch may still be reading the page).
+    private func takeRoute() {
+        guard let r = native.pendingRoute else { return }
+        let snap = native.cachedSnapshot
+        switch r.kind {
+        case .book:
+            guard let b = snap.books.first(where: { $0.s == r.slug }) else { return }
+            native.pendingRoute = nil
+            part = 0; routedPaper = nil; routedBook = b
+        case .paper:
+            guard let p = snap.papers.first(where: { $0.s == r.slug }) else { return }
+            native.pendingRoute = nil
+            part = 1; routedBook = nil; routedOpensDocument = r.openDocument; routedPaper = p
+        }
     }
 
     @ViewBuilder
@@ -297,6 +336,9 @@ private struct BookDetail: View {
         .background(KitTheme.background.ignoresSafeArea())
         .navigationTitle("الكتاب")
         .navigationBarTitleDisplayMode(.inline)
+        // Handoff: the Mac (or an iPad) can continue with this book.
+        .onAppear { ShellContinuity.shared.showReading(.book, slug: book.s, title: book.t, document: false) }
+        .onDisappear { ShellContinuity.shared.endReading(slug: book.s) }
         .toolbar {
             if let url = URL(string: DrConfig.baseURL.absoluteString + "/publications/" + book.s) {
                 ToolbarItem(placement: .primaryAction) { ShareLink(item: url) }
@@ -355,6 +397,9 @@ private struct PaperRow: View {
 private struct PaperDetail: View {
     let paper: DrPaper
     let openWeb: (String) -> Void
+    /// Arrived from another device with its file open: the file opens here too, once.
+    var opensDocument = false
+    @State private var openedOnArrival = false
     @State private var previewURL: URL?
     @State private var previewFile: URL?
     @State private var downloadTask: Task<Void, Never>?
@@ -384,7 +429,7 @@ private struct PaperDetail: View {
                 }
                 .buttonStyle(KitPress()).foregroundStyle(Color.white)
                 .background(KitTheme.brand, in: RoundedRectangle(cornerRadius: KitTheme.Radius.m, style: .continuous))
-                if let pdf = DrFormat.absoluteURL(paper.pdf, base: DrConfig.baseURL), DrPDFPolicy.isAllowed(pdf, base: DrConfig.baseURL) {
+                if let pdf = pdfURL {
                     if downloadingPDF {
                         VStack(spacing: 8) {
                             if let downloadProgress {
@@ -425,12 +470,32 @@ private struct PaperDetail: View {
         }
         .onChange(of: previewURL) { newURL in
             if newURL == nil { discardPreviewFile() }
+            advertise(document: newURL != nil)
+        }
+        .onAppear {
+            advertise(document: previewURL != nil)
+            if opensDocument, !openedOnArrival, let pdf = pdfURL {
+                openedOnArrival = true
+                downloadTask?.cancel()
+                downloadTask = Task { await openPDF(pdf) }
+            }
         }
         .onDisappear {
+            ShellContinuity.shared.endReading(slug: paper.s)
             cancelDownload()
             previewURL = nil
             discardPreviewFile()
         }
+    }
+
+    private var pdfURL: URL? {
+        guard let pdf = DrFormat.absoluteURL(paper.pdf, base: DrConfig.baseURL), DrPDFPolicy.isAllowed(pdf, base: DrConfig.baseURL) else { return nil }
+        return pdf
+    }
+
+    /// Handoff: the paper's page, or its file while Quick Look shows it (the Mac then opens the file itself).
+    private func advertise(document: Bool) {
+        ShellContinuity.shared.showReading(.paper, slug: paper.s, title: paper.ar.isEmpty ? paper.t : paper.ar, document: document)
     }
 
     private func cancelDownload() {

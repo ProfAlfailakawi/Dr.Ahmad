@@ -203,6 +203,8 @@ struct ListenScreen: View {
     @State private var category: String?
     @State private var kuwaiti = false
     @State private var resume: (episode: DrEpisode, at: Double)?
+    /// An episode asked for from Shortcuts or Spotlight: shown ready and paused. Nothing plays until the person presses play.
+    @State private var cued: DrEpisode?
     @AppStorage("dr.listen.last") private var lastSlug = ""
 
     var body: some View {
@@ -215,7 +217,18 @@ struct ListenScreen: View {
             .searchable(text: $query, prompt: "ابحث في أسئلة المجلس")
             .toolbar { DrToolbar(openWeb: { openWeb("/listen") }, refresh: { Task { await native.refresh() } }) }
         }
-        .task { await native.refresh(force: false); await loadResume() }
+        .task { await native.refresh(force: false); takeCue(); await loadResume() }
+        .onAppear(perform: takeCue)
+        .onChange(of: native.cuedEpisode) { _ in takeCue() }
+        .onChange(of: native.revision) { _ in takeCue() }
+    }
+
+    private func takeCue() {
+        guard let slug = native.cuedEpisode, let e = native.cachedSnapshot.listen.first(where: { $0.s == slug }) else { return }
+        native.cuedEpisode = nil
+        query = ""; category = nil
+        if kuwaiti && e.kw.isEmpty { kuwaiti = false }
+        cued = e
     }
 
     private func loadResume() async {
@@ -243,6 +256,10 @@ struct ListenScreen: View {
                 }.padding(.horizontal, KitTheme.Space.l).padding(.vertical, 6)
             }
         List {
+            if let e = cued, player.current?.s != e.s {
+                CuedEpisodeCard(episode: e, onPlay: { KitHaptics.tap(); cued = nil; play(e, at: nil) }, onDismiss: { cued = nil })
+                    .listRowBackground(DrConfig.ember.opacity(0.10))
+            }
             if let r = resume, player.current == nil {
                 Button { KitHaptics.tap(); play(r.episode, at: r.at) } label: {
                     Label("تابع من حيث توقفت: \(r.episode.q.isEmpty ? r.episode.t : r.episode.q)", systemImage: "arrow.uturn.forward.circle.fill")
@@ -278,6 +295,33 @@ struct ListenScreen: View {
         lastSlug = e.s
         resume = nil
         player.play(e, kuwaiti: kuwaiti && !e.kw.isEmpty, resumeAt: at)
+    }
+}
+
+/// The episode Shortcuts or Spotlight asked for, waiting: its question, its length, and one play button.
+private struct CuedEpisodeCard: View {
+    let episode: DrEpisode
+    let onPlay: () -> Void
+    let onDismiss: () -> Void
+    var body: some View {
+        HStack(alignment: .center, spacing: 14) {
+            Button(action: onPlay) {
+                Image(systemName: "play.circle.fill").font(.system(size: 44)).foregroundStyle(DrConfig.ember)
+            }
+            .buttonStyle(KitPress())
+            .accessibilityLabel("تشغيل")
+            VStack(alignment: .leading, spacing: 4) {
+                Text("جاهزة للاستماع").font(.caption.weight(.semibold)).foregroundStyle(DrConfig.ember)
+                Text(episode.q.isEmpty ? episode.t : episode.q).font(.headline).foregroundStyle(KitTheme.textPrimary)
+                    .lineLimit(3).multilineTextAlignment(.leading)
+                if episode.dur > 0 { Text(DrFormat.minutes(episode.dur)).font(.caption).foregroundStyle(KitTheme.textSecondary) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button(action: onDismiss) { Image(systemName: "xmark").font(.footnote.weight(.semibold)).foregroundStyle(KitTheme.textSecondary) }
+                .buttonStyle(.plain)
+                .accessibilityLabel("إخفاء")
+        }
+        .padding(.vertical, 6)
     }
 }
 

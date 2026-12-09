@@ -557,7 +557,6 @@ struct TabsShell: View {
         TabView(selection: Binding(get: { selection }, set: choose)) {
             ForEach(model.tabs) { item in
                 DrContent(model: model, id: item.id, placement: .tabs, stopsAtBottomBar: true)
-                    .modifier(AppQuickAccessTipModifier(hosts: item.id == model.tabs.first?.id, hintedOpen: selection == ShellScript.moreID))
                     .tabItem { Label(item.label, systemImage: ShellSymbols.symbol(for: item.id)) }
                     .tag(item.id)
                     .badge(item.badge)
@@ -602,10 +601,13 @@ struct TabsShell: View {
 struct MoreView: View {
     @ObservedObject var model: ShellModel
     @Binding var path: NavigationPath
+    @State private var tipShowing = false
 
     var body: some View {
         NavigationStack(path: $path) {
             List {
+                // The one-time hint is the first row of this list and nowhere else (iOS 17+).
+                if tipShowing, #available(iOS 17.0, *) { AppQuickAccessTipRow() }
                 ForEach(model.grouped(model.moreItems), id: \.title) { g in
                     Section(g.title) {
                         ForEach(g.items) { item in
@@ -629,6 +631,7 @@ struct MoreView: View {
                 }
             }
             .navigationTitle(KitConfig.say("المزيد", "More"))
+            .modifier(AppQuickAccessTipWatch(showing: $tipShowing))
             .navigationDestination(for: String.self) { id in
                 DrContent(model: model, id: id, placement: .stack, stopsAtBottomBar: true, embedded: true)
                     .navigationTitle(DrScreen.screen(for: id) == nil ? model.label(for: id) : "")
@@ -903,58 +906,47 @@ enum ShellDebug {
 
 @available(iOS 17.0, *)
 private struct AppQuickAccessTip: Tip {
-    var title: Text { Text("أقسام إضافية") }
-    var message: Text? { Text("تابع المكتبة والكتب ومتابعة القراءة من أقسام التطبيق.") }
-    var image: Image? { Image(systemName: "ellipsis.circle") }
+    var title: Text { Text(KitConfig.say("المكتبة من Siri وSpotlight", "The library from Siri and Spotlight")) }
+    var message: Text? {
+        Text(KitConfig.say("ابحث في Spotlight عن أي مقال أو كتاب أو بحث باسمه، أو اطلب «مقال اليوم» من الاختصارات.",
+                           "Search Spotlight for any article, book or paper by name, or ask Shortcuts for «Today's article»."))
+    }
+    var image: Image? { Image(systemName: "sparkle.magnifyingglass") }
     /// Shown once in the app's life, whether or not it was closed by hand.
     var options: [TipOption] { Tips.MaxDisplayCount(1) }
 }
 
-/// The hint for «المزيد» lives INSIDE the first tab's own page, as a row above its content: it is given its own
-/// space (the page, with its navigation bar and toolbar, starts below it), so it covers nothing, on that tab
-/// or any other, and it is nowhere near the tab bar. It is an ordinary view, not a popover: it presents
-/// nothing, so a `.sheet` opens over it as usual. Shown once (`MaxDisplayCount(1)`), and gone for good when it
-/// is closed or when «المزيد» is opened. While it is not showing, the page is laid out exactly as before.
-private struct AppQuickAccessTipModifier: ViewModifier {
-    /// Only the first tab carries the hint.
-    var hosts: Bool
-    var hintedOpen: Bool
+/// The hint is the FIRST ROW of the «المزيد» list: an ordinary row that covers nothing (no popover, no overlay, nothing
+/// above a page or the tab bar). Shown once (`MaxDisplayCount(1)`); its close button or a tap on it puts it away for good.
+/// While it is not showing the list has no row for it at all.
+@available(iOS 17.0, *)
+private struct AppQuickAccessTipRow: View {
+    private let tip = AppQuickAccessTip()
 
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if #available(iOS 17.0, *), hosts {
-            AppQuickAccessTipHost(hintedOpen: hintedOpen) { content }
-        } else {
-            content
+    var body: some View {
+        Section {
+            TipView(tip)
+                .contentShape(Rectangle())
+                .onTapGesture { tip.invalidate(reason: .actionPerformed) }
+                .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
+                .listRowBackground(Color.clear)
         }
     }
 }
 
-@available(iOS 17.0, *)
-private struct AppQuickAccessTipHost<Content: View>: View {
-    var hintedOpen: Bool
-    @ViewBuilder var content: () -> Content
-    @State private var showing = false
-    private let tip = AppQuickAccessTip()
+/// Follows whether the hint may show (the list itself watches, so no empty row is ever needed for it).
+private struct AppQuickAccessTipWatch: ViewModifier {
+    @Binding var showing: Bool
 
-    var body: some View {
-        // The page keeps its place in this stack whether or not the hint is there, so it is never rebuilt.
-        VStack(spacing: 0) {
-            if showing {
-                TipView(tip)
-                    .frame(maxWidth: 420)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
-                    .frame(maxWidth: .infinity)
+    func body(content: Content) -> some View {
+        if #available(iOS 17.0, *) {
+            content.task {
+                for await eligible in AppQuickAccessTip().shouldDisplayUpdates {
+                    withAnimation { showing = eligible }
+                }
             }
-            content()
-        }
-        .task {
-            for await eligible in tip.shouldDisplayUpdates { showing = eligible }
-        }
-        .onAppear { if hintedOpen { tip.invalidate(reason: .actionPerformed) } }
-        .onChange(of: hintedOpen) { open in
-            if open { tip.invalidate(reason: .actionPerformed) }
+        } else {
+            content
         }
     }
 }

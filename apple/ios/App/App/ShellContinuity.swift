@@ -10,6 +10,8 @@ final class ShellContinuity {
     private var observation: NSKeyValueObservation?
     private weak var watched: WKWebView?
     private var current: NSUserActivity?
+    /// A native page of one piece (a book, a paper) is on screen: that piece is offered instead of the page underneath.
+    private var reading: (entry: DrReadingEntry, document: Bool)?
 
     private var bundleID: String { Bundle.main.bundleIdentifier ?? "app" }
 
@@ -24,12 +26,39 @@ final class ShellContinuity {
         refresh()
     }
 
+    /// Offer this piece to the person's other devices (the Mac opens it in its own reader, its file if `document`).
+    func showReading(_ kind: DrReadingEntry.Kind, slug: String, title: String, document: Bool) {
+        reading = (DrReadingEntry(kind: kind, slug: slug, title: title, position: 0, total: 0, at: Date()), document)
+        refresh()
+    }
+
+    /// The piece's page closed: the page underneath is offered again.
+    func endReading(slug: String) {
+        guard reading?.entry.slug == slug else { return }
+        reading = nil
+        refresh()
+    }
+
     func refresh() {
         let model = ShellModel.shared
         guard model.signedIn, let web = model.bridge.webView else { stop(); return }
+        let base = KitConfig.current.baseURL
+        if let reading, let path = DrHandoff.sitePath(kind: reading.entry.kind, slug: reading.entry.slug),
+           let next = KitContinuity.activity(bundleID: bundleID, title: reading.entry.title, page: URL(string: path, relativeTo: base)?.absoluteURL, base: base) {
+            next.userInfo = DrHandoff.userInfo(reading.entry, document: reading.document)
+            if current?.webpageURL == next.webpageURL, current?.title == next.title,
+               (current?.userInfo?[DrHandoff.Key.document] as? Bool) == reading.document { return }
+            install(next)
+            return
+        }
         let title = model.active.map { model.label(for: $0) } ?? KitConfig.current.appName
-        guard let next = KitContinuity.activity(bundleID: bundleID, title: title, page: web.url, base: KitConfig.current.baseURL) else { stop(); return }
-        if current?.webpageURL == next.webpageURL, current?.title == next.title { return }
+        guard let next = KitContinuity.activity(bundleID: bundleID, title: title, page: web.url, base: base) else { stop(); return }
+        if current?.webpageURL == next.webpageURL, current?.title == next.title, current?.userInfo?[DrHandoff.Key.kind] == nil { return }
+        install(next)
+    }
+
+    private func install(_ next: NSUserActivity) {
+        let model = ShellModel.shared
         current?.invalidate()
         current = next
         model.bridge.userActivity = next

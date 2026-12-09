@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		3BD804EA324733794AB1A080 /* DrReadLaterControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBC32BD8CDB39002DE8DC03B /* DrReadLaterControl.swift */; };
+		38132303520747F3DF7E65EA /* DrControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = E16BD776E58FF0348A5AF191 /* DrControls.swift */; };
+		5E0CB3CAAF9032B79217F6C5 /* DrControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = E16BD776E58FF0348A5AF191 /* DrControls.swift */; };
 		0242467DB8126E0AE05DEB9C /* CardClipApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 849054318D0F6E54560B67DE /* CardClipApp.swift */; };
 		0D25575F6C4F9F7F8C3B933F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3AE728C776D3801D93626415 /* Assets.xcassets */; };
 		0E59811CDAB38D185DDCA6F7 /* NativeBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = B24299A0DE0CA8C8500D8621 /* NativeBridge.swift */; };
@@ -150,7 +153,9 @@
 		8C9A8D16D33D43E235289C2C /* DrLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrLogic.swift; sourceTree = "<group>"; };
 		D7A11B0C5E3F4A6B9C2D1E02 /* DrLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrLibrary.swift; sourceTree = "<group>"; };
 		D46CF8922165F94B5728A65B /* DrWidgets.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DrWidgets.swift; sourceTree = "<group>"; };
+		EBC32BD8CDB39002DE8DC03B /* DrReadLaterControl.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DrReadLaterControl.swift; sourceTree = "<group>"; };
 		316F107FD9D3C1144F86AAD5 /* DrShared.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DrShared.swift; sourceTree = "<group>"; };
+		E16BD776E58FF0348A5AF191 /* DrControls.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DrControls.swift; sourceTree = "<group>"; };
 		A42F1073B96C0906F83F5460 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		BF6B75901242A88E4F968545 /* DrWidgets.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = DrWidgets.entitlements; sourceTree = "<group>"; };
 		33489F52B71380A004D99559 /* DrWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = DrWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -326,6 +331,7 @@
 			isa = PBXGroup;
 			children = (
 				D46CF8922165F94B5728A65B /* DrWidgets.swift */,
+				EBC32BD8CDB39002DE8DC03B /* DrReadLaterControl.swift */,
 				A42F1073B96C0906F83F5460 /* Info.plist */,
 				BF6B75901242A88E4F968545 /* DrWidgets.entitlements */,
 			);
@@ -337,6 +343,7 @@
 			isa = PBXGroup;
 			children = (
 				316F107FD9D3C1144F86AAD5 /* DrShared.swift */,
+				E16BD776E58FF0348A5AF191 /* DrControls.swift */,
 			);
 			name = Shared;
 			path = Shared;
@@ -536,6 +543,7 @@
 				090E0D58FFCAA1F6E07B373E /* DrListen.swift in Sources */,
 				39405E3348943A0549A9B221 /* DrCompanion.swift in Sources */,
 				D7E1A0C0FFEE000000000001 /* DrIntents.swift in Sources */,
+				5E0CB3CAAF9032B79217F6C5 /* DrControls.swift in Sources */,
 				E90E15FE5CCA89CDA554EF4B /* DrLogic.swift in Sources */,
 				D7A11B0C5E3F4A6B9C2D1E01 /* DrLibrary.swift in Sources */,
 				E14C69B1912B44BBAF0EE593 /* DrShared.swift in Sources */,
@@ -557,6 +565,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				C03B52B3F85908F125876FFD /* DrWidgets.swift in Sources */,
+				3BD804EA324733794AB1A080 /* DrReadLaterControl.swift in Sources */,
+				38132303520747F3DF7E65EA /* DrControls.swift in Sources */,
 				8E1F596B273C4678E38A2FCB /* DrShared.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -846,6 +856,7 @@
 		E92B6A405A14ED8A59A38DC3 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) DR_WIDGETS_EXTENSION";
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = DrWidgets/DrWidgets.entitlements;
@@ -874,6 +885,7 @@
 		24247853ECF0A515C248CA40 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) DR_WIDGETS_EXTENSION";
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = DrWidgets/DrWidgets.entitlements;

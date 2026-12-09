@@ -10,6 +10,7 @@ struct DrWidgetsBundle: WidgetBundle {
     var body: some Widget {
         DrTodayWidget()
         if #available(iOS 16.2, *) { DrListenLiveActivity() }
+        if #available(iOS 18.0, *) { DrReadLaterControl() }
     }
 }
 

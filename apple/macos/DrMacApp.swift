@@ -17,6 +17,8 @@ struct DrMacApp: App {
     @NSApplicationDelegateAdaptor(DrMacAppDelegate.self) private var delegate
     @StateObject private var model = DrMacModel()
     @AppStorage("dr.mac.theme") private var theme = DrMacThemeChoice.auto.rawValue
+    @AppStorage(DrMacApp.menuBarKey) private var showsMenuBar = true
+    static let menuBarKey = "dr.mac.menuBarReading"
 
     var body: some Scene {
         // One window: the library is a single place, and a second window would have to take the web view
@@ -39,6 +41,14 @@ struct DrMacApp: App {
                 .environment(\.layoutDirection, .rightToLeft)
                 .environment(\.locale, Locale(identifier: "ar-u-nu-latn"))
         }
+
+        // «تابع القراءة»: where this Mac stopped in each piece, while the app is open.
+        MenuBarExtra(isInserted: $showsMenuBar) {
+            DrMacMenuBarStatus(model: model)
+        } label: {
+            Image(systemName: "book").accessibilityLabel("تابع القراءة")
+        }
+        .menuBarExtraStyle(.window)
     }
 }
 
@@ -82,6 +92,7 @@ struct DrMacCommands: Commands {
 struct DrMacSettings: View {
     @ObservedObject var model: DrMacModel
     @Binding var theme: String
+    @AppStorage(DrMacApp.menuBarKey) private var showsMenuBar = true
 
     var body: some View {
         Form {
@@ -105,6 +116,7 @@ struct DrMacSettings: View {
                     Button("مسح القائمة") { model.reading.forEach(model.forgetReading) }
                         .disabled(model.reading.isEmpty)
                 }
+                Toggle("إظهار «تابع القراءة» في شريط القوائم", isOn: $showsMenuBar)
             }
         }
         .formStyle(.grouped)

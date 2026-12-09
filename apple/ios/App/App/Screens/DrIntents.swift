@@ -104,6 +104,9 @@ struct DrOpenSectionIntent: AppIntent {
     static var title: LocalizedStringResource = "افتح قسماً"
     static var description = IntentDescription("يفتح قسماً من موقع د. أحمد الفيلكاوي داخل التطبيق.")
     static var openAppWhenRun = true
+    /// iOS 26+: the declaration the system reads (`openAppWhenRun` above serves iOS 16–25).
+    @available(iOS 26.0, *)
+    static var supportedModes: IntentModes { .foreground(.immediate) }
     @Parameter(title: "القسم") var section: DrSectionEntity
     init() {}
     init(section: DrSectionEntity) { self.section = section }
@@ -121,6 +124,9 @@ struct DrTodayArticleIntent: AppIntent {
     static var title: LocalizedStringResource = "مقال اليوم"
     static var description = IntentDescription("يفتح مقال اليوم من مقالات الدكتور.")
     static var openAppWhenRun = true
+    /// iOS 26+: the declaration the system reads (`openAppWhenRun` above serves iOS 16–25).
+    @available(iOS 26.0, *)
+    static var supportedModes: IntentModes { .foreground(.immediate) }
 
     func perform() async throws -> some IntentResult {
         let item = DrShared.readBriefing()?.featured()
@@ -136,6 +142,9 @@ struct DrOpenItemIntent: AppIntent {
     static var title: LocalizedStringResource = "افتح من المكتبة"
     static var description = IntentDescription("يفتح مقالاً أو كتاباً أو بحثاً من مكتبة د. أحمد الفيلكاوي.")
     static var openAppWhenRun = true
+    /// iOS 26+: the declaration the system reads (`openAppWhenRun` above serves iOS 16–25).
+    @available(iOS 26.0, *)
+    static var supportedModes: IntentModes { .foreground(.immediate) }
     @Parameter(title: "المادة") var item: DrLibraryEntity
     init() {}
     init(item: DrLibraryEntity) { self.item = item }
@@ -154,6 +163,9 @@ struct DrSearchArticlesIntent: AppIntent {
     static var title: LocalizedStringResource = "ابحث في المقالات"
     static var description = IntentDescription("يفتح المقالات وفيها ما تبحث عنه.")
     static var openAppWhenRun = true
+    /// iOS 26+: the declaration the system reads (`openAppWhenRun` above serves iOS 16–25).
+    @available(iOS 26.0, *)
+    static var supportedModes: IntentModes { .foreground(.immediate) }
     @Parameter(title: "الكلمات") var words: String
     init() {}
 
@@ -171,6 +183,9 @@ struct DrCueEpisodeIntent: AppIntent {
     static var title: LocalizedStringResource = "جهّز حلقة للاستماع"
     static var description = IntentDescription("يفتح «استمع» على الحلقة جاهزةً ومتوقفة؛ لا يبدأ الصوت إلا بضغطة تشغيل.")
     static var openAppWhenRun = true
+    /// iOS 26+: the declaration the system reads (`openAppWhenRun` above serves iOS 16–25).
+    @available(iOS 26.0, *)
+    static var supportedModes: IntentModes { .foreground(.immediate) }
     @Parameter(title: "الحلقة") var episode: DrEpisodeEntity
     init() {}
 

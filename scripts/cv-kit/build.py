@@ -3,7 +3,7 @@
 HTML from the site's own data (src/data.ts, research-papers.ts, fonts, portrait, covers).
 
   pip install segno
-  python scripts/cv-kit/build.py [out_dir] [general academic academic-en training media]
+  python scripts/cv-kit/build.py [out_dir] [general academic academic-en training training-en media]
 
 Then print each HTML to PDF (A4, no margins, backgrounds on), e.g.
   "Google Chrome" --headless --no-pdf-header-footer --print-to-pdf=cv.pdf file:///.../academic.html
@@ -589,6 +589,47 @@ t.page('<div class="tight">' +
 )
 t.end('برنامجٌ يُبنى<br><em>على حاجتكم.</em>', 'لطلب برنامج تدريبي أو استشارة: امسح الرمز لحجز لقاء تعريفي، ويصلكم بعده مقترح مفصّل بالمحاور والمدة والمخرجات.', OTHERS('training'))
 
+# ================================================================ 3b) TRAINING — ENGLISH
+DOCS['training-en'] = dict(file='Dr-Alfailakawi-Training-EN', ar='Training Profile', en='TRAINING PROFILE', tint='#A9C7AE', tintL='#3F6B52', lang='en',
+                           sub='Training programs and consulting that turn digital knowledge into a skill people use the very next day.')
+te = Doc('training-en')
+te.cover('03', [('18+', 'documented workshops & programs'), ('5', 'countries delivered in'), ('10', 'ready-to-run programs'), (N_CERT, 'professional certificates')])
+TRACKS_EN = [
+ ('TRACK 01', 'AI & Digital Productivity', ['Artificial intelligence and its practical uses in learning and administration', 'Smart learning and emerging technologies', 'Smart electronic assessment and grading', 'Google tools for professional productivity']),
+ ('TRACK 02', 'Leadership & Institutional Planning', ['Modern strategic planning for organizations', 'Operational planning: from plan to practice', 'Building high-performance teams']),
+ ('TRACK 03', 'Influence & Communication', ['Effective communication and influence', 'High-impact professional presentations']),
+ ('TRACK 04', 'Family & the Digital Society', ['Family technology and digital awareness']),
+]
+te.page('<div class="tight">' +
+  te.sec('The Trainer', 'THE TRAINER', '<p class="lead">A university professor who trains with a researcher’s rigour and a consultant’s practicality: <b>Microsoft Certified Innovative Educator Trainer (MIE Trainer)</b>, and trainer and consultant at Makers Academy. He has delivered programs for government, banking and educational institutions in Kuwait and abroad, including the Central Bank of Kuwait. Every program is built around the client’s need and closes with measurable, hands-on application.</p>') +
+  f'<div class="sec" style="margin-top:4mm">{nums([("18+","documented workshops"),("5","countries"),("10","ready-to-run programs"),("6","consulting areas")])}</div>' +
+  te.sec('Clients', 'CLIENTS', chips(['Central Bank of Kuwait', 'Kuwait Chamber of Commerce & Industry', 'Ministry of Youth', 'Public Authority for Youth', 'Foundation Course for Broadcasters', 'Discovery Forum', 'Makers Academy', 'Schools & educational institutions'])) +
+  te.sec('Delivered in', 'DELIVERED IN', chips(['Kuwait', 'Saudi Arabia', 'Oman', 'Malaysia · Kuala Lumpur', 'USA · Kalamazoo'], 'solid')) +
+  te.sec('Consulting', 'CONSULTING', cards([
+     ('01', 'Digital transformation in learning', 'From scattered initiatives to measurable results.'),
+     ('02', 'Smart learning design', 'Digital and blended learning built around the learner.'),
+     ('03', 'Digital leadership development', 'Leaders ready for data-informed decisions.'),
+     ('04', 'Faculty and trainer development', 'E-learning skills and modern assessment.'),
+     ('05', 'Distance and blended learning', 'Course design and platform management.'),
+     ('06', 'Gamification', 'Game mechanics in learning and training.'),
+  ], cols=3, top=False)) + '</div>'
+)
+te.page('<div class="tight">' +
+  te.sec('Training Programs', 'PROGRAMS', '<div class="cols2">' + ''.join(
+      f'<div class="card top"><span class="k">{k}</span><h3 style="font-size:13pt;margin-bottom:2.4mm">{e(name)}</h3>{ul([e(i) for i in items])}</div>' for k, name, items in TRACKS_EN) + '</div>'
+      + '<p class="note">Duration and detailed content of each program are tailored to the target audience and the client’s needs. All programs are delivered in Arabic.</p>') +
+  te.sec('Track Record', 'TRACK RECORD', (lambda R: '<div class="cols2" style="gap:0 8mm">' + ul([f'{e(x)} <small>· {e(y)}</small>' for x, y in R[:7]]) + ul([f'{e(x)} <small>· {e(y)}</small>' for x, y in R[7:]]) + '</div>')([
+        ('Creative Teamwork', 'Central Bank of Kuwait'), ('Technology Marketing', 'Kuwait Chamber of Commerce & Industry'),
+        ('Educational Technology', 'Ministry of Youth'), ('One-Team Spirit', 'Foundation Course for Broadcasters'),
+        ('Family Technology', 'Second Discovery Forum'), ('“Skills That Destroy the Mind”', 'Oman'),
+        ('“Stop Distance Learning Now”', 'Kuwait'), ('Communication Skills', 'Kuwait · Kuala Lumpur'),
+        ('Decision Making', 'Kuwait · Saudi Arabia'), ('Time Management', 'Kuwait · Saudi Arabia'),
+        ('Teamwork Skills', 'Kuwait · Kalamazoo, USA'), ('Strategic Planning', 'Kuwait'),
+        ('Report Writing & Institutional Management', 'Kuwait'), ('Automated Grading with ZipGrade', 'Kuwait'),
+      ])) + '</div>'
+)
+te.end('A program built<br><em>around your needs.</em>', 'To request a training program or consultation: scan the code to book an introductory meeting, followed by a detailed proposal with topics, duration and outcomes.', 'Academic CV (English &amp; Arabic) · Profile · Media Kit')
+
 # ================================================================ 4) MEDIA
 m = Doc('media')
 years_m = sorted({x['iso'][:4] for x in media})
@@ -626,7 +667,7 @@ m.end('ضيفٌ يُضيف<br><em>للحوار معنى.</em>', 'لدعوات ا
 
 # ---------------------------------------------------------------- render
 only = [a for a in sys.argv[1:] if a in DOCS]
-for key, doc in (('general', g), ('academic', a), ('academic-en', ae), ('training', t), ('media', m)):
+for key, doc in (('general', g), ('academic', a), ('academic-en', ae), ('training', t), ('training-en', te), ('media', m)):
     if only and key not in only:
         continue
     h = OUT / f'{key}.html'

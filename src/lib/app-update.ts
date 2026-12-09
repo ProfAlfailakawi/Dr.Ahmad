@@ -18,9 +18,11 @@
  *     يأتي بالحزمة الجديدة، بلا افتتاحيةٍ مُعادة (boot.js يقرأ QUIET_KEY). فإن وصلت الصفحة
  *     على البصمة القديمة رغم ذلك، فقد جاءت من نسخة مخزّنة قديمة ← ننفّذ الـ hard refresh
  *     نيابةً عن المستخدم: حذف كل الـ caches وإلغاء تسجيل العامل ثم إعادة تحميل — مرة واحدة
- *     فقط. وإن بقيت قديمةً بعده تركنا هذا الإصدار ساعةً كاملة: لا حلقة إعادة تحميل أبداً.
+ *     فقط، وبعد أن تؤكّد الاستضافة لحظتها أن الإصدار الأحدث موجود (فلا يُمسح شيء والشبكة
+ *     مقطوعة). وإن بقيت قديمةً بعده تركنا هذا الإصدار ساعةً كاملة: لا حلقة إعادة تحميل أبداً.
  *  4) لا ترقية فوق عمل جارٍ: كتابة في آخر عشر ثوانٍ أو نافذة حوارية مفتوحة أو سحب/إفلات أو
- *     aria-busy تُبقي التنقّل عادياً. التحديث الصحيح هو الذي لا يلاحظه أحد.
+ *     aria-busy أو صوتٌ بدأ تشغيله (المشغّل الدائم يواصل عبر الصفحات) تُبقي التنقّل عادياً.
+ *     التحديث الصحيح هو الذي لا يلاحظه أحد.
  *
  * زواحف البحث والإعلانات (boot.js يضع is-crawler) تأخذ لقطةً للصفحة، فلا منارة لها ولا ترقية.
  *
@@ -141,6 +143,20 @@ export function pageIsBusy(): boolean {
   return false;
 }
 
+/**
+ * صوتٌ أو فيديو بدأ تشغيله: المشغّل الدائم (src/lib/persistent-audio.tsx) يواصل عبر صفحات
+ * التطبيق، والتحميل الكامل يقطعه ويُغلق شريطه. مشغّلٌ لم يبدأ بعد (في مقالة) لا يمنع.
+ */
+function mediaInUse(): boolean {
+  try {
+    for (const media of Array.from(document.querySelectorAll('audio, video')) as HTMLMediaElement[]) {
+      if (media.ended) continue;
+      if (!media.paused || (media.currentSrc && media.currentTime > 0)) return true;
+    }
+  } catch { /* تجاهُل */ }
+  return false;
+}
+
 function watchActivity(): void {
   window.addEventListener('input', () => { lastTypingAt = Date.now(); }, true);
   window.addEventListener('keydown', (event) => {
@@ -177,9 +193,13 @@ async function purgeShell(): Promise<void> {
 }
 
 /* ------------------------ الطبقة الأولى: سؤال الاستضافة ------------------------ */
-async function fetchServerBuild(): Promise<string | null> {
+/**
+ * @param fresh عنوانٌ فريد لا تحمله أي ذاكرة (لا المتصفح ولا عامل خدمة قديم): لتأكيد التصعيد،
+ *              فتعطي الشبكةُ المقطوعة null لا جواباً مخزّناً.
+ */
+async function fetchServerBuild(fresh = false): Promise<string | null> {
   try {
-    const response = await fetch(VERSION_URL, {
+    const response = await fetch(fresh ? `${VERSION_URL}?t=${Date.now()}` : VERSION_URL, {
       cache: 'no-store',
       credentials: 'same-origin',
       headers: { accept: 'application/json' },
@@ -200,14 +220,15 @@ async function fetchServerBuild(): Promise<string | null> {
 function upgradeOnNavigation(url: string | URL | null | undefined): boolean {
   const target = pendingTarget;
   if (!target || updating || url == null) return false;
-  if (navigator.onLine === false || gaveUpRecently(target) || pageIsBusy()) return false;
+  if (navigator.onLine === false || gaveUpRecently(target) || pageIsBusy() || mediaInUse()) return false;
   let next: URL;
   try { next = new URL(String(url), window.location.href); } catch { return false; }
   if (next.origin !== window.location.origin) return false;
   // قفزةٌ داخل الصفحة نفسها (#قسم) ليست تنقّلاً يستحق تحميلاً كاملاً.
   if (next.pathname === window.location.pathname && next.search === window.location.search) return false;
 
-  updating = true;
+  // لا نقفل `updating` هنا: إن أُلغي الانتقال (نافذة «مغادرة الصفحة؟») أو نقر الزائر رابطاً آخر
+  // قبل اكتماله، فالتنقّل التالي محاولةٌ جديدة، والأخير يفوز كما في أي موقع عادي.
   writeLocal(TARGET_KEY, target);
   markQuietLoad();
   window.location.assign(next.href);
@@ -224,15 +245,15 @@ function installNavigationUpgrade(): void {
 }
 
 /**
- * عند الإقلاع: إن كان المخزّن يقول إننا حاولنا الوصول إلى بصمة بعينها ولا نزال على القديمة،
- * فالتحميل جاء من نسخة مخزّنة قديمة ← نصعّد مرة واحدة إلى المسح الكامل.
- * @returns true إذا بدأ التصعيد (فلا داعي لتركيب المنارة، الصفحة على وشك إعادة التحميل).
+ * عند الإقلاع: إن كان المخزّن يقول إننا انتقلنا إلى بصمة بعينها ولا نزال على أقدم منها، فالتحميل
+ * جاء من نسخة مخزّنة قديمة.
+ * @returns true إن لزم التصعيد (المسح الكامل مرة واحدة، بعد التأكيد).
  */
 function reconcileAfterReload(): boolean {
   const target = readLocal(TARGET_KEY);
   if (!target) return false;
 
-  if (target === BUILD_ID || !isNewerBuild(target, BUILD_ID)) {
+  if (!isNewerBuild(target, BUILD_ID)) {
     // وصلنا (أو تجاوزناه إلى أحدث): تُمسح العلامتان حتى يبقى المسار متاحاً للإصدار القادم.
     dropLocal(TARGET_KEY);
     dropLocal(HARD_KEY);
@@ -246,14 +267,27 @@ function reconcileAfterReload(): boolean {
     writeLocal(GAVE_UP_KEY, `${target}|${Date.now()}`);
     return false;
   }
-
-  writeLocal(HARD_KEY, '1');
-  void (async () => {
-    await purgeShell();
-    markQuietLoad();
-    window.location.reload();
-  })();
   return true;
+}
+
+/**
+ * الـ hard refresh نيابةً عن المستخدم، مرة واحدة. هو يحذف كل الكاش ويلغي عامل الخدمة، فلا يجوز
+ * إلا إذا أكّدت الاستضافة الآن أن لديها إصداراً أحدث: والشبكة مقطوعة كان سيترك التطبيق بلا نسخته
+ * المحفوظة، والإصدار المسحوب (تراجعٌ في النشر) لا يستحق شيئاً.
+ */
+async function escalate(): Promise<void> {
+  updating = true; // لا منارة ولا ترقية أثناء التأكيد
+  const serverBuild = await fetchServerBuild(true);
+  if (!serverBuild || !isNewerBuild(serverBuild, BUILD_ID)) {
+    dropLocal(TARGET_KEY);
+    dropLocal(HARD_KEY);
+    updating = false;
+    return;
+  }
+  writeLocal(HARD_KEY, '1');
+  await purgeShell();
+  markQuietLoad();
+  window.location.reload();
 }
 
 /* --------------------------- الطبقة الثانية: المنارة --------------------------- */
@@ -323,7 +357,8 @@ export function installAppUpdate(options: { chunkRecovery?: boolean } = {}): voi
   // زاحف بحثٍ أو إعلانات يلتقط الصفحة كما هي: لا منارة ولا تحميل كامل يقطع لقطته.
   if (isCrawler()) return;
 
-  if (reconcileAfterReload()) return; // الصفحة على وشك إعادة التحميل بعد مسح كامل
+  // وصلت الصفحة قديمةً بعد ترقية: تصعيدٌ واحد بعد التأكيد (`updating` يوقف المنارة خلاله).
+  if (reconcileAfterReload()) void escalate();
 
   watchActivity();
   installNavigationUpgrade();

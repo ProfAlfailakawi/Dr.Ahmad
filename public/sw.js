@@ -132,6 +132,8 @@ self.addEventListener('fetch', (e) => {
     || pathname.startsWith('/files/')
     || pathname.startsWith('/audio/')
     || pathname.startsWith('/covers/')
+    // بصمة الإصدار (src/lib/app-update.ts): نسخةٌ مخزّنة منها تضلّل التحديث الصامت.
+    || pathname === '/build-id.json'
     || /\.(?:pdf|pptx|docx|xlsx|zip|mp3|mp4|webm)$/i.test(pathname)
   if (networkOnly) return
 

@@ -32,7 +32,7 @@ const CURRENT = id(T0, 'a09e7afa')
 const NEWER = id(T0 + 3_600_000, 'b1234567')
 const OLDER = id(T0 - 3_600_000, 'c7654321')
 
-function page({ prod = true, crawler = false, server = CURRENT, local = {}, online = true, path = '/articles/x' } = {}) {
+function page({ prod = true, crawler = false, server = CURRENT, local = {}, online = true, path = '/articles/x', media = [] } = {}) {
   const clock = { now: T0 + 86_400_000 }
   const localStore = { ...local }
   const sessionStore = {}
@@ -63,12 +63,13 @@ function page({ prod = true, crawler = false, server = CURRENT, local = {}, onli
     hidden: false,
     documentElement: { classList: { contains: (name) => crawler && name === 'is-crawler' }, getAttribute: () => null },
     body: { getAttribute: () => null },
-    querySelectorAll: () => [],
+    querySelectorAll: (selector) => (/audio|video/.test(selector) ? media : []),
     addEventListener: (type, fn) => { (docListeners[type] ||= []).push(fn) },
   }
   const state = { server }
   const fetch = async (url, init) => {
     fetched.push({ url, cache: init && init.cache })
+    if (state.server == null) throw new TypeError('Failed to fetch') // الشبكة مقطوعة
     return { ok: true, json: async () => ({ build: state.server }) }
   }
   const context = {
@@ -179,15 +180,32 @@ for (const target of [CURRENT, OLDER]) {
   assert.equal(p.intervals.length, 1)
 }
 
-/* وصلت الصفحة على القديم: hard refresh واحد هادئ. */
+/* وصلت الصفحة على القديم والاستضافة تؤكّد الأحدث (بعنوانٍ لا تحمله ذاكرة): hard refresh واحد هادئ. */
 {
   const p = page({ server: NEWER, local: { 'app-update:target-build': NEWER } })
   p.install()
+  p.navigate('/cv') // أثناء التأكيد: تنقّلٌ عادي، لا ترقية فوق التصعيد
+  assert.deepEqual(p.assigned, [])
   await p.flush()
+  assert.deepEqual(p.fetched.map((f) => f.url), [`/build-id.json?t=${p.clock.now}`])
   assert.equal(p.reloads(), 1)
   assert.equal(p.localStore['app-update:hard-refreshed'], '1')
   assert.ok(p.sessionStore['app-update:quiet'])
-  assert.equal(p.intervals.length, 0)
+}
+
+/* لم تؤكّد الاستضافة إصداراً أحدث (تراجعٌ في النشر، أو الشبكة مقطوعة): لا مسح ولا إعادة تحميل،
+   تُمسح العلامات، وتعمل المنارة بعدها كالمعتاد. */
+for (const server of [CURRENT, OLDER, null]) {
+  const p = page({ server, local: { 'app-update:target-build': NEWER } })
+  p.install()
+  await p.flush()
+  assert.equal(p.reloads(), 0, String(server))
+  assert.equal(p.localStore['app-update:target-build'], undefined)
+  assert.equal(p.localStore['app-update:hard-refreshed'], undefined)
+  p.state.server = NEWER
+  await p.check()
+  p.navigate('/cv')
+  assert.deepEqual(p.assigned, [`${ORIGIN}/cv`])
 }
 
 /* وبقيت على القديم بعده: لا حلقة — يُترك هذا الإصدار ساعة ثم يُحاوَل مرة. */
@@ -209,4 +227,31 @@ for (const target of [CURRENT, OLDER]) {
   assert.deepEqual(p.assigned, [`${ORIGIN}/research`])
 }
 
-console.log('✓ Silent update: live in production, never reloads a page being read, upgrades on the next navigation, never downgrades, no reload loop, skips crawlers')
+/* صوتٌ يعمل (المشغّل الدائم) أو متوقّفٌ في منتصفه: لا تحميل كامل يقطعه. مشغّلٌ لم يبدأ أو انتهى: لا يمنع. */
+for (const [media, upgrades] of [
+  [{ paused: false, ended: false, currentSrc: 'https://x/a.mp3', currentTime: 3 }, false],
+  [{ paused: true, ended: false, currentSrc: 'https://x/a.mp3', currentTime: 42 }, false],
+  [{ paused: true, ended: false, currentSrc: 'https://x/a.mp3', currentTime: 0 }, true],
+  [{ paused: true, ended: false, currentSrc: '', currentTime: 0 }, true],
+  [{ paused: true, ended: true, currentSrc: 'https://x/a.mp3', currentTime: 90 }, true],
+]) {
+  const p = page({ server: NEWER, media: [media] })
+  p.install()
+  await p.check()
+  p.navigate('/cv')
+  assert.deepEqual(p.assigned, upgrades ? [`${ORIGIN}/cv`] : [], JSON.stringify(media))
+  assert.deepEqual(p.pushed, upgrades ? [] : ['/cv'])
+}
+
+/* أُلغي الانتقال (نافذة «مغادرة الصفحة؟») أو نُقر رابطٌ آخر قبل اكتماله: التنقّل التالي محاولةٌ جديدة. */
+{
+  const p = page({ server: NEWER })
+  p.install()
+  await p.check()
+  p.navigate('/cv')
+  p.navigate('/research')
+  assert.deepEqual(p.assigned, [`${ORIGIN}/cv`, `${ORIGIN}/research`])
+  assert.deepEqual(p.pushed, [])
+}
+
+console.log('✓ Silent update: live in production, never reloads a page being read, upgrades on the next navigation, spares playing audio, hard refresh only when the host confirms, never downgrades, no reload loop, skips crawlers')

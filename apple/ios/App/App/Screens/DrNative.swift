@@ -1,6 +1,7 @@
 import SwiftUI
 import WebKit
 import Combine
+import QuickLook
 
 // MARK: - The app's identity for the shared kit (the site's own tokens, DESIGN.md, not new ones)
 
@@ -52,6 +53,8 @@ final class DrNative: ObservableObject {
     @Published var pendingPath: String?
     /// A book or a paper asked for from outside (Shortcuts, Spotlight, Handoff): «الكتب والأبحاث» opens its native page.
     @Published var pendingRoute: DrLibraryRoute?
+    /// The book or paper whose full page the web layer shows now (Handoff and the file follow it).
+    @Published var webPiece: DrWebPiece?
     /// Words asked for from Shortcuts: «المقالات» opens with them already in its search field.
     @Published var pendingQuery: String?
     /// An episode asked for from Shortcuts or Spotlight: «استمع» shows it ready, paused, until the person presses play.
@@ -112,6 +115,19 @@ final class DrNative: ObservableObject {
     }
 
     private var isStale: Bool { if case .loaded(_, true, _) = feed.state { return true }; return false }
+
+    /// A reading of the page itself arrived in this launch (not only the cache from an earlier one).
+    var hasFreshReading: Bool { if case .loaded(_, false, _) = feed.state { return true }; return false }
+
+    /// The web view's address moved (a link inside the page, its own back button): the piece follows the page shown,
+    /// so Handoff and the file button never speak of a book the person has left.
+    func pageURLChanged(_ url: URL?) {
+        guard let current = webPiece, let url else { return }
+        guard let found = DrCatalog.piece(atPath: url.path) else { webPiece = nil; return }
+        let kind: DrLibraryRoute.Kind = found.kind == .book ? .book : .paper
+        if kind == current.kind, found.slug == current.slug { return }
+        webPiece = DrWebPiece.find(DrLibraryRoute(kind: kind, slug: found.slug), in: cachedSnapshot)
+    }
 
     private static let readScript = #"""
     const nd = window.__nativeData;
@@ -191,6 +207,97 @@ struct DrLibraryRoute: Equatable {
     var openDocument = false
 }
 
+/// A book or a paper whose full page is open in the web layer. The page is the web's (its table of contents, evidence
+/// passport, citations…); the app keeps what only it can add: the Handoff entry for the Mac reader and the Quick Look file.
+struct DrWebPiece: Equatable {
+    var kind: DrLibraryRoute.Kind
+    var slug: String
+    var title: String
+    var pdf: URL?
+
+    var path: String {
+        let enc = slug.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? slug
+        return (kind == .book ? "/publications/" : "/research/") + enc
+    }
+    var readingKind: DrReadingEntry.Kind { kind == .book ? .book : .paper }
+
+    init(book: DrBook) {
+        kind = .book; slug = book.s; title = book.t
+        pdf = DrFormat.absoluteURL(book.pdf, base: DrConfig.baseURL).flatMap { DrPDFPolicy.isAllowed($0, base: DrConfig.baseURL) ? $0 : nil }
+    }
+    init(paper: DrPaper) {
+        kind = .paper; slug = paper.s; title = paper.ar.isEmpty ? paper.t : paper.ar
+        pdf = DrFormat.absoluteURL(paper.pdf, base: DrConfig.baseURL).flatMap { DrPDFPolicy.isAllowed($0, base: DrConfig.baseURL) ? $0 : nil }
+    }
+
+    /// The piece a route names, once the reading holds it.
+    static func find(_ route: DrLibraryRoute, in snap: DrSnapshot) -> DrWebPiece? {
+        switch route.kind {
+        case .book: return snap.books.first { $0.s == route.slug }.map(DrWebPiece.init(book:))
+        case .paper: return snap.papers.first { $0.s == route.slug }.map(DrWebPiece.init(paper:))
+        }
+    }
+}
+
+/// The file of a book or paper, previewed with Quick Look. The download runs in `URLSession` off the main actor and
+/// writes straight to disk; the address, the answer's type and size, and the file's first bytes are all checked by
+/// `DrPDFPolicy` before Quick Look is given anything.
+@MainActor
+final class DrPDFPreview: ObservableObject {
+    @Published var url: URL?
+    @Published private(set) var downloading = false
+    /// 0...1 while the size is known, nil until then.
+    @Published private(set) var progress: Double?
+    @Published var failed = false
+    private var file: URL?
+    private var task: Task<Void, Never>?
+
+    func open(_ remote: URL) {
+        guard !downloading, url == nil else { return }
+        task?.cancel()
+        task = Task { await fetch(remote) }
+    }
+
+    func cancel() {
+        task?.cancel()
+        task = nil
+    }
+
+    func close() {
+        cancel()
+        url = nil
+        discard()
+    }
+
+    /// Quick Look may still be closing the file: remove it a moment later (the folder is also emptied at launch).
+    func discard() {
+        guard let old = file, url == nil else { return }
+        file = nil
+        Task.detached(priority: .utility) {
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            try? FileManager.default.removeItem(at: old)
+        }
+    }
+
+    private func fetch(_ remote: URL) async {
+        downloading = true
+        progress = nil
+        defer { downloading = false; progress = nil }
+        let local = DrPDFPolicy.newTemporaryFile()
+        do {
+            let got = try await DrPDFDownload.fetch(remote, base: DrConfig.baseURL, to: local) { value in
+                Task { @MainActor [weak self] in if self?.downloading == true { self?.progress = value } }
+            }
+            if Task.isCancelled { try? FileManager.default.removeItem(at: got); return }
+            file = got
+            url = got
+        } catch {
+            try? FileManager.default.removeItem(at: local)
+            if !(error is CancellationError), !Task.isCancelled { failed = true }
+        }
+    }
+}
+
 // MARK: - Which destinations have a native screen
 
 enum DrScreen: Equatable {
@@ -241,6 +348,9 @@ struct DrHost<Content: View>: View {
     @ObservedObject private var player = DrPlayer.shared
     @State private var showWeb = false
     @State private var showPlayer = false
+    @StateObject private var preview = DrPDFPreview()
+    /// The piece Handoff offers now (so it can be withdrawn when the page closes).
+    @State private var advertised: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -258,17 +368,15 @@ struct DrHost<Content: View>: View {
         }
         .overlay(alignment: .bottomLeading) {
             if showWeb {
-                Button { toggle(false, path: nil) } label: {
-                    Label("الشاشة الأصلية", systemImage: "rectangle.on.rectangle.angled")
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 16).padding(.vertical, 10)
-                        .background(.regularMaterial, in: Capsule())
-                        .overlay(Capsule().strokeBorder(KitTheme.separator, lineWidth: 0.5))
+                HStack(spacing: 10) {
+                    Button { toggle(false, path: nil) } label: {
+                        capsule("الشاشة الأصلية", "rectangle.on.rectangle.angled")
+                    }
+                    .buttonStyle(KitPress())
+                    .foregroundStyle(KitTheme.accent)
+                    if let piece = model.webPiece, let pdf = piece.pdf { fileButton(piece, pdf) }
                 }
-                .buttonStyle(KitPress())
-                .foregroundStyle(KitTheme.accent)
                 .padding(14)
-                .padding(.bottom, stopsAtBottomBar ? 0 : 0)
                 .transition(.scale.combined(with: .opacity))
             }
         }
@@ -287,11 +395,99 @@ struct DrHost<Content: View>: View {
         }
         .animation(KitMotion.animation(KitMotion.pageAnimation, reduce: reduceMotion), value: model.handoffNote)
         .sheet(isPresented: $showPlayer) { NowPlayingSheet() }
+        .quickLookPreview($preview.url)
+        .alert("تعذّرت معاينة الملف", isPresented: $preview.failed) {
+            Button("حسناً", role: .cancel) {}
+        } message: {
+            Text("تحقق من الاتصال ثم أعد المحاولة.")
+        }
+        .onChange(of: preview.url) { u in
+            if u == nil { preview.discard() }
+            advertise()
+        }
+        .onChange(of: model.webPiece) { p in
+            // The page moved to another piece (or away from one): its file is no longer the one on screen.
+            if p?.slug != advertised, preview.url != nil || preview.downloading { preview.close() }
+            advertise()
+        }
         .onChange(of: model.pendingPath) { _ in consumePending() }
-        .onChange(of: model.pendingRoute) { r in if r != nil, screen == .library, showWeb { toggle(false, path: nil) } }
+        .onChange(of: model.pendingRoute) { _ in takeRoute() }
+        .onChange(of: model.revision) { _ in takeRoute() }
+        // Only the books host owns the piece: another tab's host leaving must not clear a piece the books host just opened.
+        .onDisappear { if screen == .library { closePiece() } }
         .onChange(of: model.pendingQuery) { q in if q != nil, screen == .articles, showWeb { toggle(false, path: nil) } }
         .onChange(of: model.cuedEpisode) { e in if e != nil, screen == .listen, showWeb { toggle(false, path: nil) } }
-        .onAppear { consumePending() }
+        .onAppear { consumePending(); takeRoute() }
+    }
+
+    private func capsule(_ title: String, _ symbol: String) -> some View {
+        Label(title, systemImage: symbol)
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 16).padding(.vertical, 10)
+            .background(.regularMaterial, in: Capsule())
+            .overlay(Capsule().strokeBorder(KitTheme.separator, lineWidth: 0.5))
+    }
+
+    /// The book's sample or the paper's file, in Quick Look (the web page's own link opens it in the web view instead).
+    @ViewBuilder
+    private func fileButton(_ piece: DrWebPiece, _ pdf: URL) -> some View {
+        if preview.downloading {
+            Button { preview.cancel() } label: {
+                HStack(spacing: 8) {
+                    if let p = preview.progress { ProgressView(value: p).frame(width: 54) } else { ProgressView().controlSize(.small) }
+                    Text("إلغاء").font(.subheadline.weight(.semibold))
+                }
+                .padding(.horizontal, 16).padding(.vertical, 10)
+                .background(.regularMaterial, in: Capsule())
+                .overlay(Capsule().strokeBorder(KitTheme.separator, lineWidth: 0.5))
+            }
+            .buttonStyle(KitPress())
+            .foregroundStyle(KitTheme.accent)
+            .accessibilityLabel("إلغاء تنزيل الملف")
+            .accessibilityValue(preview.progress.map(DrReading.percent) ?? "")
+        } else {
+            Button { KitHaptics.tap(); preview.open(pdf) } label: {
+                capsule(piece.kind == .book ? "عيّنة الكتاب PDF" : "ملف البحث PDF", "doc.richtext")
+            }
+            .buttonStyle(KitPress())
+            .foregroundStyle(KitTheme.accent)
+            .accessibilityHint("يعرض الملف في معاينة الجهاز")
+        }
+    }
+
+    /// A book or paper asked for from outside (Shortcuts, Spotlight, Handoff): its full page opens in the web layer,
+    /// and its file too when it was open on the other device. Waits until the reading holds it (a cold launch).
+    private func takeRoute() {
+        guard screen == .library, let r = model.pendingRoute else { return }
+        let piece = DrWebPiece.find(r, in: model.cachedSnapshot)
+        switch DrPendingRoute.decide(found: piece != nil, freshReading: model.hasFreshReading) {
+        case .wait: return
+        case .drop: model.pendingRoute = nil; return
+        case .open: break
+        }
+        guard let piece else { return }
+        model.pendingRoute = nil
+        model.webPiece = piece
+        toggle(true, path: piece.path)
+        if r.openDocument, let pdf = piece.pdf { preview.open(pdf) }
+    }
+
+    /// Handoff follows what is on screen: the piece (its file while Quick Look shows it), or nothing of ours.
+    private func advertise() {
+        if let piece = model.webPiece, showWeb {
+            advertised = piece.slug
+            ShellContinuity.shared.showReading(piece.readingKind, slug: piece.slug, title: piece.title, document: preview.url != nil)
+        } else if let old = advertised {
+            advertised = nil
+            ShellContinuity.shared.endReading(slug: old)
+        }
+    }
+
+    private func closePiece() {
+        guard screen == .library, model.webPiece != nil || advertised != nil else { return }
+        preview.close()
+        model.webPiece = nil
+        advertise()
     }
 
     private func consumePending() {
@@ -310,6 +506,7 @@ struct DrHost<Content: View>: View {
             Task { await DrNative.shared.navigate(screen.webPath) }
         }
         withAnimation(KitMotion.animation(KitMotion.pageAnimation, reduce: reduceMotion)) { showWeb = web }
+        if !web { closePiece() } else { advertise() }
     }
 }
 

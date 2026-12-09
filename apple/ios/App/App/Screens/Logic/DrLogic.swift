@@ -38,17 +38,30 @@ struct DrBook: Codable, Hashable, Identifiable {
 struct DrPaper: Codable, Hashable, Identifiable {
     var s: String; var t: String; var ar: String; var y: String; var meta: String; var j: String
     var abs: String; var co: String; var pdf: String; var url: String
+    /// The study type the research page shows («دراسة تجريبية»…), Arabic only; empty when the page has none (an older page).
+    var st: String
     var id: String { s }
-    init(s: String, t: String, ar: String = "", y: String = "", meta: String = "", j: String = "", abs: String = "", co: String = "", pdf: String = "", url: String = "") {
-        self.s = s; self.t = t; self.ar = ar; self.y = y; self.meta = meta; self.j = j; self.abs = abs; self.co = co; self.pdf = pdf; self.url = url
+    init(s: String, t: String, ar: String = "", y: String = "", meta: String = "", j: String = "", abs: String = "", co: String = "", pdf: String = "", url: String = "", st: String = "") {
+        self.s = s; self.t = t; self.ar = ar; self.y = y; self.meta = meta; self.j = j; self.abs = abs; self.co = co; self.pdf = pdf; self.url = url; self.st = st
     }
     init(from decoder: Decoder) throws {
         let k = try decoder.container(keyedBy: Keys.self)
         func str(_ key: Keys) -> String { (try? k.decode(String.self, forKey: key)) ?? "" }
         s = try k.decode(String.self, forKey: .s); t = try k.decode(String.self, forKey: .t)
-        ar = str(.ar); y = str(.y); meta = str(.meta); j = str(.j); abs = str(.abs); co = str(.co); pdf = str(.pdf); url = str(.url)
+        ar = str(.ar); y = str(.y); meta = str(.meta); j = str(.j); abs = str(.abs); co = str(.co); pdf = str(.pdf); url = str(.url); st = str(.st)
     }
-    private enum Keys: String, CodingKey { case s, t, ar, y, meta, j, abs, co, pdf, url }
+    private enum Keys: String, CodingKey { case s, t, ar, y, meta, j, abs, co, pdf, url, st }
+}
+
+/// The doctorate the research page closes with (title, university, note).
+struct DrDoctorate: Codable, Hashable {
+    var t: String; var u: String; var n: String
+}
+
+/// One academic profile (Google Scholar, ORCID…), as the card shows it: the page already hid the thin ones.
+struct DrProfileLink: Codable, Hashable, Identifiable {
+    var label: String; var url: String
+    var id: String { url }
 }
 
 struct DrEpisode: Codable, Hashable, Identifiable {
@@ -79,9 +92,13 @@ struct DrSnapshot: Codable, Equatable {
     var books: [DrBook]
     var papers: [DrPaper]
     var listen: [DrEpisode]
+    /// The doctorate (nil from an older page).
+    var doc: DrDoctorate?
+    /// The academic profiles (empty from an older page).
+    var ac: [DrProfileLink]
 
-    init(v: Int = 1, at: Double = 0, articles: [DrArticle] = [], books: [DrBook] = [], papers: [DrPaper] = [], listen: [DrEpisode] = []) {
-        self.v = v; self.at = at; self.articles = articles; self.books = books; self.papers = papers; self.listen = listen
+    init(v: Int = 1, at: Double = 0, articles: [DrArticle] = [], books: [DrBook] = [], papers: [DrPaper] = [], listen: [DrEpisode] = [], doc: DrDoctorate? = nil, ac: [DrProfileLink] = []) {
+        self.v = v; self.at = at; self.articles = articles; self.books = books; self.papers = papers; self.listen = listen; self.doc = doc; self.ac = ac
     }
     init(from decoder: Decoder) throws {
         let k = try decoder.container(keyedBy: Keys.self)
@@ -91,8 +108,11 @@ struct DrSnapshot: Codable, Equatable {
         books = (try? k.decode([DrBook].self, forKey: .books)) ?? []
         papers = (try? k.decode([DrPaper].self, forKey: .papers)) ?? []
         listen = (try? k.decode([DrEpisode].self, forKey: .listen)) ?? []
+        doc = try? k.decode(DrDoctorate.self, forKey: .doc)
+        if let d = doc, d.t.isEmpty { doc = nil }
+        ac = ((try? k.decode([DrProfileLink].self, forKey: .ac)) ?? []).filter { URL(string: $0.url)?.scheme == "https" && !$0.label.isEmpty }
     }
-    private enum Keys: String, CodingKey { case v, at, articles, books, papers, listen }
+    private enum Keys: String, CodingKey { case v, at, articles, books, papers, listen, doc, ac }
 
     /// Nil when the text is not a reading at all (never a half-empty screen).
     static func decode(_ text: String) -> DrSnapshot? {
@@ -167,11 +187,62 @@ enum DrFilter {
         return out.sorted { l, r in l.year.isEmpty ? false : r.year.isEmpty ? true : l.year > r.year }
     }
 
-    static func papers(_ list: [DrPaper], query: String, year: String? = nil) -> [DrPaper] {
+    static func papers(_ list: [DrPaper], query: String, year: String? = nil, type: String? = nil) -> [DrPaper] {
         let t = DrText.tokens(query)
         return list.filter { p in
-            (year == nil || p.y == year) && DrText.matches([p.t, p.ar, p.meta, p.j, p.co].joined(separator: " "), tokens: t)
+            (year == nil || p.y == year) && (type == nil || p.st == type)
+                && DrText.matches([p.t, p.ar, p.meta, p.j, p.co, p.st].joined(separator: " "), tokens: t)
         }
+    }
+
+    /// The study types present, by name (the research page's own order).
+    static func studyTypes(_ list: [DrPaper]) -> [String] {
+        Array(Set(list.map(\.st).filter { !$0.isEmpty })).sorted()
+    }
+
+    /// How many papers each year holds («2021 — 4» on the research page).
+    static func yearCounts(_ list: [DrPaper]) -> [String: Int] {
+        var out: [String: Int] = [:]
+        for p in list where !p.y.isEmpty { out[p.y, default: 0] += 1 }
+        return out
+    }
+
+    /// The books page's order: the encyclopedia leads (its featured card), the rest as the page has them.
+    static func orderedBooks(_ list: [DrBook]) -> [DrBook] {
+        list.filter { $0.s == "encyclopedia" } + list.filter { $0.s != "encyclopedia" }
+    }
+
+    /// The name the site shows for a category (`categoryLabel`, src/lib/content-taxonomy.ts): «مجتمع» reads «المجتمع»,
+    /// and «تقنية» is written «تكنولوجيا» (src/lib/system-ui-terminology.ts), in the same order of replacements.
+    static func categoryLabel(_ category: String) -> String {
+        if category == "مجتمع" { return "المجتمع" }
+        var s = category
+        let tanween = "\u{0627}\u{064B}"
+        let pairs: [(String, String)] = [
+            ("التقنيات", "التكنولوجيات"), ("تقنيات", "تكنولوجيات"), ("للتقنية", "للتكنولوجيا"), ("بالتقنية", "بالتكنولوجيا"),
+            ("والتقنية", "والتكنولوجيا"), ("التقنية", "التكنولوجيا"), ("تقني" + tanween, "تكنولوجي" + tanween),
+            ("تقنية", "تكنولوجيا"), ("تقنيّة", "تكنولوجيا"), ("تقني", "تكنولوجي"),
+        ]
+        for (from, to) in pairs { s = s.replacingOccurrences(of: from, with: to) }
+        return s
+    }
+
+    /// The listening archive split where the widest gap between two years is (three years or more), as the page does
+    /// (`splitEras`, src/pages/Listen.tsx). One unnamed group when there is no such gap.
+    static func eras(_ list: [DrEpisode]) -> [(label: String, items: [DrEpisode])] {
+        let years = Array(Set(list.compactMap { Int($0.year) })).sorted(by: >)
+        guard years.count >= 2 else { return [("", list)] }
+        var gap = 0, boundary = 0
+        for i in 0..<(years.count - 1) where years[i] - years[i + 1] > gap { gap = years[i] - years[i + 1]; boundary = years[i] }
+        guard gap >= 3 else { return [("", list)] }
+        let recent = list.filter { (Int($0.year) ?? 0) >= boundary }
+        let earlier = list.filter { (Int($0.year) ?? 0) < boundary }
+        func range(_ items: [DrEpisode]) -> String {
+            let ys = items.compactMap { Int($0.year) }
+            guard let lo = ys.min(), let hi = ys.max() else { return "" }
+            return lo == hi ? String(lo) : "\(lo)–\(hi)"
+        }
+        return [(range(recent), recent), (range(earlier), earlier)].filter { !$0.1.isEmpty }
     }
 
     static func books(_ list: [DrBook], query: String) -> [DrBook] {
@@ -227,6 +298,27 @@ enum DrFormat {
 enum DrContact {
     static let topics = ["استشارة", "محاضرة أو ورشة", "لقاء إعلامي", "أخرى"]
     static let cooldown: TimeInterval = 60
+    /// The web form's `maxLength`s.
+    static let nameLimit = 80, emailLimit = 200, messageLimit = 3000
+
+    /// The three services the contact page lists under «لنعمل معاً.» (title, SF Symbol).
+    static let services: [(String, String)] = [
+        ("استشارات في تكنولوجيا التعليم والذكاء الاصطناعي", "bubble.left.and.bubble.right"),
+        ("محاضرات وورش عمل", "person.wave.2"),
+        ("مشاريع تحوّل رقمي للمؤسسات التعليمية", "laptopcomputer"),
+    ]
+
+    /// The file the form offers for a topic: the training profile for consulting and talks, the media kit for the press.
+    static func attachment(for topic: String?) -> (lead: String, title: String, path: String)? {
+        switch topic {
+        case "استشارة", "محاضرة أو ورشة": return ("للاطلاع قبل إرسال الطلب:", "ملف الاستشارات والبرامج التدريبية PDF", "/files/Dr-Ahmad-Training-Profile.pdf")
+        case "لقاء إعلامي": return ("للصحافة والبرامج:", "الملف الإعلامي المعتمد PDF", "/files/Dr-Ahmad-Media-Kit.pdf")
+        default: return nil
+        }
+    }
+
+    /// A field cut to its limit (letters, not bytes).
+    static func clamp(_ text: String, _ limit: Int) -> String { text.count > limit ? String(text.prefix(limit)) : text }
 
     enum Problem: Equatable { case name, email, message }
 
@@ -261,17 +353,37 @@ struct DrCardLink: Codable, Hashable, Identifiable {
     var id: String { url }
 }
 
+/// «احجز لقاءً» and «السيرة الذاتية» (card-links.json `booking` / `cv`).
+struct DrCardAction: Codable, Hashable {
+    var title: String; var url: String
+}
+
 struct DrCard: Codable, Equatable {
     var name: String
     var role: String
     var links: [DrCardLink]
+    var booking: DrCardAction?
+    var cv: DrCardAction?
     init(from decoder: Decoder) throws {
         let k = try decoder.container(keyedBy: Keys.self)
         name = (try? k.decode(String.self, forKey: .name)) ?? ""
         role = (try? k.decode(String.self, forKey: .role)) ?? ""
         links = (try? k.decode([DrCardLink].self, forKey: .links)) ?? []
+        booking = (try? k.decode(DrCardAction.self, forKey: .booking)).flatMap { DrCard.isSafe($0.url) && !$0.title.isEmpty ? $0 : nil }
+        cv = (try? k.decode(DrCardAction.self, forKey: .cv)).flatMap { DrCard.isSafe($0.url) && !$0.title.isEmpty ? $0 : nil }
     }
-    private enum Keys: String, CodingKey { case name, role, links }
+    private enum Keys: String, CodingKey { case name, role, links, booking, cv }
+
+    static func isSafe(_ raw: String) -> Bool {
+        guard let u = URL(string: raw), let s = u.scheme?.lowercased() else { return false }
+        return ["https", "mailto", "tel"].contains(s)
+    }
+
+    /// The card's own glyph for a link: the X account gets the letter, never «xmark» (which reads as «close»).
+    static func symbol(for link: DrCardLink) -> String? {
+        if link.title == "X" || link.symbol == "xmark" { return nil }
+        return link.symbol.isEmpty ? "link" : link.symbol
+    }
 
     /// Only links the person can safely open (https, mailto, tel).
     var safeLinks: [DrCardLink] {
@@ -393,6 +505,25 @@ enum DrCatalog {
         return out
     }
 
+    /// The book or paper a page of the site is (`/publications/<slug>`, `/research/<slug>`), the inverse of `sitePath`;
+    /// nil for any other page (the books list, a search, an article). A query or fragment does not change the answer.
+    static func piece(atPath raw: String) -> (kind: DrLibraryItem.Kind, slug: String)? {
+        var path = raw
+        if let cut = path.firstIndex(where: { $0 == "?" || $0 == "#" }) { path = String(path[..<cut]) }
+        if path.hasSuffix("/") { path.removeLast() }
+        let parts = path.split(separator: "/", omittingEmptySubsequences: false)
+        guard parts.count == 3, parts[0].isEmpty else { return nil }
+        let kind: DrLibraryItem.Kind
+        switch parts[1] {
+        case "publications": kind = .book
+        case "research": kind = .paper
+        default: return nil
+        }
+        let slug = String(parts[2]).removingPercentEncoding ?? String(parts[2])
+        guard let parsed = DrLibraryItem.parse(kind.rawValue + ":" + slug) else { return nil }
+        return (parsed.kind, parsed.slug)
+    }
+
     /// The site's page for an item (episodes live on «استمع»).
     static func sitePath(_ item: DrLibraryItem) -> String {
         let enc = item.slug.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? item.slug
@@ -402,5 +533,160 @@ enum DrCatalog {
         case .paper: return "/research/" + enc
         case .episode: return "/listen"
         }
+    }
+}
+
+// MARK: - «إضاءات مختارة» (the articles page's featured trio, src/pages/Articles.tsx)
+
+enum DrFeatured {
+    static let labels = ["الأبرز", "من الأرشيف", "زاوية مختلفة"]
+
+    /// FNV-1a over the UTF-8 bytes: a stable order for one period (the page uses its own stable hash; the rule is the same).
+    static func hash(_ text: String) -> UInt32 {
+        var h: UInt32 = 2_166_136_261
+        for b in text.utf8 { h ^= UInt32(b); h = h &* 16_777_619 }
+        return h
+    }
+
+    /// «2026-12-09-14-2»: the quarter hour in Kuwait, so the three change every fifteen minutes like the page's.
+    static func period(_ now: Date) -> String {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "Asia/Kuwait") ?? TimeZone(secondsFromGMT: 3 * 3600)!
+        let p = c.dateComponents([.year, .month, .day, .hour, .minute], from: now)
+        return String(format: "%04d-%02d-%02d-%02d-%d", p.year ?? 0, p.month ?? 0, p.day ?? 0, p.hour ?? 0, (p.minute ?? 0) / 15)
+    }
+
+    /// Three articles of the filtered pool with an excerpt of 30 letters or more: one of the newest twenty, then one of
+    /// another category and year, then a third likewise (falling back as the page does when the pool is narrow).
+    static func pick(_ list: [DrArticle], category: String? = nil, year: String? = nil, now: Date = Date()) -> [DrArticle] {
+        let pool = list.filter { (category == nil || $0.c == category) && (year == nil || $0.year == year) }
+        let eligible = pool.filter { !$0.t.isEmpty && $0.e.trimmingCharacters(in: .whitespacesAndNewlines).count >= 30 }
+        guard !eligible.isEmpty else { return [] }
+        let p = period(now)
+        func rank(_ items: [DrArticle], _ salt: String) -> [DrArticle] {
+            items.sorted { hash("\(p):\(salt):\($0.s)") < hash("\(p):\(salt):\($1.s)") }
+        }
+        var chosen: [DrArticle] = []
+        let dated = eligible.sorted { $0.d > $1.d }
+        if let first = rank(Array(dated.prefix(20)), "recent").first { chosen.append(first) }
+        for salt in ["card2", "card3"] {
+            let rest = rank(eligible.filter { a in !chosen.contains { $0.s == a.s } }, salt)
+            let otherCat = { (a: DrArticle) in !chosen.contains { $0.c == a.c } }
+            let otherYear = { (a: DrArticle) in !chosen.contains { $0.year == a.year } }
+            if let best = rest.first(where: { otherCat($0) && otherYear($0) }) ?? rest.first(where: otherCat) ?? rest.first(where: otherYear) ?? rest.first {
+                chosen.append(best)
+            }
+        }
+        return chosen
+    }
+
+    /// «…» around the first 150 letters of the excerpt, as the page quotes it.
+    static func quote(_ excerpt: String) -> String {
+        let e = excerpt.trimmingCharacters(in: .whitespacesAndNewlines)
+        return "«" + String(e.prefix(150)) + (e.count > 150 ? "…" : "") + "»"
+    }
+}
+
+// MARK: - The episode's own text and chapters (`/audio/<slug>.dialogue.json`, read by AudioPlayer.tsx)
+
+/// What is said in an episode, line by line, with the chapters («محاور الحلقة») the editor marked. It is read, never spoken:
+/// the recording is the only sound. Lines without times stay readable but cannot be jumped to.
+struct DrTranscript: Equatable {
+    struct Line: Equatable { var speaker: String; var text: String; var start: Double? }
+    struct Chapter: Equatable { var index: Int; var title: String; var start: Double }
+    var chapters: [Chapter]
+    var lines: [Line]
+
+    /// The text file that sits beside a recording: `…/x.dialogue.mp3?v=…` → `…/x.dialogue.json`, `…dialogue-kw.mp3` → `…dialogue-kw.json`.
+    static func address(forAudio src: String) -> String? {
+        let bare = src.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? src
+        guard bare.hasSuffix(".dialogue.mp3") || bare.hasSuffix(".dialogue-kw.mp3") else { return nil }
+        return String(bare.dropLast(4)) + ".json"
+    }
+
+    /// The lighter text the page falls back to (`/spoken/<slug>.json`), for the standard recording only.
+    static func fallbackAddress(slug: String) -> String {
+        "/spoken/" + (slug.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? slug) + ".json"
+    }
+
+    /// `{chapters:[{index,title,startSec}], utterances:[{speaker,text,startSec}]}`; nil when there are no lines.
+    static func decode(_ data: Data) -> DrTranscript? {
+        guard let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        if let raw = o["utterances"] as? [[String: Any]] {
+            let lines = raw.compactMap { u -> Line? in
+                guard let text = u["text"] as? String, !text.isEmpty else { return nil }
+                return Line(speaker: (u["speaker"] as? String) ?? "", text: text, start: (u["startSec"] as? NSNumber)?.doubleValue)
+            }
+            let chapters = ((o["chapters"] as? [[String: Any]]) ?? []).compactMap { c -> Chapter? in
+                guard let title = c["title"] as? String, let start = (c["startSec"] as? NSNumber)?.doubleValue else { return nil }
+                return Chapter(index: (c["index"] as? NSNumber)?.intValue ?? 0, title: title, start: start)
+            }.sorted { $0.start < $1.start }
+            return lines.isEmpty ? nil : DrTranscript(chapters: chapters, lines: lines)
+        }
+        // The lighter form: `{lines:[[startSec, speaker 0|1, text]]}` (1 is نورة, 0 is فهد, as the page reads it).
+        if let rows = o["lines"] as? [[Any]] {
+            let lines = rows.compactMap { r -> Line? in
+                guard r.count >= 3, let start = (r[0] as? NSNumber)?.doubleValue, let text = r[2] as? String else { return nil }
+                return Line(speaker: (r[1] as? NSNumber)?.intValue == 1 ? "نورة" : "فهد", text: text, start: start)
+            }
+            return lines.isEmpty ? nil : DrTranscript(chapters: [], lines: lines)
+        }
+        return nil
+    }
+
+    /// The line being heard at `seconds` (the last one that started), nil before the first or when there are no times.
+    func activeLine(at seconds: Double) -> Int? {
+        var found: Int?
+        for (i, l) in lines.enumerated() { if let s = l.start, s <= seconds { found = i } }
+        return found
+    }
+
+    /// The chapter being heard at `seconds`.
+    func activeChapter(at seconds: Double) -> Int? {
+        guard chapters.count > 1 else { return nil }
+        return chapters.lastIndex { $0.start <= seconds }
+    }
+}
+
+// MARK: - «استمع على» (src/components/PodcastPlatforms.tsx: only the platforms with a confirmed link)
+
+enum DrPlatforms {
+    static let all: [(name: String, url: String, symbol: String)] = [
+        ("Apple Podcasts", "https://podcasts.apple.com/podcast/id6801329645", "mic"),
+        ("Deezer", "https://www.deezer.com/show/1003473582", "chart.bar"),
+    ]
+}
+
+// MARK: - The books in figures (src/lib/count-tiles.ts, what the books page counts)
+
+struct DrBookStats: Equatable {
+    var total: Int
+    var pages: Int
+    /// Books per year, oldest first.
+    var years: [(year: String, count: Int)]
+    static func == (l: DrBookStats, r: DrBookStats) -> Bool {
+        l.total == r.total && l.pages == r.pages && l.years.map(\.year) == r.years.map(\.year) && l.years.map(\.count) == r.years.map(\.count)
+    }
+
+    init(_ books: [DrBook]) {
+        total = books.count
+        pages = books.compactMap { b in Int(DrText.normalize(b.pg).filter(\.isNumber)) }.reduce(0, +)
+        var count: [String: Int] = [:]
+        for b in books { if let y = b.y.range(of: #"(19|20)\d\d"#, options: .regularExpression) { count[String(b.y[y]), default: 0] += 1 } }
+        years = count.keys.sorted().map { ($0, count[$0]!) }
+    }
+
+    /// The covers are landscape plates (1024 × 700), never portrait: the page boxes them at this ratio.
+    static let coverAspect: Double = 1024.0 / 700.0
+}
+
+// MARK: - A book or paper asked for from outside, waiting for the reading
+
+enum DrPendingRoute {
+    enum Decision: Equatable { case open, wait, drop }
+    /// Open it once the reading holds it; while only the cached (or a stale) reading is there, wait; once a fresh reading of
+    /// the page has arrived without it, drop it, so a later refresh never jumps the person to a page they asked for long ago.
+    static func decide(found: Bool, freshReading: Bool) -> Decision {
+        found ? .open : (freshReading ? .drop : .wait)
     }
 }

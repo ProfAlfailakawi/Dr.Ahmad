@@ -25,7 +25,7 @@ private struct DrCategoryChips: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 chip(DrFilter.all, selected: selection == nil) { selection = nil }
-                ForEach(all, id: \.self) { c in chip(c, selected: selection == c) { selection = (selection == c) ? nil : c } }
+                ForEach(all, id: \.self) { c in chip(DrFilter.categoryLabel(c), selected: selection == c) { selection = (selection == c) ? nil : c } }
             }
             .padding(.horizontal, KitTheme.Space.l).padding(.vertical, 6)
         }
@@ -46,6 +46,29 @@ private struct DrCountLine: View {
     }
 }
 
+// MARK: - The page head (the site's PageHead: a small label, a serif display line, one sentence)
+
+struct DrPageHead: View {
+    let label: String
+    let title: String
+    var sub: String = ""
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(label).font(.footnote.weight(.semibold)).foregroundStyle(KitTheme.accent)
+            Text(title).font(.system(.largeTitle, design: .serif).weight(.bold)).foregroundStyle(KitTheme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            if !sub.isEmpty {
+                Text(sub).font(.subheadline).foregroundStyle(KitTheme.textSecondary).lineSpacing(4)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 8)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
 // MARK: - المقالات
 
 struct ArticlesScreen: View {
@@ -55,6 +78,8 @@ struct ArticlesScreen: View {
     @State private var query = ""
     @State private var category: String?
     @State private var year: String?
+    /// The featured three move every quarter hour, like the page's.
+    @State private var now = Date()
 
     var body: some View {
         DrNav(embedded: embedded) {
@@ -66,11 +91,12 @@ struct ArticlesScreen: View {
             .searchable(text: $query, prompt: "ابحث في عناوين المقالات ونصوصها")
             .toolbar {
                 DrToolbar(openWeb: { openWeb("/articles") }, refresh: { Task { await native.refresh() } })
+                ToolbarItem(placement: .primaryAction) { archiveMenu }
                 ToolbarItem(placement: .primaryAction) { yearMenu }
             }
         }
         .task { await native.refresh(force: false) }
-        .onAppear(perform: takeQuery)
+        .onAppear { now = Date(); takeQuery() }
         .onChange(of: native.pendingQuery) { _ in takeQuery() }
     }
 
@@ -93,13 +119,46 @@ struct ArticlesScreen: View {
             .accessibilityLabel(year.map { "السنة: \($0)" } ?? "تصفية بالسنة")
     }
 
+    /// «استكشف الأرشيف»: the page's two doors to the whole archive.
+    private var archiveMenu: some View {
+        Menu {
+            Button { openWeb("/search") } label: { Label("البحث العميق", systemImage: "text.magnifyingglass") }
+            Button { openWeb("/atlas") } label: { Label("سماء المقالات", systemImage: "sparkles") }
+        } label: { Image(systemName: "square.stack.3d.up") }
+            .accessibilityLabel("استكشف الأرشيف")
+    }
+
     @ViewBuilder
     private func list(_ snap: DrSnapshot) -> some View {
         let shown = DrFilter.articles(snap.articles, query: query, category: category, year: year)
+        let featured = query.isEmpty ? DrFeatured.pick(snap.articles, category: category, year: year, now: now) : []
         VStack(spacing: 0) {
             DrCategoryChips(all: DrFilter.categories(snap.articles), selection: $category)
             DrCountLine(text: "\(shown.count) من \(snap.articles.count) مقالاً").padding(.bottom, 4)
         List {
+            if query.isEmpty && category == nil && year == nil {
+                DrPageHead(label: "المقالات الفكرية", title: "أفكارٌ تلاحق زمنها.",
+                           sub: "مقالاتٌ أكتبها منذ عام 2015، أقرأ فيها تحولات التعليم والتكنولوجيا والمجتمع وما تتركه في الإنسان والممارسة.")
+                    .listRowSeparator(.hidden).listRowBackground(Color.clear)
+            }
+            if !featured.isEmpty {
+                Section {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(alignment: .top, spacing: 12) {
+                            ForEach(Array(featured.enumerated()), id: \.element.s) { i, a in
+                                Button { KitHaptics.tap(); openWeb(DrFormat.articlePath(a.s)) } label: { FeaturedCard(article: a, index: i) }
+                                    .buttonStyle(KitPress())
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+                    .listRowInsets(EdgeInsets(top: 4, leading: KitTheme.Space.l, bottom: 8, trailing: KitTheme.Space.l))
+                    .listRowSeparator(.hidden).listRowBackground(Color.clear)
+                } header: {
+                    Text(category.map { "إضاءات مختارة في قسم (\(DrFilter.categoryLabel($0)))" } ?? "إضاءات مختارة وقراءات فكرية متنوّعة")
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(KitTheme.accent)
+                }
+            }
             if shown.isEmpty {
                 KitEmptyView(symbol: "magnifyingglass", title: "لا نتائج مطابقة.", message: "جرّب كلمة أخرى أو أزل التصفية.",
                              actionTitle: "مسح البحث والتصفية") { query = ""; category = nil; year = nil }
@@ -123,8 +182,40 @@ struct ArticlesScreen: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .refreshable { await native.refresh() }
+        .refreshable { now = Date(); await native.refresh() }
         }
+    }
+}
+
+/// One of «إضاءات مختارة»: its lens (الأبرز / من الأرشيف / زاوية مختلفة), a serif title and the opening words, quoted.
+private struct FeaturedCard: View {
+    let article: DrArticle
+    let index: Int
+    @Environment(\.dynamicTypeSize) private var size
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("\(article.c.isEmpty ? "مقال" : DrFilter.categoryLabel(article.c)) · \(DrFeatured.labels[min(index, 2)])")
+                    .font(.caption.weight(.semibold)).foregroundStyle(KitTheme.accent)
+                Spacer(minLength: 8)
+                Text("0\(index + 1)").font(.caption.weight(.semibold)).foregroundStyle(KitTheme.textSecondary)
+                    .environment(\.layoutDirection, .leftToRight)
+            }
+            Text(article.t).font(.system(.title3, design: .serif).weight(.bold)).foregroundStyle(KitTheme.textPrimary)
+                .multilineTextAlignment(.leading).lineLimit(4)
+            Text(DrFeatured.quote(article.e)).font(.system(.subheadline, design: .serif)).foregroundStyle(KitTheme.textSecondary)
+                .multilineTextAlignment(.leading).lineLimit(4).lineSpacing(3)
+            Spacer(minLength: 0)
+            Image(systemName: "arrow.left").font(.subheadline).foregroundStyle(KitTheme.accent)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .padding(18)
+        .frame(width: size.isAccessibilitySize ? 320 : 270, alignment: .topLeading)
+        .frame(minHeight: 230, alignment: .topLeading)
+        .background(KitTheme.surfaceRaised, in: RoundedRectangle(cornerRadius: KitTheme.Radius.l, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: KitTheme.Radius.l, style: .continuous).strokeBorder(KitTheme.separator, lineWidth: 0.5))
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("يفتح المقال في القارئ")
     }
 }
 
@@ -138,7 +229,7 @@ private struct ArticleRow: View {
                     Text(article.e).font(.subheadline).foregroundStyle(KitTheme.textSecondary).lineLimit(2).multilineTextAlignment(.leading)
                 }
                 DrAdaptiveStack(spacing: 8) {
-                    if !article.c.isEmpty { Text(article.c).font(.caption.weight(.semibold)).foregroundStyle(KitTheme.accent) }
+                    if !article.c.isEmpty { Text(DrFilter.categoryLabel(article.c)).font(.caption.weight(.semibold)).foregroundStyle(KitTheme.accent) }
                     if !article.dt.isEmpty { Text(article.dt).font(.caption).foregroundStyle(KitTheme.textSecondary) }
                 }
             }
@@ -154,6 +245,8 @@ private struct ArticleRow: View {
 
 // MARK: - الكتب والأبحاث
 
+/// The two lists are native; a book's or a paper's own page is the web's (table of contents, evidence passport,
+/// citations, related works), opened in the web layer with the app's Handoff entry and Quick Look file kept (DrHost).
 struct LibraryScreen: View {
     let openWeb: (String) -> Void
     var embedded: Bool
@@ -161,10 +254,8 @@ struct LibraryScreen: View {
     @State private var part = 0
     @State private var query = ""
     @State private var year: String?
-    /// A book or paper asked for from outside (Shortcuts, Spotlight, Handoff), pushed like a tap would.
-    @State private var routedBook: DrBook?
-    @State private var routedPaper: DrPaper?
-    @State private var routedOpensDocument = false
+    @State private var studyType: String?
+    @State private var moreYears = false
 
     var body: some View {
         DrNav(embedded: embedded) {
@@ -185,51 +276,62 @@ struct LibraryScreen: View {
             .toolbar {
                 DrToolbar(openWeb: { openWeb(part == 0 ? "/publications" : "/research") }, refresh: { Task { await native.refresh() } })
             }
-            .navigationDestination(for: DrBook.self) { BookDetail(book: $0, openWeb: openWeb) }
-            .navigationDestination(for: DrPaper.self) { PaperDetail(paper: $0, openWeb: openWeb) }
-            .navigationDestination(isPresented: Binding(get: { routedBook != nil }, set: { if !$0 { routedBook = nil } })) {
-                if let b = routedBook { BookDetail(book: b, openWeb: openWeb) }
-            }
-            .navigationDestination(isPresented: Binding(get: { routedPaper != nil }, set: { if !$0 { routedPaper = nil } })) {
-                if let p = routedPaper { PaperDetail(paper: p, openWeb: openWeb, opensDocument: routedOpensDocument) }
-            }
         }
-        .task { await native.refresh(force: false); takeRoute() }
-        .onAppear(perform: takeRoute)
-        .onChange(of: native.pendingRoute) { _ in takeRoute() }
-        .onChange(of: native.revision) { _ in takeRoute() }
-        .onChange(of: part) { _ in query = ""; year = nil }
+        .task { await native.refresh(force: false) }
+        .onChange(of: part) { _ in query = ""; year = nil; studyType = nil }
     }
 
-    /// The page asked for opens once the reading holds it (a cold launch may still be reading the page).
-    private func takeRoute() {
-        guard let r = native.pendingRoute else { return }
-        let snap = native.cachedSnapshot
-        switch r.kind {
-        case .book:
-            guard let b = snap.books.first(where: { $0.s == r.slug }) else { return }
-            native.pendingRoute = nil
-            part = 0; routedPaper = nil; routedBook = b
-        case .paper:
-            guard let p = snap.papers.first(where: { $0.s == r.slug }) else { return }
-            native.pendingRoute = nil
-            part = 1; routedBook = nil; routedOpensDocument = r.openDocument; routedPaper = p
-        }
+    private func open(_ piece: DrWebPiece) {
+        KitHaptics.tap()
+        native.webPiece = piece
+        openWeb(piece.path)
+    }
+
+    private func searchInBook(_ b: DrBook) {
+        KitHaptics.tap()
+        openWeb("/search?tab=askbook&book=" + (b.s.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? b.s))
     }
 
     @ViewBuilder
     private func books(_ snap: DrSnapshot) -> some View {
-        let shown = DrFilter.books(snap.books, query: query)
+        let shown = DrFilter.orderedBooks(DrFilter.books(snap.books, query: query))
         if shown.isEmpty {
             KitEmptyView(symbol: "books.vertical", title: "لا كتب مطابقة.", message: "جرّب كلمة أخرى.", actionTitle: "مسح البحث") { query = "" }
         } else {
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 220), spacing: 16, alignment: .top)], spacing: 20) {
-                    ForEach(shown) { b in
-                        NavigationLink(value: b) { BookCard(book: b) }.buttonStyle(KitPress())
+                VStack(alignment: .leading, spacing: 20) {
+                    if query.isEmpty {
+                        DrPageHead(label: "المؤلفات العلمية والفكرية", title: "كتبٌ تبني مشروعاً واحداً.",
+                                   sub: "مؤلفات ترسم مساراً بدأ عام 2015؛ من التعليم والتكنولوجيا إلى أسئلة التحول المجتمعي ومكان الإنسان في العصر الرقمي.")
+                        BookFigures(stats: DrBookStats(snap.books))
+                    }
+                    if let lead = shown.first, lead.s == "encyclopedia" {
+                        FeaturedBookCard(book: lead, open: { open(DrWebPiece(book: lead)) }, search: { searchInBook(lead) })
+                    }
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 260), spacing: 16, alignment: .top)], spacing: 22) {
+                        ForEach(Array(shown.filter { $0.s != "encyclopedia" }.enumerated()), id: \.element.s) { i, b in
+                            BookCard(book: b, order: i, open: { open(DrWebPiece(book: b)) }, search: { searchInBook(b) })
+                        }
+                    }
+                    if query.isEmpty {
+                        Button { KitHaptics.tap(); openWeb("/publications") } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "point.3.connected.trianglepath.dotted").font(.title3).foregroundStyle(KitTheme.accent).frame(width: 32)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text("خريطة العقل").font(.headline).foregroundStyle(KitTheme.textPrimary)
+                                    Text("جسور المفاهيم بين الكتب، في صفحة الكتب كاملة").font(.footnote).foregroundStyle(KitTheme.textSecondary)
+                                }
+                                Spacer(minLength: 0)
+                                Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(KitTheme.textSecondary)
+                            }
+                            .kitCard()
+                        }
+                        .buttonStyle(KitPress())
                     }
                 }
                 .padding(KitTheme.Space.l)
+                .frame(maxWidth: 980)
+                .frame(maxWidth: .infinity)
             }
             .refreshable { await native.refresh() }
         }
@@ -238,24 +340,59 @@ struct LibraryScreen: View {
     @ViewBuilder
     private func papers(_ snap: DrSnapshot) -> some View {
         let years = DrFilter.years(snap.papers) { $0.y }
-        let shown = DrFilter.papers(snap.papers, query: query, year: year)
+        let counts = DrFilter.yearCounts(snap.papers)
+        let types = DrFilter.studyTypes(snap.papers)
+        let shown = DrFilter.papers(snap.papers, query: query, year: year, type: studyType)
         VStack(spacing: 0) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    yearChip("كل السنوات", selected: year == nil) { year = nil }
-                    ForEach(years, id: \.self) { y in yearChip(y, selected: year == y) { year = (year == y) ? nil : y } }
+                    if !types.isEmpty {
+                        Menu {
+                            Button { studyType = nil } label: { Label("كل الأنواع", systemImage: studyType == nil ? "checkmark" : "square.grid.2x2") }
+                            ForEach(types, id: \.self) { t in
+                                Button { studyType = t } label: { Label(t, systemImage: studyType == t ? "checkmark" : "doc.text") }
+                            }
+                        } label: {
+                            KitChip(text: studyType ?? "نوع الدراسة", tint: KitTheme.accent, filled: studyType != nil)
+                        }
+                        .accessibilityLabel(studyType.map { "نوع الدراسة: \($0)" } ?? "تصفية بنوع الدراسة")
+                    }
+                    yearChip("الكل — \(snap.papers.count)", selected: year == nil) { year = nil }
+                    let visible = moreYears ? years : Array(years.prefix(8))
+                    ForEach(visible, id: \.self) { y in yearChip("\(y) — \(counts[y] ?? 0)", selected: year == y) { year = (year == y) ? nil : y } }
+                    if years.count > 8 {
+                        Button { KitHaptics.select(); moreYears.toggle() } label: { KitChip(text: moreYears ? "أقل" : "المزيد", tint: KitTheme.textSecondary) }
+                            .buttonStyle(KitPress())
+                    }
                 }.padding(.horizontal, KitTheme.Space.l).padding(.vertical, 6)
             }
             DrCountLine(text: "\(shown.count) من \(snap.papers.count) بحثاً").padding(.bottom, 4)
         List {
+            if query.isEmpty && year == nil && studyType == nil {
+                DrPageHead(label: "المساهمات العلمية", title: "مسارٌ من السؤال إلى الدليل.", sub: "الأرشيف العلمي المحكّم: سؤال كل دراسة ومنهجها ونتيجتها وحدودها، مع وصول مباشر بمصادر أصلية.")
+                    .listRowSeparator(.hidden).listRowBackground(Color.clear)
+            }
             if shown.isEmpty {
-                KitEmptyView(symbol: "magnifyingglass", title: "لا أبحاث مطابقة.", message: "جرّب كلمة أخرى أو أزل التصفية.",
-                             actionTitle: "مسح البحث والتصفية") { query = ""; year = nil }
+                KitEmptyView(symbol: "magnifyingglass", title: "لا أبحاث مطابقة.", message: "جرّب كلمة أخرى أو أعد الفلاتر إلى «الكل».",
+                             actionTitle: "مسح البحث والتصفية") { query = ""; year = nil; studyType = nil }
                     .listRowSeparator(.hidden).listRowBackground(Color.clear)
             } else {
-                ForEach(shown) { p in
-                    NavigationLink(value: p) { PaperRow(paper: p) }
+                ForEach(Array(shown.enumerated()), id: \.element.s) { i, p in
+                    PaperRow(paper: p, number: i + 1, open: { open(DrWebPiece(paper: p)) },
+                             understand: { KitHaptics.tap(); native.webPiece = DrWebPiece(paper: p); openWeb(DrWebPiece(paper: p).path) })
                 }
+            }
+            if let doc = snap.doc, query.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("أطروحة الدكتوراه").font(.caption.weight(.semibold)).foregroundStyle(KitTheme.textSecondary)
+                    Text(doc.t).font(.headline).foregroundStyle(KitTheme.textPrimary)
+                        .environment(\.layoutDirection, .leftToRight).frame(maxWidth: .infinity, alignment: .leading)
+                    if !doc.u.isEmpty { Text(doc.u).font(.subheadline).foregroundStyle(KitTheme.textSecondary) }
+                    if !doc.n.isEmpty { Text(doc.n).font(.subheadline).foregroundStyle(KitTheme.textSecondary) }
+                }
+                .padding(.vertical, 12)
+                .listRowBackground(Color.clear)
+                .accessibilityElement(children: .combine)
             }
         }
         .listStyle(.plain)
@@ -270,273 +407,232 @@ struct LibraryScreen: View {
     }
 }
 
-private struct BookCard: View {
-    let book: DrBook
+/// «الكتب بالأرقام»: how many, the pages together, and the books by year of publication.
+private struct BookFigures: View {
+    let stats: DrBookStats
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Color.clear.aspectRatio(2.0 / 3.0, contentMode: .fit)
-                .overlay { Cover(path: book.cover) }
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .shadow(color: .black.opacity(0.18), radius: 8, y: 4)
-            Text(book.t).font(.subheadline.weight(.semibold)).foregroundStyle(KitTheme.textPrimary)
-                .lineLimit(3).multilineTextAlignment(.leading)
-            if !book.y.isEmpty { Text(book.y).font(.caption).foregroundStyle(KitTheme.textSecondary) }
+        if stats.total > 0 {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("الكتب بالأرقام").font(.footnote.weight(.semibold)).foregroundStyle(KitTheme.textSecondary)
+                DrAdaptiveStack(spacing: 18) {
+                    figure("\(stats.total)", "كتب منشورة")
+                    if stats.pages > 0 { figure("\(stats.pages)", "صفحة مجموعاً") }
+                    if let first = stats.years.first?.year, let last = stats.years.last?.year {
+                        figure(first == last ? first : "\(first)–\(last)", "سنوات النشر")
+                    }
+                }
+                if stats.years.count > 1 {
+                    let top = max(1, stats.years.map(\.count).max() ?? 1)
+                    HStack(alignment: .bottom, spacing: 6) {
+                        ForEach(stats.years, id: \.year) { y in
+                            VStack(spacing: 4) {
+                                Capsule().fill(KitTheme.accent.opacity(0.75))
+                                    .frame(width: 14, height: CGFloat(10 + 46 * y.count / top))
+                                Text(String(y.year.suffix(2))).font(.caption2.monospacedDigit()).foregroundStyle(KitTheme.textSecondary)
+                            }
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel("\(y.year): \(y.count)")
+                        }
+                    }
+                    .environment(\.layoutDirection, .leftToRight)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .kitCard()
+        }
+    }
+    private func figure(_ value: String, _ label: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value).font(.system(.title2, design: .serif).weight(.bold)).foregroundStyle(KitTheme.accent).monospacedDigit()
+            Text(label).font(.caption).foregroundStyle(KitTheme.textSecondary)
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The cover plate: landscape (1024 × 700) like the page's, on white, never stretched.
+private struct CoverPlate: View {
+    let book: DrBook
+    var corner: CGFloat = 12
+    var delay: Double = 0
+    @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var body: some View {
+        Color.white
+            .aspectRatio(DrBookStats.coverAspect, contentMode: .fit)
+            .overlay { Cover(path: book.cover, title: book.t, onLoad: { reveal() }).padding(4) }
+            .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(KitTheme.separator, lineWidth: 0.5))
+            .shadow(color: .black.opacity(0.12), radius: 8, y: 4)
+            .opacity(shown || reduceMotion ? 1 : 0.001)
+            .scaleEffect(shown || reduceMotion ? 1 : 0.97)
+    }
+    /// The cover shows when it has arrived, not before (the page's staged reveal), at once under Reduce Motion.
+    private func reveal() {
+        guard !shown else { return }
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.5).delay(delay)) { shown = true }
+    }
+}
+
+private struct BookCard: View {
+    let book: DrBook
+    let order: Int
+    let open: () -> Void
+    let search: () -> Void
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button(action: open) { CoverPlate(book: book, delay: Double(min(order, 6)) * 0.09) }
+                .buttonStyle(KitPress())
+                .accessibilityLabel(book.t)
+                .accessibilityHint("يفتح صفحة الكتاب")
+            HStack(alignment: .top, spacing: 8) {
+                Button(action: open) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(book.t).font(.system(.subheadline, design: .serif).weight(.semibold)).foregroundStyle(KitTheme.textPrimary)
+                            .lineLimit(3).multilineTextAlignment(.leading)
+                        if !book.y.isEmpty { Text(book.y).font(.caption).foregroundStyle(KitTheme.textSecondary) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(.plain)
+                SearchInBookButton(title: book.t, action: search)
+            }
+        }
+    }
+}
+
+/// «ابحث داخل هذا الكتاب»: the page's round search button beside each title.
+private struct SearchInBookButton: View {
+    let title: String
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "magnifyingglass").font(.footnote.weight(.semibold)).foregroundStyle(KitTheme.accent)
+                .frame(width: 40, height: 40)
+                .overlay(Circle().strokeBorder(KitTheme.accent.opacity(0.35), lineWidth: 1))
+        }
+        .buttonStyle(KitPress())
+        .accessibilityLabel("ابحث داخل كتاب \(title)")
+    }
+}
+
+/// The encyclopedia leads the page across the whole width, its cover beside its title on wide screens.
+private struct FeaturedBookCard: View {
+    let book: DrBook
+    let open: () -> Void
+    let search: () -> Void
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: 24) {
+                Button(action: open) { CoverPlate(book: book, corner: 16) }.buttonStyle(KitPress()).frame(maxWidth: 420)
+                text.frame(minWidth: 260)
+            }
+            VStack(alignment: .leading, spacing: 14) {
+                Button(action: open) { CoverPlate(book: book, corner: 16) }.buttonStyle(KitPress())
+                text
+            }
+        }
+        .padding(16)
+        .background(KitTheme.surfaceRaised, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(KitTheme.accent.opacity(0.15), lineWidth: 1))
+        .shadow(color: .black.opacity(0.08), radius: 14, y: 6)
+    }
+    private var text: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Button(action: open) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("الموسوعة").font(.caption.weight(.semibold)).foregroundStyle(KitTheme.accent)
+                    Text(book.t).font(.system(.title2, design: .serif).weight(.heavy)).foregroundStyle(KitTheme.textPrimary)
+                        .multilineTextAlignment(.leading)
+                    if !book.y.isEmpty { Text(book.y).font(.footnote).foregroundStyle(KitTheme.textSecondary) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("يفتح صفحة الموسوعة")
+            SearchInBookButton(title: book.t, action: search)
+        }
     }
 }
 
 private struct Cover: View {
     let path: String
+    var title: String = ""
+    var onLoad: () -> Void = {}
     var body: some View {
         if let url = DrFormat.absoluteURL(path, base: DrConfig.baseURL) {
             AsyncImage(url: url) { phase in
                 switch phase {
-                case .success(let image): image.resizable().scaledToFit()
-                case .failure: placeholder
+                case .success(let image): image.resizable().scaledToFit().onAppear(perform: onLoad)
+                case .failure: placeholder.onAppear(perform: onLoad)
                 default: placeholder.overlay(ProgressView())
                 }
             }
-        } else { placeholder }
+        } else { placeholder.onAppear(perform: onLoad) }
     }
     private var placeholder: some View {
-        ZStack { KitTheme.surface; Image(systemName: "book.closed").font(.largeTitle).foregroundStyle(KitTheme.textSecondary.opacity(0.5)) }
+        ZStack {
+            KitTheme.surface
+            if title.isEmpty { Image(systemName: "book.closed").font(.largeTitle).foregroundStyle(KitTheme.textSecondary.opacity(0.5)) }
+            else { Text(title).font(.system(.headline, design: .serif)).foregroundStyle(KitTheme.textSecondary).multilineTextAlignment(.center).padding() }
+        }
     }
 }
 
-private struct BookDetail: View {
-    let book: DrBook
-    let openWeb: (String) -> Void
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: KitTheme.Space.l) {
-                Color.clear.aspectRatio(2.0 / 3.0, contentMode: .fit)
-                    .overlay { Cover(path: book.cover) }
-                    .frame(maxWidth: 230)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .shadow(color: .black.opacity(0.22), radius: 14, y: 6)
-                    .frame(maxWidth: .infinity)
-                Text(book.t).font(.title2.weight(.bold)).foregroundStyle(KitTheme.textPrimary)
-                if !book.co.isEmpty { Text("بالاشتراك مع \(book.co)").font(.subheadline).foregroundStyle(KitTheme.textSecondary) }
-                facts
-                if !book.desc.isEmpty { Text(book.desc).font(.body).foregroundStyle(KitTheme.textPrimary).lineSpacing(5) }
-                VStack(spacing: 10) {
-                    action("ابحث داخل الكتاب", "text.magnifyingglass", prominent: true) {
-                        openWeb("/search?tab=askbook&book=" + (book.s.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? book.s))
-                    }
-                    action("صفحة الكتاب كاملة: الفهرس وعالم الكتاب", "book", prominent: false) {
-                        openWeb("/publications/" + (book.s.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? book.s))
-                    }
-                }
-            }
-            .padding(KitTheme.Space.l)
-            .frame(maxWidth: 720)
-            .frame(maxWidth: .infinity)
-        }
-        .background(KitTheme.background.ignoresSafeArea())
-        .navigationTitle("الكتاب")
-        .navigationBarTitleDisplayMode(.inline)
-        // Handoff: the Mac (or an iPad) can continue with this book.
-        .onAppear { ShellContinuity.shared.showReading(.book, slug: book.s, title: book.t, document: false) }
-        .onDisappear { ShellContinuity.shared.endReading(slug: book.s) }
-        .toolbar {
-            if let url = URL(string: DrConfig.baseURL.absoluteString + "/publications/" + book.s) {
-                ToolbarItem(placement: .primaryAction) { ShareLink(item: url) }
-            }
-        }
-    }
-
-    private var facts: some View {
-        VStack(spacing: 0) {
-            fact("السنة", book.y); fact("الطبعة", book.ed); fact("الناشر", book.pub)
-            fact("عدد الصفحات", book.pg); fact("ISBN", book.isbn, ltr: true)
-        }
-        .kitCard(padding: 0)
-    }
-
-    @ViewBuilder
-    private func fact(_ title: String, _ value: String, ltr: Bool = false) -> some View {
-        if !value.isEmpty {
-            DrAdaptiveStack(spacing: 4) {
-                Text(title).foregroundStyle(KitTheme.textSecondary)
-                Spacer()
-                Text(value).foregroundStyle(KitTheme.textPrimary).environment(\.layoutDirection, ltr ? .leftToRight : .rightToLeft)
-            }
-            .font(.subheadline).padding(.horizontal, KitTheme.Space.l).padding(.vertical, 12)
-            .accessibilityElement(children: .combine)
-            Divider().padding(.leading, KitTheme.Space.l)
-        }
-    }
-
-    private func action(_ title: String, _ symbol: String, prominent: Bool, _ run: @escaping () -> Void) -> some View {
-        Button { KitHaptics.tap(); run() } label: {
-            Label(title, systemImage: symbol).font(.headline).frame(maxWidth: .infinity).padding(.vertical, 12)
-        }
-        .buttonStyle(KitPress())
-        .foregroundStyle(prominent ? Color.white : KitTheme.accent)
-        .background(prominent ? KitTheme.brand : KitTheme.accentSoft, in: RoundedRectangle(cornerRadius: KitTheme.Radius.m, style: .continuous))
-    }
-}
-
+/// A paper as the research page lists it: its number, its type, the title (English as written), the Arabic title,
+/// the journal and year capsules, and «افهم هذا البحث».
 private struct PaperRow: View {
     let paper: DrPaper
+    let number: Int
+    let open: () -> Void
+    let understand: () -> Void
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(paper.t).font(.headline).foregroundStyle(KitTheme.textPrimary).lineLimit(4).multilineTextAlignment(.leading)
-            if !paper.j.isEmpty { Text(paper.j).font(.footnote).foregroundStyle(KitTheme.textSecondary).lineLimit(2) }
-            DrAdaptiveStack(spacing: 8) {
-                if !paper.y.isEmpty { KitChip(text: paper.y) }
-                if !paper.meta.isEmpty { Text(paper.meta).font(.caption).foregroundStyle(KitTheme.textSecondary).lineLimit(1) }
+        HStack(alignment: .top, spacing: 12) {
+            Text(String(format: "%02d", number)).font(.system(.subheadline, design: .serif).weight(.bold)).foregroundStyle(KitTheme.accent)
+                .frame(width: 30, alignment: .leading).padding(.top, 2)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 8) {
+                if !paper.st.isEmpty {
+                    Text(paper.st).font(.caption.weight(.semibold)).foregroundStyle(KitTheme.accent)
+                        .padding(.horizontal, 10).padding(.vertical, 4)
+                        .background(KitTheme.accentSoft, in: Capsule())
+                }
+                Button(action: open) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(paper.t).font(.headline).foregroundStyle(KitTheme.textPrimary).lineLimit(5).multilineTextAlignment(.leading)
+                        if !paper.ar.isEmpty, paper.ar != paper.t {
+                            Text(paper.ar).font(.subheadline).foregroundStyle(KitTheme.textSecondary).multilineTextAlignment(.leading)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(.plain)
+                DrAdaptiveStack(spacing: 6) {
+                    if !paper.j.isEmpty { capsule(paper.j, "book", tint: KitTheme.textSecondary) }
+                    if !paper.y.isEmpty { capsule(paper.y, "calendar", tint: KitTheme.accent) }
+                }
+                Button(action: understand) {
+                    Label("افهم هذا البحث", systemImage: "arrow.left").labelStyle(TrailingIconLabel())
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(KitTheme.accent)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("يفتح جواز البحث في صفحته")
             }
         }
-        .padding(.vertical, 6)
-        .accessibilityElement(children: .combine)
+        .padding(.vertical, 8)
+        .accessibilityElement(children: .contain)
+    }
+    private func capsule(_ text: String, _ symbol: String, tint: Color) -> some View {
+        Label(text, systemImage: symbol).font(.caption.weight(.medium)).foregroundStyle(tint).lineLimit(2)
+            .padding(.horizontal, 10).padding(.vertical, 5)
+            .background(KitTheme.surface, in: Capsule())
+            .overlay(Capsule().strokeBorder(KitTheme.separator, lineWidth: 0.5))
     }
 }
 
-private struct PaperDetail: View {
-    let paper: DrPaper
-    let openWeb: (String) -> Void
-    /// Arrived from another device with its file open: the file opens here too, once.
-    var opensDocument = false
-    @State private var openedOnArrival = false
-    @State private var previewURL: URL?
-    @State private var previewFile: URL?
-    @State private var downloadTask: Task<Void, Never>?
-    @State private var downloadingPDF = false
-    /// 0...1 while the size is known, nil until then.
-    @State private var downloadProgress: Double?
-    @State private var pdfError = false
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: KitTheme.Space.l) {
-                Text(paper.t).font(.title3.weight(.bold)).foregroundStyle(KitTheme.textPrimary).environment(\.layoutDirection, .leftToRight).frame(maxWidth: .infinity, alignment: .leading)
-                if !paper.ar.isEmpty { Text(paper.ar).font(.headline).foregroundStyle(KitTheme.textSecondary) }
-                DrAdaptiveStack(spacing: 8) {
-                    if !paper.y.isEmpty { KitChip(text: paper.y, filled: true) }
-                    if !paper.meta.isEmpty { Text(paper.meta).font(.footnote).foregroundStyle(KitTheme.textSecondary) }
-                }
-                if !paper.j.isEmpty { Label(paper.j, systemImage: "text.book.closed").font(.subheadline).foregroundStyle(KitTheme.textSecondary) }
-                if !paper.co.isEmpty { Label(paper.co, systemImage: "person.2").font(.subheadline).foregroundStyle(KitTheme.textSecondary) }
-                if !paper.abs.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("الملخص").font(.headline).foregroundStyle(KitTheme.textPrimary)
-                        Text(paper.abs).font(.body).lineSpacing(5).foregroundStyle(KitTheme.textPrimary)
-                    }.kitCard()
-                }
-                Button { KitHaptics.tap(); openWeb("/research/" + (paper.s.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? paper.s)) } label: {
-                    Label("صفحة البحث كاملة في الويب", systemImage: "doc.text.magnifyingglass").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 12)
-                }
-                .buttonStyle(KitPress()).foregroundStyle(Color.white)
-                .background(KitTheme.brand, in: RoundedRectangle(cornerRadius: KitTheme.Radius.m, style: .continuous))
-                if let pdf = pdfURL {
-                    if downloadingPDF {
-                        VStack(spacing: 8) {
-                            if let downloadProgress {
-                                ProgressView(value: downloadProgress)
-                                    .accessibilityLabel("تنزيل ملف البحث")
-                                    .accessibilityValue(DrReading.percent(downloadProgress))
-                            } else {
-                                ProgressView().controlSize(.small).accessibilityLabel("تنزيل ملف البحث")
-                            }
-                            Button("إلغاء التنزيل", role: .cancel) { cancelDownload() }
-                                .font(.subheadline).foregroundStyle(KitTheme.accent)
-                        }
-                        .frame(maxWidth: .infinity).padding(.vertical, 10)
-                    } else {
-                        Button {
-                            downloadTask?.cancel()
-                            downloadTask = Task { await openPDF(pdf) }
-                        } label: {
-                            Label("معاينة ملف البحث PDF", systemImage: "doc.richtext")
-                                .frame(maxWidth: .infinity).padding(.vertical, 10)
-                        }
-                        .foregroundStyle(KitTheme.accent)
-                    }
-                }
-            }
-            .padding(KitTheme.Space.l)
-            .frame(maxWidth: 720)
-            .frame(maxWidth: .infinity)
-        }
-        .background(KitTheme.background.ignoresSafeArea())
-        .navigationTitle("البحث")
-        .navigationBarTitleDisplayMode(.inline)
-        .quickLookPreview($previewURL)
-        .alert("تعذّرت معاينة الملف", isPresented: $pdfError) {
-            Button("حسناً", role: .cancel) {}
-        } message: {
-            Text("تحقق من الاتصال أو افتح صفحة البحث كاملة.")
-        }
-        .onChange(of: previewURL) { newURL in
-            if newURL == nil { discardPreviewFile() }
-            advertise(document: newURL != nil)
-        }
-        .onAppear {
-            advertise(document: previewURL != nil)
-            if opensDocument, !openedOnArrival, let pdf = pdfURL {
-                openedOnArrival = true
-                downloadTask?.cancel()
-                downloadTask = Task { await openPDF(pdf) }
-            }
-        }
-        .onDisappear {
-            ShellContinuity.shared.endReading(slug: paper.s)
-            cancelDownload()
-            previewURL = nil
-            discardPreviewFile()
-        }
-    }
-
-    private var pdfURL: URL? {
-        guard let pdf = DrFormat.absoluteURL(paper.pdf, base: DrConfig.baseURL), DrPDFPolicy.isAllowed(pdf, base: DrConfig.baseURL) else { return nil }
-        return pdf
-    }
-
-    /// Handoff: the paper's page, or its file while Quick Look shows it (the Mac then opens the file itself).
-    private func advertise(document: Bool) {
-        ShellContinuity.shared.showReading(.paper, slug: paper.s, title: paper.ar.isEmpty ? paper.t : paper.ar, document: document)
-    }
-
-    private func cancelDownload() {
-        downloadTask?.cancel()
-        downloadTask = nil
-    }
-
-    /// Quick Look may still be closing the file: remove it a moment later (the folder is also emptied at launch).
-    private func discardPreviewFile() {
-        guard let old = previewFile else { return }
-        previewFile = nil
-        Task.detached(priority: .utility) {
-            try? await Task.sleep(nanoseconds: 1_000_000_000)
-            try? FileManager.default.removeItem(at: old)
-        }
-    }
-
-    /// The download itself runs in `URLSession` off the main actor and writes straight to disk; only the
-    /// progress and the result come back here. The address, the answer's type and size, and the file's first
-    /// bytes are all checked by `DrPDFPolicy` before Quick Look is given anything.
-    @MainActor
-    private func openPDF(_ url: URL) async {
-        guard !downloadingPDF, previewURL == nil else { return }
-        downloadingPDF = true
-        downloadProgress = nil
-        defer { downloadingPDF = false; downloadProgress = nil }
-        let local = DrPDFPolicy.newTemporaryFile()
-        do {
-            let file = try await DrPDFDownload.fetch(url, base: DrConfig.baseURL, to: local) { value in
-                Task { @MainActor in if downloadingPDF { downloadProgress = value } }
-            }
-            if Task.isCancelled {
-                try? FileManager.default.removeItem(at: file)
-                return
-            }
-            previewFile = file
-            previewURL = file
-        } catch {
-            try? FileManager.default.removeItem(at: local)
-            if !(error is CancellationError), !Task.isCancelled { pdfError = true }
-        }
+private struct TrailingIconLabel: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 6) { configuration.title; configuration.icon }
     }
 }
 
@@ -554,6 +650,7 @@ struct ContactScreen: View {
     @State private var showProblems = false
     /// The same reference is kept until a send succeeds: a retry after an unclear failure is recognisable as the same message.
     @State private var pendingReference: String?
+    @StateObject private var attachment = DrPDFPreview()
     @FocusState private var focus: Field?
     enum Field { case name, email, message }
     enum SendState: Equatable { case idle, sending, done(String), failed(String) }
@@ -574,12 +671,53 @@ struct ContactScreen: View {
             .toolbar { DrToolbar(openWeb: { openWeb("/contact") }, refresh: nil) }
         }
         .animation(.default, value: state)
+        .quickLookPreview($attachment.url)
+        .onChange(of: attachment.url) { u in if u == nil { attachment.discard() } }
+        .alert("تعذّر فتح الملف", isPresented: $attachment.failed) {
+            Button("حسناً", role: .cancel) {}
+        } message: { Text("تحقق من الاتصال ثم أعد المحاولة.") }
+        // The web form's limits: nothing longer reaches the server.
+        .onChange(of: name) { v in if v.count > DrContact.nameLimit { name = DrContact.clamp(v, DrContact.nameLimit) } }
+        .onChange(of: email) { v in if v.count > DrContact.emailLimit { email = DrContact.clamp(v, DrContact.emailLimit) } }
+        .onChange(of: message) { v in if v.count > DrContact.messageLimit { message = DrContact.clamp(v, DrContact.messageLimit) } }
+    }
+
+    /// The page's opening: the portrait, «لنعمل معاً.» and the three services.
+    private var hero: some View {
+        VStack(spacing: 12) {
+            AsyncImage(url: URL(string: "/portrait.webp", relativeTo: DrConfig.baseURL)?.absoluteURL) { phase in
+                if case .success(let image) = phase { image.resizable().scaledToFill() } else { KitTheme.surface }
+            }
+            .frame(width: 96, height: 96, alignment: .top)
+            .clipShape(Circle())
+            .overlay(Circle().strokeBorder(KitTheme.separator, lineWidth: 1))
+            .accessibilityHidden(true)
+            Text("للاستشارة أو التعاون").font(.footnote.weight(.semibold)).foregroundStyle(KitTheme.accent)
+            Text("لنعمل معاً.").font(.system(.largeTitle, design: .serif).weight(.bold)).foregroundStyle(KitTheme.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(DrContact.services, id: \.0) { s in
+                    HStack(spacing: 12) {
+                        Image(systemName: s.1).font(.body).foregroundStyle(KitTheme.accent)
+                            .frame(width: 40, height: 40)
+                            .background(KitTheme.surface, in: Circle())
+                            .overlay(Circle().strokeBorder(KitTheme.separator, lineWidth: 0.5))
+                            .accessibilityHidden(true)
+                        Text(s.0).font(.subheadline).foregroundStyle(KitTheme.textPrimary).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            .padding(.top, 6)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
     }
 
     private var problems: [DrContact.Problem] { DrContact.problems(name: name, email: email, message: message) }
 
     private var form: some View {
         Form {
+            Section { hero }.listRowBackground(Color.clear)
             Section {
                 Text("راسلني مباشرة: كيف يمكن أن أساعدك؟").font(.headline)
             }
@@ -597,6 +735,18 @@ struct ContactScreen: View {
                         }
                     }
                     .accessibilityAddTraits(topic == t ? .isSelected : [])
+                }
+                if let a = DrContact.attachment(for: topic), let url = URL(string: a.path, relativeTo: DrConfig.baseURL)?.absoluteURL {
+                    Button { KitHaptics.tap(); attachment.open(url) } label: {
+                        HStack(spacing: 10) {
+                            if attachment.downloading { ProgressView().controlSize(.small) } else { Image(systemName: "doc.richtext").foregroundStyle(KitTheme.accent) }
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(a.lead).font(.footnote).foregroundStyle(KitTheme.textSecondary)
+                                Text(a.title).font(.subheadline.weight(.semibold)).foregroundStyle(KitTheme.accent)
+                            }
+                        }
+                    }
+                    .disabled(attachment.downloading)
                 }
             }
             Section("بياناتك") {
@@ -687,6 +837,7 @@ struct CardScreen: View {
     @State private var pass: PKPass?
     @State private var busy: String?
     @State private var notice: String?
+    @State private var saved = false
 
     var body: some View {
         DrNav(embedded: embedded) {
@@ -707,49 +858,19 @@ struct CardScreen: View {
 
     private func content(_ c: DrCard) -> some View {
         ScrollView {
-            VStack(spacing: KitTheme.Space.l) {
-                VStack(spacing: 6) {
-                    Text(c.name).font(.title2.weight(.bold)).foregroundStyle(.white)
-                    Text(c.role).font(.subheadline).foregroundStyle(.white.opacity(0.85)).multilineTextAlignment(.center)
-                }
-                .frame(maxWidth: .infinity).padding(28)
-                .background(DrPalette.field, in: RoundedRectangle(cornerRadius: KitTheme.Radius.l, style: .continuous))
-                .accessibilityElement(children: .combine)
-                DrAdaptiveStack(spacing: 10) {
-                    cardButton("حفظ جهة الاتصال", "person.crop.circle.badge.plus", key: "vcf") { await saveContact() }
-                    if PKAddPassesViewController.canAddPasses() { cardButton("إضافة إلى Wallet", "wallet.pass", key: "wallet") { await addToWallet() } }
-                }
-                if let notice { Label(notice, systemImage: "info.circle").font(.footnote).foregroundStyle(KitTheme.warning) }
-                VStack(spacing: 0) {
-                    ForEach(c.safeLinks) { l in
-                        if let url = URL(string: l.url) {
-                            Link(destination: url) {
-                                HStack(spacing: 12) {
-                                    Image(systemName: l.symbol.isEmpty ? "link" : l.symbol).frame(width: 28).foregroundStyle(KitTheme.accent)
-                                    Text(l.title).foregroundStyle(KitTheme.textPrimary)
-                                    Spacer()
-                                    Image(systemName: "arrow.up.forward").font(.footnote).foregroundStyle(KitTheme.textSecondary)
-                                }
-                                .padding(.horizontal, KitTheme.Space.l).padding(.vertical, 14)
-                            }
-                            Divider().padding(.leading, 56)
-                        }
-                    }
-                }.kitCard(padding: 0)
-            }
-            .padding(KitTheme.Space.l).frame(maxWidth: 560).frame(maxWidth: .infinity)
+            LuxeCard(card: c, academic: native.snapshot.ac, saved: saved, busy: busy, notice: notice,
+                     canAddPass: PKAddPassesViewController.canAddPasses(),
+                     saveContact: { run("vcf") { await saveContact() } },
+                     addToWallet: { run("wallet") { await addToWallet() } },
+                     openWeb: openWeb)
+                .padding(KitTheme.Space.l).frame(maxWidth: 520).frame(maxWidth: .infinity)
         }
         .background(KitTheme.background.ignoresSafeArea())
     }
 
-    private func cardButton(_ title: String, _ symbol: String, key: String, _ run: @escaping () async -> Void) -> some View {
-        Button { KitHaptics.tap(); Task { busy = key; notice = nil; await run(); busy = nil } } label: {
-            HStack { if busy == key { ProgressView() } else { Image(systemName: symbol) }; Text(title).font(.subheadline.weight(.semibold)).lineLimit(2).multilineTextAlignment(.center) }
-                .frame(maxWidth: .infinity).padding(.vertical, 12)
-        }
-        .buttonStyle(KitPress()).foregroundStyle(KitTheme.accent)
-        .background(KitTheme.accentSoft, in: RoundedRectangle(cornerRadius: KitTheme.Radius.m, style: .continuous))
-        .disabled(busy != nil)
+    private func run(_ key: String, _ work: @escaping () async -> Void) {
+        KitHaptics.tap()
+        Task { busy = key; notice = nil; await work(); busy = nil }
     }
 
     private func saveContact() async {
@@ -758,6 +879,7 @@ struct CardScreen: View {
             let url = FileManager.default.temporaryDirectory.appendingPathComponent("Dr-Ahmad-Alfailakawi.vcf")
             try data.write(to: url, options: .atomic)
             shareURL = url
+            saved = true
         } catch { notice = (error as? KitError)?.message ?? "تعذّر تنزيل جهة الاتصال." }
     }
 
@@ -766,6 +888,238 @@ struct CardScreen: View {
             let data = try await native.session.api.raw("/card.pkpass")
             pass = try PKPass(data: data)
         } catch { notice = "تعذّرت إضافة البطاقة إلى Wallet الآن. يمكنك حفظ جهة الاتصال بدلاً منها." }
+    }
+}
+
+/// The card's «luxe» face (src/pages/card-luxe.css): night blue, gold rings behind the portrait, a gold rule, gold and
+/// ghost pills, the site's address as a signature. Dark in both appearances, like the page. Each part arrives in turn;
+/// under Reduce Motion everything is simply there.
+private struct LuxeCard: View {
+    let card: DrCard
+    let academic: [DrProfileLink]
+    let saved: Bool
+    let busy: String?
+    let notice: String?
+    let canAddPass: Bool
+    let saveContact: () -> Void
+    let addToWallet: () -> Void
+    let openWeb: (String) -> Void
+    @State private var appeared = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    static let gold = Color(red: 0.839, green: 0.722, blue: 0.486)      // #d6b87c
+    static let goldHi = Color(red: 0.953, green: 0.886, blue: 0.714)    // #f3e2b6
+    static let goldLo = Color(red: 0.659, green: 0.502, blue: 0.247)    // #a8803f
+    static let ivory = Color(red: 0.945, green: 0.929, blue: 0.894)     // #f1ede4
+    static let mist = Color(red: 0.663, green: 0.749, blue: 0.839)      // #a9bfd6
+
+    var body: some View {
+        VStack(spacing: 0) {
+            portrait.staged(0, appeared, reduceMotion)
+            Text(card.name).font(.system(.title, design: .serif).weight(.bold))
+                .foregroundStyle(LinearGradient(colors: [Color(red: 0.85, green: 0.82, blue: 0.76), Self.ivory, Self.goldHi, Self.ivory],
+                                                startPoint: .leading, endPoint: .trailing))
+                .multilineTextAlignment(.center).padding(.top, 18)
+                .accessibilityAddTraits(.isHeader)
+                .staged(1, appeared, reduceMotion)
+            LinearGradient(colors: [.clear, Self.gold, .clear], startPoint: .leading, endPoint: .trailing)
+                .frame(width: 80, height: 2).padding(.vertical, 12)
+                .accessibilityHidden(true)
+                .staged(2, appeared, reduceMotion)
+            Text(card.role).font(.subheadline).foregroundStyle(Self.mist).multilineTextAlignment(.center)
+                .staged(2, appeared, reduceMotion)
+            VStack(spacing: 10) {
+                Button(action: saveContact) {
+                    HStack(spacing: 8) {
+                        if busy == "vcf" { ProgressView().tint(.black) } else { Image(systemName: saved ? "checkmark" : "person.crop.circle.badge.plus") }
+                        Text(saved ? "حُفظت جهة الاتصال" : "احفظ جهة الاتصال").font(.headline)
+                    }
+                    .foregroundStyle(Color(red: 0.09, green: 0.075, blue: 0.043))
+                    .frame(maxWidth: .infinity).padding(.vertical, 14)
+                    .background(LinearGradient(colors: [Self.goldHi, Self.gold, Self.goldLo], startPoint: .top, endPoint: .bottom), in: Capsule())
+                    .shadow(color: Self.gold.opacity(0.45), radius: 14, y: 8)
+                }
+                .buttonStyle(KitPress()).disabled(busy != nil)
+                Text("تُضاف إلى جهات اتصال هاتفك مباشرةً مع الصورة والروابط.").font(.caption).foregroundStyle(Self.mist.opacity(0.75))
+                    .multilineTextAlignment(.center)
+                if canAddPass {
+                    Button(action: addToWallet) {
+                        HStack(spacing: 8) {
+                            if busy == "wallet" { ProgressView().tint(.white) } else { Image(systemName: "wallet.pass") }
+                            Text("أضف إلى Apple Wallet").font(.subheadline.weight(.bold))
+                        }
+                        .foregroundStyle(.white).frame(maxWidth: .infinity).padding(.vertical, 12)
+                        .background(Color.black, in: Capsule())
+                        .overlay(Capsule().strokeBorder(Self.gold.opacity(0.35), lineWidth: 1))
+                    }
+                    .buttonStyle(KitPress()).disabled(busy != nil)
+                }
+                if let notice { Label(notice, systemImage: "info.circle").font(.footnote).foregroundStyle(Self.goldHi).multilineTextAlignment(.center) }
+            }
+            .padding(.top, 22)
+            .staged(3, appeared, reduceMotion)
+            if !academic.isEmpty {
+                FlowChips(items: academic) { a in
+                    if let url = URL(string: a.url) {
+                        Link(destination: url) {
+                            Text(a.label).font(.caption.weight(.semibold)).foregroundStyle(Self.goldHi)
+                                .padding(.horizontal, 12).padding(.vertical, 7)
+                                .background(Color.white.opacity(0.03), in: Capsule())
+                                .overlay(Capsule().strokeBorder(Self.gold.opacity(0.28), lineWidth: 1))
+                        }
+                    }
+                }
+                .padding(.top, 26)
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("الملفات الأكاديمية")
+                .staged(4, appeared, reduceMotion)
+            }
+            VStack(spacing: 10) {
+                ForEach(Array(card.safeLinks.enumerated()), id: \.element.id) { i, l in
+                    if let url = URL(string: l.url) {
+                        Link(destination: url) {
+                            HStack(spacing: 12) {
+                                Group {
+                                    if let symbol = DrCard.symbol(for: l) { Image(systemName: symbol) }
+                                    else { Text("X").font(.system(.subheadline, design: .rounded).weight(.black)) }
+                                }
+                                .foregroundStyle(Self.gold)
+                                .frame(width: 32, height: 32)
+                                .overlay(Circle().strokeBorder(Self.gold.opacity(0.3), lineWidth: 1))
+                                Text(l.title).font(.subheadline.weight(.semibold)).foregroundStyle(Self.ivory)
+                                Spacer(minLength: 0)
+                                Image(systemName: "arrow.left").font(.footnote).foregroundStyle(Self.gold.opacity(0.7))
+                            }
+                            .padding(.horizontal, 14).padding(.vertical, 10)
+                            .background(LinearGradient(colors: [Color.white.opacity(0.055), Color.white.opacity(0.02)], startPoint: .top, endPoint: .bottom),
+                                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.07), lineWidth: 1))
+                        }
+                        .staged(5 + i, appeared, reduceMotion)
+                    }
+                }
+            }
+            .padding(.top, 20)
+            if card.booking != nil || card.cv != nil {
+                HStack(spacing: 12) {
+                    if let b = card.booking {
+                        Button { KitHaptics.tap(); openWeb("/contact") } label: {
+                            Text(b.title).font(.subheadline.weight(.bold)).foregroundStyle(Self.goldHi)
+                                .padding(.horizontal, 20).padding(.vertical, 10)
+                                .overlay(Capsule().strokeBorder(Self.gold, lineWidth: 1))
+                        }
+                        .buttonStyle(KitPress())
+                    }
+                    if let cv = card.cv {
+                        Button { KitHaptics.tap(); openWeb("/cv") } label: {
+                            Text(cv.title).font(.subheadline.weight(.bold)).foregroundStyle(Self.mist)
+                                .padding(.horizontal, 20).padding(.vertical, 10)
+                                .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
+                        }
+                        .buttonStyle(KitPress())
+                    }
+                }
+                .padding(.top, 26)
+                .staged(6 + card.safeLinks.count, appeared, reduceMotion)
+            }
+            Text("DR-ALFAILAKAWI.COM").font(.caption2.weight(.medium)).tracking(2.2)
+                .foregroundStyle(Self.gold.opacity(0.55)).environment(\.layoutDirection, .leftToRight)
+                .padding(.top, 24)
+                .staged(7 + card.safeLinks.count, appeared, reduceMotion)
+        }
+        .padding(.horizontal, 22).padding(.vertical, 30)
+        .frame(maxWidth: .infinity)
+        .background(
+            RadialGradient(colors: [Color(red: 0.137, green: 0.165, blue: 0.227), Color(red: 0.082, green: 0.094, blue: 0.125), Color(red: 0.047, green: 0.051, blue: 0.067)],
+                           center: .top, startRadius: 0, endRadius: 620),
+            in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Self.gold.opacity(0.18), lineWidth: 1))
+        .shadow(color: Color(red: 0.03, green: 0.04, blue: 0.06).opacity(0.5), radius: 30, y: 20)
+        .environment(\.colorScheme, .dark)
+        .onAppear { if !appeared { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.01)) { appeared = true } } }
+    }
+
+    /// The portrait inside its gold ring, with the three dashed rings and the soft glow behind.
+    private var portrait: some View {
+        ZStack {
+            Circle().fill(RadialGradient(colors: [Self.gold.opacity(0.22), .clear], center: .center, startRadius: 0, endRadius: 120))
+                .frame(width: 240, height: 240).blur(radius: 6)
+            Canvas { ctx, size in
+                let c = CGPoint(x: size.width / 2, y: size.height / 2)
+                let rings: [(CGFloat, [CGFloat])] = [(0.475, [60, 14, 18, 14, 110, 14]), (0.405, [22, 12, 70, 12, 36, 12]), (0.335, [90, 14, 20, 14])]
+                let scale = size.width / 400
+                for (r, dash) in rings {
+                    let radius = size.width * r
+                    let path = Path(ellipseIn: CGRect(x: c.x - radius, y: c.y - radius, width: radius * 2, height: radius * 2))
+                    ctx.stroke(path, with: .color(Self.gold.opacity(0.35)),
+                               style: StrokeStyle(lineWidth: 3 * scale, lineCap: .round, dash: dash.map { $0 * scale }))
+                }
+            }
+            .frame(width: 230, height: 230)
+            AsyncImage(url: URL(string: "/portrait.webp", relativeTo: DrConfig.baseURL)?.absoluteURL) { phase in
+                if case .success(let image) = phase { image.resizable().scaledToFill() }
+                else { Color(red: 0.07, green: 0.08, blue: 0.1).overlay(Image(systemName: "person.fill").font(.largeTitle).foregroundStyle(Self.gold.opacity(0.5))) }
+            }
+            .frame(width: 120, height: 120, alignment: .top)
+            .clipShape(Circle())
+            .overlay(Circle().strokeBorder(Color(red: 0.07, green: 0.078, blue: 0.1), lineWidth: 4))
+            .padding(4)
+            .background(AngularGradient(colors: [Self.goldHi, Self.goldLo, Self.goldHi, Self.goldLo, Self.goldHi], center: .center, angle: .degrees(210)), in: Circle())
+            .shadow(color: Self.gold.opacity(0.45), radius: 20, y: 12)
+        }
+        .frame(height: 220)
+        .accessibilityHidden(true)
+    }
+}
+
+private extension View {
+    /// One step of the card's entrance: a short rise and fade, 70 ms after the one before; nothing under Reduce Motion.
+    func staged(_ index: Int, _ appeared: Bool, _ reduceMotion: Bool) -> some View {
+        self.opacity(appeared || reduceMotion ? 1 : 0)
+            .offset(y: appeared || reduceMotion ? 0 : 10)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.45).delay(0.07 * Double(index)), value: appeared)
+    }
+}
+
+/// Small chips that wrap onto as many lines as they need (the academic profiles), centred.
+private struct FlowChips<Item: Identifiable, Content: View>: View {
+    let items: [Item]
+    @ViewBuilder let content: (Item) -> Content
+    var body: some View {
+        FlowLayout(spacing: 8) { ForEach(items) { content($0) } }
+    }
+}
+
+private struct FlowLayout: Layout {
+    var spacing: CGFloat
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = arrange(proposal.width ?? .infinity, subviews)
+        let h = rows.map(\.height).reduce(0, +) + spacing * CGFloat(max(0, rows.count - 1))
+        return CGSize(width: proposal.width ?? rows.map(\.width).max() ?? 0, height: h)
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in arrange(bounds.width, subviews) {
+            var x = bounds.midX - row.width / 2
+            for i in row.items {
+                let s = subviews[i].sizeThatFits(.unspecified)
+                subviews[i].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(s))
+                x += s.width + spacing
+            }
+            y += row.height + spacing
+        }
+    }
+    private func arrange(_ width: CGFloat, _ subviews: Subviews) -> [(items: [Int], width: CGFloat, height: CGFloat)] {
+        var rows: [(items: [Int], width: CGFloat, height: CGFloat)] = []
+        var cur: (items: [Int], width: CGFloat, height: CGFloat) = ([], 0, 0)
+        for i in subviews.indices {
+            let s = subviews[i].sizeThatFits(.unspecified)
+            let w = cur.items.isEmpty ? s.width : cur.width + spacing + s.width
+            if w > width, !cur.items.isEmpty { rows.append(cur); cur = ([i], s.width, s.height) }
+            else { cur.items.append(i); cur.width = w; cur.height = max(cur.height, s.height) }
+        }
+        if !cur.items.isEmpty { rows.append(cur) }
+        return rows
     }
 }
 

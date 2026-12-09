@@ -19,8 +19,12 @@ final class ShellContinuity {
     func pageChanged() {
         if let web = ShellModel.shared.bridge.webView, web !== watched {
             watched = web
-            observation = web.observe(\.url, options: [.new]) { [weak self] _, _ in
-                Task { @MainActor in self?.refresh() }
+            observation = web.observe(\.url, options: [.new]) { [weak self] web, _ in
+                let url = web.url
+                Task { @MainActor in
+                    DrNative.shared.pageURLChanged(url)
+                    self?.refresh()
+                }
             }
         }
         refresh()

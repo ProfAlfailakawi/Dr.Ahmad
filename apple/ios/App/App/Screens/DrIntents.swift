@@ -187,17 +187,15 @@ struct DrCueEpisodeIntent: AppIntent {
 /// episode, which Siri would have to ask for aloud, so they stay as Shortcuts actions without a phrase.
 struct DrShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
-        AppShortcut(intent: DrTodayArticleIntent(), phrases: ["مقال اليوم في \(.applicationName)", "افتح مقال اليوم في \(.applicationName)",
-                                                             "Today's article in \(.applicationName)"],
+        AppShortcut(intent: DrTodayArticleIntent(), phrases: ["Today's article in \(.applicationName)", "Open today's article in \(.applicationName)"],
                     shortTitle: "مقال اليوم", systemImageName: "doc.text")
-        AppShortcut(intent: DrOpenItemIntent(), phrases: ["افتح \(\.$item) في \(.applicationName)", "اقرأ \(\.$item) في \(.applicationName)",
-                                                         "Open \(\.$item) in \(.applicationName)"],
+        AppShortcut(intent: DrOpenItemIntent(), phrases: ["Open \(\.$item) in \(.applicationName)", "Read \(\.$item) in \(.applicationName)"],
                     shortTitle: "افتح من المكتبة", systemImageName: "books.vertical")
-        AppShortcut(intent: DrOpenSectionIntent(section: .listen), phrases: ["افتح استمع في \(.applicationName)", "Open Listen in \(.applicationName)"],
+        AppShortcut(intent: DrOpenSectionIntent(section: .listen), phrases: ["Open Listen in \(.applicationName)"],
                     shortTitle: "استمع", systemImageName: "headphones.circle")
-        AppShortcut(intent: DrOpenSectionIntent(section: .articles), phrases: ["افتح المقالات في \(.applicationName)", "Open articles in \(.applicationName)"],
+        AppShortcut(intent: DrOpenSectionIntent(section: .articles), phrases: ["Open articles in \(.applicationName)"],
                     shortTitle: "المقالات", systemImageName: "doc.text.magnifyingglass")
-        AppShortcut(intent: DrOpenSectionIntent(section: .contact), phrases: ["تواصل مع الدكتور في \(.applicationName)", "Contact the doctor in \(.applicationName)"],
+        AppShortcut(intent: DrOpenSectionIntent(section: .contact), phrases: ["Contact the doctor in \(.applicationName)"],
                     shortTitle: "تواصل", systemImageName: "envelope")
     }
 }

@@ -1,0 +1,8 @@
+/* Arabic phrases for Siri and Shortcuts (DrShortcuts in DrIntents.swift). */
+"Today's article in ${applicationName}" = "مقال اليوم في ${applicationName}";
+"Open today's article in ${applicationName}" = "افتح مقال اليوم في ${applicationName}";
+"Open ${item} in ${applicationName}" = "افتح ${item} في ${applicationName}";
+"Read ${item} in ${applicationName}" = "اقرأ ${item} في ${applicationName}";
+"Open Listen in ${applicationName}" = "افتح استمع في ${applicationName}";
+"Open articles in ${applicationName}" = "افتح المقالات في ${applicationName}";
+"Contact the doctor in ${applicationName}" = "تواصل مع الدكتور في ${applicationName}";

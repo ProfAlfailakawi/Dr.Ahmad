@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "kw.edu.drahmad.app",
+      "sha256_cert_fingerprints": [
+        "F2:5F:69:B8:C2:0F:4C:0F:3E:55:6E:2F:3A:5A:09:5C:B5:BB:D8:7B:D2:ED:9C:0C:21:5A:6D:11:34:01:B3:AE"
+      ]
+    }
+  }
+]

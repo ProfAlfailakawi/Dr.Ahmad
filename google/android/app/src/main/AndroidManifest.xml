@@ -22,6 +22,49 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Android App Links: same paths as apple-app-site-association, verified by
+                 https://dr-alfailakawi.com/.well-known/assetlinks.json -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="dr-alfailakawi.com" />
+                <data android:path="/" />
+                <data android:path="/card" />
+                <data android:path="/articles" />
+                <data android:path="/publications" />
+                <data android:path="/research" />
+                <data android:path="/listen" />
+                <data android:path="/radio" />
+                <data android:path="/search" />
+                <data android:path="/ask" />
+                <data android:path="/atlas" />
+                <data android:path="/media" />
+                <data android:path="/questions" />
+                <data android:path="/paths" />
+                <data android:path="/thought-paths" />
+                <data android:path="/curated" />
+                <data android:path="/upcoming" />
+                <data android:path="/inbox" />
+                <data android:path="/decade" />
+                <data android:path="/thought" />
+                <data android:path="/radar" />
+                <data android:path="/about" />
+                <data android:path="/cv" />
+                <data android:path="/contact" />
+                <data android:path="/privacy" />
+                <data android:path="/terms" />
+                <data android:path="/en" />
+                <data android:pathPrefix="/articles/" />
+                <data android:pathPrefix="/publications/" />
+                <data android:pathPrefix="/research/" />
+                <data android:pathPrefix="/media/" />
+                <data android:pathPrefix="/paths/" />
+                <data android:pathPrefix="/concept/" />
+                <data android:pathPrefix="/en/" />
+            </intent-filter>
+
         </activity>
 
         <provider

@@ -23,6 +23,9 @@ html[data-device="duo"] {
   --duo-widget-gap: 0px !important;
   --duo-widget-inset: 0px !important;
 }
+/* iPhone Duo المطوي، تبويب ويب فوقه شريط الكبسولة: الغلاف الأصلي يبدأ الصفحة تحت ذلك الشريط ويعلن ذلك
+   بـ data-duo-rail="1" (ShellModel.syncDuoRailAttribute)، فلا تحجز الصفحة حافةً علويةً ثانية. بلا العلامة لا يتغيّر شيء. */
+:root[data-duo-rail="1"] { --duo-safe-top: 0px; }
 
 /* ٢) الصفحة: الجسم يبتعد عن الحواف الأربع؛ لونه يبقى ممتداً تحتها. */
 html[data-device="duo"] body {

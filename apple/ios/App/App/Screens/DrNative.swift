@@ -125,10 +125,14 @@ final class DrNative: ObservableObject {
     /// The web view's address moved (a link inside the page, its own back button): the piece follows the page shown,
     /// so Handoff and the file button never speak of a book the person has left.
     func pageURLChanged(_ url: URL?) {
-        guard let current = webPiece, let url else { return }
-        guard let found = DrCatalog.piece(atPath: url.path) else { webPiece = nil; return }
+        guard let url else { return }
+        // Before web-first, only a piece the native list had opened could follow the page (webPiece != nil).
+        // «الكتب والأبحاث» is web-first now, so the person reaches books and papers by links inside the page:
+        // any book or paper page shown becomes the piece too, and gets the file capsule and Handoff.
+        guard webPiece != nil || DrScreen.library.webFirst else { return }
+        guard let found = DrCatalog.piece(atPath: url.path), found.kind == .book || found.kind == .paper else { webPiece = nil; return }
         let kind: DrLibraryRoute.Kind = found.kind == .book ? .book : .paper
-        if kind == current.kind, found.slug == current.slug { return }
+        if let current = webPiece, kind == current.kind, found.slug == current.slug { return }
         webPiece = DrWebPiece.find(DrLibraryRoute(kind: kind, slug: found.slug), in: cachedSnapshot)
     }
 
@@ -333,6 +337,15 @@ enum DrScreen: Equatable {
         }
     }
 
+    /// Web-first (design/wow, Dec 2026): «الكتب والأبحاث» shows the site's own pages (covers at their true ratio,
+    /// the book contents, citations, the research passport), with the native file capsule and Handoff kept on top.
+    /// The other screens stay native for what only they have: Lock Screen playback (استمع), the read-later list
+    /// (المقالات), the share-sheet draft (تواصل) and Wallet (البطاقة).
+    var webFirst: Bool { self == .library }
+
+    /// A tab that shows the web page (no native screen, or a web-first one): its rail needs the top capsule.
+    static func showsWeb(id: String) -> Bool { screen(for: id).map(\.webFirst) ?? true }
+
     /// The page that is the full version of this screen.
     var webPath: String {
         switch self {
@@ -358,6 +371,8 @@ struct DrHost<Content: View>: View {
     @ObservedObject private var model = DrNative.shared
     @ObservedObject private var player = DrPlayer.shared
     @State private var showWeb = false
+    /// Web-first screens always show their page; the native layer only adds its chrome (file capsule, Handoff).
+    private var webShown: Bool { showWeb || screen.webFirst }
     @State private var showPlayer = false
     @StateObject private var preview = DrPDFPreview()
     /// The piece Handoff offers now (so it can be withdrawn when the page closes).
@@ -368,9 +383,9 @@ struct DrHost<Content: View>: View {
         ZStack {
             WebSlot(placement: placement, stopsAtBottomBar: stopsAtBottomBar)
                 .ignoresSafeArea(edges: ignoredEdges)
-                .accessibilityHidden(!showWeb)
-                .allowsHitTesting(showWeb)
-            if !showWeb {
+                .accessibilityHidden(!webShown)
+                .allowsHitTesting(webShown)
+            if !webShown {
                 native { toggle(true, path: $0) }
                     .background(KitTheme.background.ignoresSafeArea())
                     .safeAreaInset(edge: .bottom, spacing: 0) { if player.current != nil { MiniPlayer { showPlayer = true } } }
@@ -378,13 +393,15 @@ struct DrHost<Content: View>: View {
             }
         }
         .overlay(alignment: .bottomLeading) {
-            if showWeb {
+            if webShown {
                 HStack(spacing: 10) {
-                    Button { toggle(false, path: nil) } label: {
-                        capsule("الشاشة الأصلية", "rectangle.on.rectangle.angled")
+                    if !screen.webFirst {
+                        Button { toggle(false, path: nil) } label: {
+                            capsule("الشاشة الأصلية", "rectangle.on.rectangle.angled")
+                        }
+                        .buttonStyle(KitPress())
+                        .foregroundStyle(KitTheme.accent)
                     }
-                    .buttonStyle(KitPress())
-                    .foregroundStyle(KitTheme.accent)
                     if let piece = model.webPiece, let pdf = piece.pdf { fileButton(piece, pdf) }
                 }
                 .padding(14)
@@ -426,8 +443,8 @@ struct DrHost<Content: View>: View {
         .onChange(of: model.revision) { _ in takeRoute() }
         // Only the books host owns the piece: another tab's host leaving must not clear a piece the books host just opened.
         .onDisappear { if screen == .library { closePiece() } }
-        .onChange(of: model.pendingQuery) { q in if q != nil, screen == .articles, showWeb { toggle(false, path: nil) } }
-        .onChange(of: model.cuedEpisode) { e in if e != nil, screen == .listen, showWeb { toggle(false, path: nil) } }
+        .onChange(of: model.pendingQuery) { q in if q != nil, screen == .articles, webShown { toggle(false, path: nil) } }
+        .onChange(of: model.cuedEpisode) { e in if e != nil, screen == .listen, webShown { toggle(false, path: nil) } }
         .onAppear { consumePending(); takeRoute() }
     }
 
@@ -485,7 +502,7 @@ struct DrHost<Content: View>: View {
 
     /// Handoff follows what is on screen: the piece (its file while Quick Look shows it), or nothing of ours.
     private func advertise() {
-        if let piece = model.webPiece, showWeb {
+        if let piece = model.webPiece, webShown {
             advertised = piece.slug
             ShellContinuity.shared.showReading(piece.readingKind, slug: piece.slug, title: piece.title, document: preview.url != nil)
         } else if let old = advertised {

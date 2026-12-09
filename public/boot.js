@@ -75,6 +75,8 @@
 
   var html = document.documentElement;
   html.classList.add('js');
+  /* شريط التبويب الزجاجي (glisse): الانكسار أثقل ما يكون على Chrome أندرويد، فيُطفأ هناك ويبقى الزجاج. */
+  if (/Android/i.test(navigator.userAgent)) html.setAttribute('data-glisse-refraction', 'off');
 
   // A service-worker/build update can reload during startup. Keep that reload
   // from replaying the opening, while ordinary visits still get one opening.

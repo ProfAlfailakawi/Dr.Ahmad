@@ -35,6 +35,11 @@ final class MainViewController: CAPBridgeViewController {
         refresh.addTarget(self, action: #selector(reloadPage), for: .valueChanged)
         webView.scrollView.refreshControl = refresh
         webView.addObserver(self, forKeyPath: #keyPath(WKWebView.url), options: .new, context: nil)
+        // A reload keeps the URL, so the URL observer stays silent: the rail mark comes back at document start
+        // (sessionStorage) and is re-synced, with the Duo geometry, once the load finishes (isLoading below).
+        webView.configuration.userContentController.addUserScript(
+            WKUserScript(source: DuoRail.documentStartScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        webView.addObserver(self, forKeyPath: #keyPath(WKWebView.isLoading), options: .new, context: nil)
 
         offlineBanner.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(offlineBanner)
@@ -163,6 +168,10 @@ final class MainViewController: CAPBridgeViewController {
     }
 
     override func observeValue(forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey: Any]?, context: UnsafeMutableRawPointer?) {
+        if keyPath == #keyPath(WKWebView.isLoading) {
+            if webView?.isLoading == false { resyncAfterLoad() }
+            return
+        }
         guard keyPath == #keyPath(WKWebView.url), let url = webView?.url, url.scheme == "https" else { return }
         // Navigation replaces the document and therefore its inline custom properties.
         // Republish after the new document has had a chance to create its root element.
@@ -172,6 +181,13 @@ final class MainViewController: CAPBridgeViewController {
             ShellModel.shared.syncDuoRailAttribute(force: true)
         }
         UserDefaults.standard.set(url.absoluteString, forKey: Self.lastURLKey)
+    }
+
+    /// Any finished load, a same-URL reload included: the new document lost the geometry and the rail mark.
+    private func resyncAfterLoad() {
+        lastDuoGeometryPayload = ""
+        publishDuoGeometry()
+        ShellModel.shared.syncDuoRailAttribute(force: true)
     }
 
     @objc private func reloadPage() {
@@ -184,7 +200,10 @@ final class MainViewController: CAPBridgeViewController {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in self?.refresh.endRefreshing() }
     }
 
-    deinit { webView?.removeObserver(self, forKeyPath: #keyPath(WKWebView.url)) }
+    deinit {
+        webView?.removeObserver(self, forKeyPath: #keyPath(WKWebView.url))
+        webView?.removeObserver(self, forKeyPath: #keyPath(WKWebView.isLoading))
+    }
 }
 
 /// window.print() is a silent no-op inside WKWebView. The page keeps calling it

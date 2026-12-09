@@ -162,7 +162,7 @@ export default function CV() {
             </div>
           </FadeUp>
 
-          <CvDownloadCards academicHref={cvLinks.ar} />
+          <CvDownloadCards academicHref={cvLinks.ar} englishHref={cvLinks.en} />
 
           {SHOW_CITATION_IMPACT && (
             <FadeUp delay={0.06}>

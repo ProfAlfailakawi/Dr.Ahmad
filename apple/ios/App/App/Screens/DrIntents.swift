@@ -183,6 +183,8 @@ struct DrCueEpisodeIntent: AppIntent {
     }
 }
 
+/// Only actions whose phrases need nothing more are spoken shortcuts: «ابحث في المقالات» and «جهّز حلقة» need words or an
+/// episode, which Siri would have to ask for aloud, so they stay as Shortcuts actions without a phrase.
 struct DrShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: DrTodayArticleIntent(), phrases: ["مقال اليوم في \(.applicationName)", "افتح مقال اليوم في \(.applicationName)",
@@ -191,10 +193,6 @@ struct DrShortcuts: AppShortcutsProvider {
         AppShortcut(intent: DrOpenItemIntent(), phrases: ["افتح \(\.$item) في \(.applicationName)", "اقرأ \(\.$item) في \(.applicationName)",
                                                          "Open \(\.$item) in \(.applicationName)"],
                     shortTitle: "افتح من المكتبة", systemImageName: "books.vertical")
-        AppShortcut(intent: DrSearchArticlesIntent(), phrases: ["ابحث في مقالات \(.applicationName)", "Search articles in \(.applicationName)"],
-                    shortTitle: "ابحث في المقالات", systemImageName: "magnifyingglass")
-        AppShortcut(intent: DrCueEpisodeIntent(), phrases: ["جهّز حلقة في \(.applicationName)", "Queue an episode in \(.applicationName)"],
-                    shortTitle: "جهّز حلقة", systemImageName: "headphones")
         AppShortcut(intent: DrOpenSectionIntent(section: .listen), phrases: ["افتح استمع في \(.applicationName)", "Open Listen in \(.applicationName)"],
                     shortTitle: "استمع", systemImageName: "headphones.circle")
         AppShortcut(intent: DrOpenSectionIntent(section: .articles), phrases: ["افتح المقالات في \(.applicationName)", "Open articles in \(.applicationName)"],

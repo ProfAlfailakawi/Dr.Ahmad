@@ -36,6 +36,8 @@ final class DrCompanion {
             DrShared.writeBriefing(b)
             WidgetCenter.shared.reloadAllTimelines()
             indexSpotlight(s)
+            // The «افتح/اقرأ …» phrases name the library's pieces: Siri learns the new set.
+            DrShortcuts.updateAppShortcutParameters()
         }
     }
 

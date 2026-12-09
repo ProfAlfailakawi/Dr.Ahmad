@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { forwardRef, useEffect, useRef, useState, type AnchorHTMLAttributes } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
+import { TabBar } from 'glisse'
 import { publishNativeNav } from '../native/nativeNav'
 import { publishNativeData, notifyNativeData } from '../native/nativeData'
 import { useCmsContent } from '../lib/content'
@@ -52,8 +53,36 @@ export function NativeDataPublisher() {
   return null
 }
 
+/* glisse يسلّم مكوّن الرابط `href`؛ رابط الموجّه يريد `to`. */
+const RouterTab = forwardRef<HTMLAnchorElement, AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }>(
+  function RouterTab({ href, ...rest }, ref) {
+    return <Link ref={ref} to={href} {...rest} />
+  },
+)
+
+/* glisse 1.0.2 يضع عدسة الاختيار من الحافة اليسرى أيّاً كان الاتجاه، فتقع تحت dir="rtl" على التبويب
+   المعكوس. لذا يُرسم الشريط من اليسار إلى اليمين وتُسلَّم الوجهات معكوسة: الترتيب المرئي كما كان
+   («الرئيسية» في اليمين) والعدسة على تبويبها. */
+const TABS_VISUAL = [...TABS].reverse()
+
+/* الزجاج يتبع مظهر الجهاز ما لم يحمل أحد أسلافه data-theme. مظهر الموقع المحسوم هو الصنف `dark`
+   على <html> (boot.js، زر المظهر، ورق القارئ، لوحة الإدارة)، فنعكسه على غلاف الشريط وحده. */
+function useResolvedDark(): boolean {
+  const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'))
+  useEffect(() => {
+    const root = document.documentElement
+    const sync = () => setDark(root.classList.contains('dark'))
+    sync()
+    const observer = new MutationObserver(sync)
+    observer.observe(root, { attributes: true, attributeFilter: ['class'] })
+    return () => observer.disconnect()
+  }, [])
+  return dark
+}
+
 export default function BottomTabs() {
   const { pathname } = useLocation()
+  const dark = useResolvedDark()
   const hidden = isEnglishPath(pathname)
   useEffect(() => {
     const root = document.documentElement
@@ -61,17 +90,20 @@ export default function BottomTabs() {
     return () => root.classList.remove('has-tabbar')
   }, [hidden])
   if (hidden) return null
+  const active = TABS.find((t) => t.match(pathname))?.to ?? null
   return (
-    <nav aria-label="التبويبات" className="bottom-tabs reader-hide-focus md:hidden">
-      {TABS.map((t) => {
-        const active = t.match(pathname)
-        return (
-          <Link key={t.to} to={t.to} aria-current={active ? 'page' : undefined} className={`bottom-tab ${active ? 'is-active' : ''}`}>
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth={active ? 1.9 : 1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={t.d} /></svg>
-            <span>{t.label}</span>
-          </Link>
-        )
-      })}
+    <nav aria-label="التبويبات" data-theme={dark ? 'dark' : 'light'} className="bottom-tabs reader-hide-focus md:hidden">
+      <TabBar
+        dir="ltr"
+        value={active}
+        link={RouterTab}
+        items={TABS_VISUAL.map((t) => ({
+          value: t.to,
+          label: t.label,
+          href: t.to,
+          icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={t.to === active ? 1.9 : 1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={t.d} /></svg>,
+        }))}
+      />
     </nav>
   )
 }

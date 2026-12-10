@@ -30,6 +30,18 @@ final class DuoRailTests: XCTestCase {
         XCTAssertFalse(DuoRail.isClosed(occlusions: [clock], divisions: [], bounds: .zero))
     }
 
+    func testARegularIPhonesStatusBarStripIsNotTheClockColumn() {
+        // What the window reports on an iPhone 17 (simulator, iOS 27.2): the status bar strip, touching the trailing edge.
+        let portrait = CGSize(width: 402, height: 874), landscape = CGSize(width: 874, height: 402)
+        XCTAssertFalse(DuoRail.isClosed(occlusions: DuoRail.sideColumns([CGRect(x: 0, y: 0, width: 402, height: 54)], in: portrait), divisions: [], bounds: portrait))
+        XCTAssertFalse(DuoRail.isClosed(occlusions: DuoRail.sideColumns([CGRect(x: 820, y: 0, width: 54, height: 402)], in: landscape), divisions: [], bounds: landscape))
+        XCTAssertFalse(DuoRail.isClosed(occlusions: DuoRail.sideColumns([CGRect(x: 0, y: 0, width: 54, height: 402)], in: landscape), divisions: [], bounds: landscape))
+        // Duo closed keeps its column and camera circle through the same filter.
+        let duoWindow = [CGRect(x: 382, y: 0, width: 84, height: 174), CGRect(x: 399.7, y: 29.3, width: 37, height: 37)]
+        XCTAssertEqual(DuoRail.sideColumns(duoWindow, in: duo).count, 2)
+        XCTAssertTrue(DuoRail.isClosed(occlusions: DuoRail.sideColumns(duoWindow, in: duo), divisions: [], bounds: duo))
+    }
+
     func testTheBarShowsOnlyOnDuoClosedWithAButtonToDraw() {
         XCTAssertTrue(DuoRail.showsBar(closed: true, search: true, alerts: false))
         XCTAssertTrue(DuoRail.showsBar(closed: true, search: false, alerts: true))

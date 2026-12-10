@@ -8,8 +8,8 @@
 | React | 19.2.8 |
 | Node المطلوب (package.json) | >=24 <25 |
 | Node في .nvmrc | 24 |
-| Node في workflows | 24، 24.18.0 |
-| تعارض إصدارات Node | لا تعارض |
+| Node في workflows | 24، 22.x، 24.18.0 |
+| تعارض إصدارات Node | ⚠︎ 22.x |
 | مدير الحزم | npm (package-lock.json) |
 | TypeScript | 5.5.4 |
 | Vite | 8.2.0 |

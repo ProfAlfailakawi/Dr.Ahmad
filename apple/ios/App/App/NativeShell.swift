@@ -68,11 +68,27 @@ final class ShellModel: ObservableObject {
     /// Marks the page (data-duo-rail, DuoRail.attributeScript) only while it is shown in a top-level web tab whose
     /// rail bar is visible; «المزيد» and native screens' web layers never. `force` after a load or a reload.
     func syncDuoRailAttribute(force: Bool = false) {
+        syncSearchAttribute(force: force)
         let mark = DuoRail.marksPage(bar: duoRailBar, place: railPlace)
         guard force || mark != duoRailAttribute else { return }
         duoRailAttribute = mark
         bridge.webView?.evaluateJavaScript(DuoRail.attributeScript(mark: mark), completionHandler: nil)
     }
+
+    /// The split view's sidebar is on screen (SplitShell's column visibility); it carries search beside the page.
+    @Published var splitSidebarShown = false { didSet { syncSearchAttribute() } }
+    private var searchAttribute: Bool?
+    /// A native search control is on screen here: the page hides its own top-bar search (DuoRail.pageDropsSearch).
+    func syncSearchAttribute(force: Bool = false) {
+        let place = railPlace
+        let search = place == .split ? (canSearch || listsSearch) : canSearch
+        let mark = DuoRail.pageDropsSearch(search: search, bar: duoRailBar, place: place, sidebarShown: splitSidebarShown)
+        guard force || mark != searchAttribute else { return }
+        searchAttribute = mark
+        bridge.webView?.evaluateJavaScript(DuoRail.searchAttributeScript(mark: mark), completionHandler: nil)
+    }
+    /// The search page is one of the destinations already («بحث» in «المزيد» and the sidebar).
+    var listsSearch: Bool { DuoRail.listsSearch(destinations.map(\.id)) }
 
     /// The places on screen, last appeared last (a tab can appear before the previous one disappears).
     private var railPlaces: [(id: String, place: DuoRail.Place)] = []
@@ -291,7 +307,9 @@ enum ShellScript {
         if (document.getElementById('native-shell-style')) return;
         var s = document.createElement('style');
         s.id = 'native-shell-style';
-        s.textContent = STYLE.map(function (sel) { return 'html[data-native-shell] ' + sel + '{display:none!important}'; }).join('\n');
+        s.textContent = STYLE.map(function (sel) { return 'html[data-native-shell] ' + sel + '{display:none!important}'; }).join('\n')
+          // One search per screen: where the shell shows its own search (data-native-search) the top bar drops its copy.
+          + '\nhtml[data-native-shell][data-native-search] .site-nav :is(.site-nav-search,button[aria-label="مركز البحث الموحد"]){display:none!important}';
         (document.head || root).appendChild(s);
       }
       function place(p) {
@@ -647,7 +665,8 @@ struct MoreView: View {
                         }
                     }
                 }
-                if model.canSearch {
+                // «بحث» is already a row above when the search page is a destination: no second row for the same page.
+                if model.canSearch && !model.listsSearch {
                     Section {
                         NavigationLink(value: ShellScript.searchID) {
                             ShellRow(item: ShellNavItem(id: ShellScript.searchID, label: KitConfig.say("بحث سريع", "Quick search"), badge: 0))
@@ -666,7 +685,8 @@ struct MoreView: View {
             .modifier(AppQuickAccessTipWatch(showing: $tipShowing))
             .navigationDestination(for: String.self) { id in
                 DrContent(model: model, id: id, placement: .stack, stopsAtBottomBar: true, embedded: true)
-                    .modifier(DuoRailPlace(id: "more/" + id, place: .more))
+                    // A native screen here has no search in its bar (the toolbar below is for web pages only).
+                    .modifier(DuoRailPlace(id: "more/" + id, place: DrScreen.showsWeb(id: id) ? .more : .nativeScreen))
                     .navigationTitle(DrScreen.showsWeb(id: id) ? model.label(for: id) : "")
                     .navigationBarTitleDisplayMode(DrScreen.showsWeb(id: id) ? .inline : .large)
                     // A web page under «المزيد» carries search and alerts too, as in الجدول (native screens have DrToolbar);
@@ -766,7 +786,8 @@ struct SplitShell: View {
             }
             .navigationTitle(ShellBrand.name)
             .toolbar {
-                if model.canSearch {
+                // The «بحث» row already opens the search page: no second search button beside it.
+                if model.canSearch && !model.listsSearch {
                     ToolbarItem(placement: .primaryAction) {
                         Button { model.openSearch() } label: { Image(systemName: "magnifyingglass") }
                             .accessibilityLabel(KitConfig.say("بحث سريع", "Quick search"))
@@ -780,6 +801,7 @@ struct SplitShell: View {
             GeometryReader { g in
                 DrContent(model: model, id: model.active ?? "", placement: .split, ignoredEdges: SplitDetailEdges.ignored(g.safeAreaInsets))
             }
+                .modifier(DuoRailPlace(id: "split", place: .split))
                 .toolbar(.hidden, for: .navigationBar)
                 .overlay(alignment: .bottom) {
                     if visibility == .detailOnly {
@@ -790,6 +812,9 @@ struct SplitShell: View {
                 }
         }
         .navigationSplitViewStyle(.balanced)
+        .onAppear { model.splitSidebarShown = visibility != .detailOnly }
+        .onChange(of: visibility) { v in model.splitSidebarShown = v != .detailOnly }
+        .onDisappear { model.splitSidebarShown = false }
         .background(HingeReader(sidebarWidth: $hingeSidebarWidth))
         .background(GeometryReader { g in
             Color.clear

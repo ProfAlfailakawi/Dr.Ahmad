@@ -39,6 +39,8 @@ final class MainViewController: CAPBridgeViewController {
         // (sessionStorage) and is re-synced, with the Duo geometry, once the load finishes (isLoading below).
         webView.configuration.userContentController.addUserScript(
             WKUserScript(source: DuoRail.documentStartScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        webView.configuration.userContentController.addUserScript(
+            WKUserScript(source: DuoRail.searchStartScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         webView.addObserver(self, forKeyPath: #keyPath(WKWebView.isLoading), options: .new, context: nil)
 
         offlineBanner.translatesAutoresizingMaskIntoConstraints = false

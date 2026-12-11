@@ -253,8 +253,9 @@ enum DrShared {
 // MARK: - Live Activity (the recording the person is listening to now)
 
 /// What the Lock Screen and the Dynamic Island show while a recording plays: only what the player already shows on screen
-/// (the episode's public title, the dialect, how far it is). No account, no token, nothing of the person. Foundation only,
-/// so tests run it. The app starts, updates and ends it locally; nothing is pushed from a server.
+/// (the episode's public title, the chapter being heard, the dialect, how far it is). No account, no token, nothing of the
+/// person. Foundation only, so tests run it. The app starts, updates and ends it on the device; nothing is pushed from a
+/// server (a server cannot know where a recording is on the person's phone).
 struct DrListenState: Codable, Hashable {
     var title: String
     var kuwaiti: Bool
@@ -265,10 +266,44 @@ struct DrListenState: Codable, Hashable {
     var playing: Bool
     var anchor: Date
     var english: Bool = false
+    /// The chapter being heard, when the recording has chapters (empty otherwise).
+    var chapter: String = ""
+    /// Play was pressed but the sound is not running yet (loading or buffering): the clock rests and the card says so.
+    var loading: Bool = false
+    /// Another recording follows this one in the list the person sees: the card offers «التالي».
+    var hasNext: Bool = false
 
-    init(title: String, kuwaiti: Bool, duration: Double, position: Double, playing: Bool, anchor: Date = Date(), english: Bool = false) {
+    init(title: String, kuwaiti: Bool, duration: Double, position: Double, playing: Bool, anchor: Date = Date(), english: Bool = false,
+         chapter: String = "", loading: Bool = false, hasNext: Bool = false) {
         self.title = title; self.kuwaiti = kuwaiti; self.duration = duration; self.position = position
         self.playing = playing; self.anchor = anchor; self.english = english
+        self.chapter = chapter; self.loading = loading; self.hasNext = hasNext
+    }
+
+    private enum Keys: String, CodingKey { case title, kuwaiti, duration, position, playing, anchor, english, chapter, loading, hasNext }
+
+    /// A card started by an older build still decodes: the newer fields default.
+    init(from decoder: Decoder) throws {
+        let k = try decoder.container(keyedBy: Keys.self)
+        title = try k.decode(String.self, forKey: .title)
+        kuwaiti = try k.decode(Bool.self, forKey: .kuwaiti)
+        duration = try k.decode(Double.self, forKey: .duration)
+        position = try k.decode(Double.self, forKey: .position)
+        playing = try k.decode(Bool.self, forKey: .playing)
+        anchor = try k.decode(Date.self, forKey: .anchor)
+        english = try k.decodeIfPresent(Bool.self, forKey: .english) ?? false
+        chapter = try k.decodeIfPresent(String.self, forKey: .chapter) ?? ""
+        loading = try k.decodeIfPresent(Bool.self, forKey: .loading) ?? false
+        hasNext = try k.decodeIfPresent(Bool.self, forKey: .hasNext) ?? false
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var k = encoder.container(keyedBy: Keys.self)
+        try k.encode(title, forKey: .title); try k.encode(kuwaiti, forKey: .kuwaiti)
+        try k.encode(duration, forKey: .duration); try k.encode(position, forKey: .position)
+        try k.encode(playing, forKey: .playing); try k.encode(anchor, forKey: .anchor)
+        try k.encode(english, forKey: .english); try k.encode(chapter, forKey: .chapter)
+        try k.encode(loading, forKey: .loading); try k.encode(hasNext, forKey: .hasNext)
     }
 
     /// Longest title the Lock Screen gets (a very long question is cut at a word, never mid-letter).
@@ -282,10 +317,13 @@ struct DrListenState: Codable, Hashable {
         return cut + "…"
     }
 
+    /// The sound is running and the clock counts: playing, and not waiting for the audio.
+    var ticking: Bool { playing && !loading }
+
     /// A recording with a known length that has not already run out.
     func isLive(at now: Date = Date()) -> Bool {
         guard duration > 0, position >= 0 else { return false }
-        return !playing || now < endDate
+        return !ticking || now < endDate
     }
 
     /// The moment the recording reaches its end if it keeps playing from `position` at `anchor`.
@@ -295,18 +333,35 @@ struct DrListenState: Codable, Hashable {
 
     func fraction(at now: Date = Date()) -> Double {
         guard duration > 0 else { return 0 }
-        let elapsed = playing ? min(duration, position + max(0, now.timeIntervalSince(anchor))) : position
+        let elapsed = ticking ? min(duration, position + max(0, now.timeIntervalSince(anchor))) : position
         return min(1, max(0, elapsed / duration))
     }
 
-    /// The system dims the activity after this: a playing recording at its end, a paused one after half an hour.
-    var staleDate: Date { playing ? endDate.addingTimeInterval(20) : anchor.addingTimeInterval(1800) }
+    /// The system dims the activity after this: a playing recording at its end, a paused or waiting one after half an hour.
+    var staleDate: Date { ticking ? endDate.addingTimeInterval(20) : anchor.addingTimeInterval(1800) }
+
+    /// A card that has rested (paused, or still waiting for sound) this long is taken down: nobody is coming back to it.
+    static let abandonedAfter: TimeInterval = 3600
+    var abandonDate: Date { anchor.addingTimeInterval(Self.abandonedAfter) }
+    func isAbandoned(at now: Date = Date()) -> Bool { !ticking && now >= abandonDate }
 
     /// `7:05` / `1:02:09`, always with Latin digits.
     static func clock(_ seconds: Double) -> String {
         let t = Int(max(0, seconds.isFinite ? seconds : 0).rounded(.down))
         let h = t / 3600, m = (t % 3600) / 60, s = t % 60
         return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
+    }
+
+    /// The words VoiceOver reads for the whole card, in the language the card was written in. A running clock is not in it
+    /// (it would be old by the time it is spoken); a resting one is.
+    func spokenParts(stale: Bool = false) -> [String] {
+        var parts: [String] = []
+        parts.append(loading ? (english ? "Loading" : "جارٍ التحميل") : playing ? (english ? "Now playing" : "يُشغَّل الآن") : (english ? "Paused" : "متوقف مؤقتًا"))
+        parts.append(title)
+        if !chapter.isEmpty { parts.append((english ? "Chapter: " : "المحور: ") + chapter) }
+        if !ticking { parts.append((english ? "Remaining " : "المتبقي ") + Self.clock(max(0, duration - position))) }
+        if stale { parts.append(english ? "May be out of date" : "قد لا تكون الحالة محدّثة") }
+        return parts
     }
 }
 

@@ -1,9 +1,6 @@
 import SwiftUI
 import AVFoundation
 import MediaPlayer
-#if canImport(ActivityKit)
-import ActivityKit
-#endif
 
 // MARK: - The player (recordings only: no speech synthesis anywhere)
 
@@ -26,6 +23,12 @@ final class DrPlayer: ObservableObject {
     private var remoteReady = false
     private var interruptionObserver: NSObjectProtocol?
     private var routeObserver: NSObjectProtocol?
+    private var controlObserver: NSKeyValueObservation?
+    /// The sound is running now (AVPlayer says `playing`), not only asked for: the card starts and counts from this moment.
+    private var audible = false
+    private var waitTask: Task<Void, Never>?
+    /// The chapter the card shows (read from the recording's text, which is loaded once per recording).
+    private var liveChapter = ""
 
     var source: String? { current.map { $0.source(kuwaiti: kuwaiti) } }
 
@@ -45,7 +48,10 @@ final class DrPlayer: ObservableObject {
         stopObserving()
         saveNow()
         failed = false
+        // A card of another recording goes now; this one starts when the sound runs.
+        if current?.s != episode.s { DrLive.shared.prepare(for: episode.s) }
         current = episode; self.kuwaiti = kuwaiti
+        audible = false; liveChapter = ""
         position = resumeAt ?? 0; duration = Double(episode.dur)
         // The page's own audio dock must not talk over this.
         ShellModel.shared.bridge.webView?.evaluateJavaScript("document.querySelectorAll('audio,video').forEach(function(m){try{m.pause()}catch(e){}})", completionHandler: nil)
@@ -54,6 +60,12 @@ final class DrPlayer: ObservableObject {
         let item = AVPlayerItem(url: url)
         let p = AVPlayer(playerItem: item)
         player = p
+        observeSound(p)
+        // The chapters come from the recording's text: read once, and the card learns the chapter name when it arrives.
+        Task { [weak self] in
+            await DrTranscriptStore.shared.load(episode, kuwaiti: kuwaiti)
+            self?.refreshChapter()
+        }
         statusObserver = item.observe(\.status, options: [.new]) { [weak self] item, _ in
             Task { @MainActor in
                 guard let self else { return }
@@ -72,6 +84,7 @@ final class DrPlayer: ObservableObject {
                 self.position = t.seconds.isFinite ? t.seconds : 0
                 if abs(self.position - self.lastSaved) >= 10 { self.saveNow() }
                 self.pushNowPlaying()
+                self.refreshChapter()
             }
         }
         endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
@@ -113,12 +126,15 @@ final class DrPlayer: ObservableObject {
 
     func toggle() {
         guard let p = player else { return }
-        if isPlaying { p.pause(); isPlaying = false; saveNow() }
+        if isPlaying { p.pause(); isPlaying = false; audible = false; saveNow() }
         else {
             // After the end (or a failed load) a tap starts the recording again from the beginning.
             if failed, let e = current { play(e, kuwaiti: kuwaiti, resumeAt: nil); return }
             if duration > 0, position >= duration - 0.5 { p.seek(to: .zero); position = 0 }
             p.play(); isPlaying = true
+            // The card learns of it when the sound runs (`observeSound`), so it never says «playing» before it is.
+            pushNowPlaying()
+            return
         }
         pushNowPlaying()
         syncLive()
@@ -152,15 +168,79 @@ final class DrPlayer: ObservableObject {
         if let t = timeObserver { player?.removeTimeObserver(t); timeObserver = nil }
         if let e = endObserver { NotificationCenter.default.removeObserver(e); endObserver = nil }
         statusObserver = nil
+        controlObserver = nil
+        waitTask?.cancel(); waitTask = nil
     }
 
     /// The Lock Screen / Dynamic Island card follows the player at the moments the person (or the system) changes it: a start,
-    /// a pause, a seek, an interruption. Its own clock and bar run by themselves in between, so nothing is sent every half second.
+    /// a pause, a seek, a wait for sound, a new chapter, an interruption. Its own clock and bar run by themselves in between,
+    /// so nothing is sent every half second.
     private func syncLive() {
         guard let e = current, !failed, duration > 0 else { DrLive.shared.end(); return }
+        let next = DrEpisodeQueue.next(after: e.s, in: DrNative.shared.cachedSnapshot.listen, kuwaiti: kuwaiti)
         DrLive.shared.sync(DrListenState(title: DrListenState.shortTitle(e.q.isEmpty ? e.t : e.q), kuwaiti: kuwaiti,
-                                         duration: duration, position: position, playing: isPlaying, english: KitConfig.english),
+                                         duration: duration, position: position, playing: isPlaying, english: KitConfig.english,
+                                         chapter: liveChapter, loading: isPlaying && !audible, hasNext: next != nil),
                            episode: e.s)
+    }
+
+    /// The card is drawn again (the person switched Live Activities back on).
+    func resyncLive() { if current != nil { syncLive() } }
+
+    /// Follows what AVPlayer really does: the card starts when the sound runs, rests on «جارٍ التحميل» when it stalls for a
+    /// moment, and takes the real position when it runs again, so its clock never runs ahead of the audio.
+    private func observeSound(_ p: AVPlayer) {
+        controlObserver = p.observe(\.timeControlStatus, options: [.new]) { [weak self, weak p] _, _ in
+            Task { @MainActor in
+                guard let self, let p, p === self.player else { return }
+                switch p.timeControlStatus {
+                case .playing:
+                    self.waitTask?.cancel(); self.waitTask = nil
+                    let t = p.currentTime().seconds
+                    if t.isFinite, t >= 0 { self.position = t }
+                    self.audible = true
+                    if self.isPlaying { self.syncLive() }
+                case .waitingToPlayAtSpecifiedRate:
+                    self.audible = false
+                    // A stall of under a second is not worth a flicker on the card.
+                    self.waitTask?.cancel()
+                    self.waitTask = Task { [weak self] in
+                        do { try await Task.sleep(nanoseconds: 1_000_000_000) } catch { return }
+                        guard let self, self.isPlaying, !self.audible else { return }
+                        self.syncLive()
+                    }
+                default:
+                    self.audible = false
+                }
+            }
+        }
+    }
+
+    /// The chapter being heard, from the recording's text (empty while it is not read yet, or when it has no chapters).
+    private func refreshChapter() {
+        guard let t = DrTranscriptStore.shared.transcript, let i = t.activeChapter(at: position) else {
+            if !liveChapter.isEmpty { liveChapter = ""; syncLive() }
+            return
+        }
+        let name = DrListenState.shortTitle(t.chapters[i].title)
+        guard name != liveChapter else { return }
+        liveChapter = name
+        syncLive()
+    }
+
+    /// A button on the card (or a remote command): the same player the screen uses.
+    func perform(_ command: DrLiveCommand) {
+        // The app was started only to run the button, or the recording is gone: the card has nothing to control.
+        guard current != nil else { DrLive.shared.end(); return }
+        switch command {
+        case .toggle: toggle()
+        case .back: skip(-DrLiveCommand.step)
+        case .forward: skip(DrLiveCommand.step)
+        case .next:
+            guard let e = current, let next = DrEpisodeQueue.next(after: e.s, in: DrNative.shared.cachedSnapshot.listen, kuwaiti: kuwaiti) else { return }
+            UserDefaults.standard.set(next.s, forKey: "dr.listen.last")
+            play(next, kuwaiti: kuwaiti && !next.kw.isEmpty, resumeAt: nil)
+        }
     }
 
     private func pushNowPlaying() {
@@ -648,38 +728,4 @@ struct NowPlayingSheet: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
-}
-
-// MARK: - Live Activity (Lock Screen and Dynamic Island)
-
-/// Starts, updates and ends the one Live Activity of the listening player, locally (no push, no server, no App Group).
-/// It exists only while a recording is loaded and has not ended; it carries the episode's public title and the progress, never speech.
-@MainActor
-final class DrLive {
-    static let shared = DrLive()
-
-    /// The person's own switch is the system's (Settings > this app > Live Activities); `areActivitiesEnabled` reads it.
-    #if canImport(ActivityKit)
-    func sync(_ state: DrListenState, episode: String) {
-        guard #available(iOS 16.2, *) else { return }
-        guard state.isLive(), ActivityAuthorizationInfo().areActivitiesEnabled else { end(); return }
-        let content = ActivityContent(state: state, staleDate: state.staleDate)
-        let all = Activity<DrLiveAttributes>.activities
-        // A different recording replaces the old card instead of stacking a second one.
-        let same = all.first { $0.attributes.episode == episode && $0.activityState == .active }
-        // A pause or a seek never starts a card by itself (after the end, or once the person dismissed it): only playing does.
-        guard same != nil || state.playing else { return }
-        for other in all where other.id != same?.id { Task { await other.end(nil, dismissalPolicy: .immediate) } }
-        if let same { Task { await same.update(content) } }
-        else { _ = try? Activity.request(attributes: DrLiveAttributes(episode: episode), content: content, pushType: nil) }
-    }
-
-    func end() {
-        guard #available(iOS 16.2, *) else { return }
-        for a in Activity<DrLiveAttributes>.activities { Task { await a.end(nil, dismissalPolicy: .immediate) } }
-    }
-    #else
-    func sync(_ state: DrListenState, episode: String) {}
-    func end() {}
-    #endif
 }

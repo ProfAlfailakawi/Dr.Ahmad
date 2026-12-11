@@ -15,6 +15,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         DrPDFPolicy.purgeTemporary()
         // The pieces the «افتح/اقرأ …» Siri phrases can name (from the last reading kept on the device).
         DrShortcuts.updateAppShortcutParameters()
+        // The listening card: take down what a killed run left, watch for the person's switch, hang the card's buttons on the player.
+        DrLive.shared.start()
         return true
     }
 

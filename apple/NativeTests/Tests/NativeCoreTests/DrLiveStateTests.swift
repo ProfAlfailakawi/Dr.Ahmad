@@ -58,6 +58,57 @@ final class DrLiveStateTests: XCTestCase {
         let data = try JSONEncoder().encode(s)
         XCTAssertEqual(try JSONDecoder().decode(DrListenState.self, from: data), s)
         let keys = Set((try JSONSerialization.jsonObject(with: data) as! [String: Any]).keys)
-        XCTAssertEqual(keys, ["title", "kuwaiti", "duration", "position", "playing", "anchor", "english"])
+        XCTAssertEqual(keys, ["title", "kuwaiti", "duration", "position", "playing", "anchor", "english", "chapter", "loading", "hasNext"])
+    }
+
+    // MARK: Loading, chapters, the next recording
+
+    func testWaitingForSoundIsNotTickingAndNeverStartsTheClock() {
+        var s = state()
+        s.loading = true
+        XCTAssertTrue(s.playing)
+        XCTAssertFalse(s.ticking)
+        XCTAssertEqual(s.fraction(at: t0.addingTimeInterval(300)), 0.1, accuracy: 0.0001, "the bar rests while the audio has not started")
+        XCTAssertTrue(s.isLive(at: t0.addingTimeInterval(86_400)), "a wait does not make the card end by itself")
+        XCTAssertEqual(s.staleDate, t0.addingTimeInterval(1800), "a waiting card dims like a paused one, not at the recording's end")
+    }
+
+    func testOnlyARestingCardIsAbandonedAfterAnHour() {
+        let playing = state()
+        XCTAssertFalse(playing.isAbandoned(at: t0.addingTimeInterval(7200)), "a playing card is ended by the recording, not by this")
+        let paused = state(playing: false)
+        XCTAssertFalse(paused.isAbandoned(at: t0.addingTimeInterval(3599)))
+        XCTAssertTrue(paused.isAbandoned(at: t0.addingTimeInterval(3600)))
+        var waiting = state(); waiting.loading = true
+        XCTAssertTrue(waiting.isAbandoned(at: t0.addingTimeInterval(3601)), "a card stuck on loading is taken down too")
+    }
+
+    func testAnOlderCardStillDecodes() throws {
+        let old = #"{"title":"سؤال","kuwaiti":true,"duration":600,"position":10,"playing":true,"anchor":0}"#.data(using: .utf8)!
+        let s = try JSONDecoder().decode(DrListenState.self, from: old)
+        XCTAssertEqual(s.title, "سؤال")
+        XCTAssertFalse(s.english); XCTAssertEqual(s.chapter, ""); XCTAssertFalse(s.loading); XCTAssertFalse(s.hasNext)
+    }
+
+    func testSpokenSentenceIsOneFlowingLineInBothLanguages() {
+        var s = DrListenState(title: "سؤال", kuwaiti: false, duration: 600, position: 60, playing: true, anchor: t0, chapter: "المحور الأول")
+        XCTAssertEqual(s.spokenParts(), ["يُشغَّل الآن", "سؤال", "المحور: المحور الأول"], "a running clock is not spoken: it would be old")
+        s.playing = false
+        XCTAssertEqual(s.spokenParts(), ["متوقف مؤقتًا", "سؤال", "المحور: المحور الأول", "المتبقي 9:00"])
+        s.loading = true; s.playing = true
+        XCTAssertEqual(s.spokenParts().first, "جارٍ التحميل")
+        s.english = true; s.loading = false; s.playing = false; s.chapter = ""
+        XCTAssertEqual(s.spokenParts(stale: true), ["Paused", "سؤال", "Remaining 9:00", "May be out of date"])
+    }
+
+    func testCardCarriesNothingPersonalEvenWithChapter() throws {
+        let s = DrListenState(title: "عنوان عام", kuwaiti: false, duration: 60, position: 0, playing: true, anchor: t0, chapter: "فصل", hasNext: true)
+        let json = String(data: try JSONEncoder().encode(s), encoding: .utf8) ?? ""
+        for word in ["email", "token", "uid", "name", "phone"] { XCTAssertFalse(json.lowercased().contains("\"" + word), word) }
+    }
+
+    func testButtonsAreTheFourTheCardOffers() {
+        XCTAssertEqual(Set(DrLiveCommand.allCases.map(\.rawValue)), ["toggle", "back", "forward", "next"])
+        XCTAssertEqual(DrLiveCommand.step, 15)
     }
 }

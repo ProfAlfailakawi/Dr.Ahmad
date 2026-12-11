@@ -648,6 +648,18 @@ struct DrTranscript: Equatable {
     }
 }
 
+// MARK: - The card's «التالي»
+
+enum DrEpisodeQueue {
+    /// The recording after `slug` in the list the person sees on «استمع» (only the Kuwaiti recordings when that dialect is
+    /// chosen), or nil at the end of it or when `slug` is not in it.
+    static func next(after slug: String, in list: [DrEpisode], kuwaiti: Bool) -> DrEpisode? {
+        let pool = DrFilter.episodes(list, query: "", category: nil, kuwaitiOnly: kuwaiti)
+        guard let i = pool.firstIndex(where: { $0.s == slug }), i + 1 < pool.count else { return nil }
+        return pool[i + 1]
+    }
+}
+
 // MARK: - «استمع على» (src/components/PodcastPlatforms.tsx: only the platforms with a confirmed link)
 
 enum DrPlatforms {

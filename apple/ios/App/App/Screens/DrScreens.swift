@@ -81,6 +81,12 @@ struct ArticlesScreen: View {
     /// The featured three move every quarter hour, like the page's.
     @State private var now = Date()
     @State private var showLater = false
+    @ObservedObject private var shell = ShellModel.shared
+
+    private var laterButton: some View {
+        Button { KitHaptics.tap(); showLater = true } label: { Label("للقراءة لاحقاً", systemImage: "bookmark") }
+            .accessibilityLabel("للقراءة لاحقاً")
+    }
 
     var body: some View {
         DrNav(embedded: embedded) {
@@ -91,12 +97,12 @@ struct ArticlesScreen: View {
             .navigationBarTitleDisplayMode(.large)
             .searchable(text: $query, prompt: "ابحث في عناوين المقالات ونصوصها")
             .toolbar {
-                DrToolbar(openWeb: { openWeb("/articles") }, refresh: { Task { await native.refresh() } })
-                ToolbarItem(placement: .primaryAction) { archiveMenu }
-                ToolbarItem(placement: .primaryAction) { yearMenu }
-                ToolbarItem(placement: .primaryAction) {
-                    Button { KitHaptics.tap(); showLater = true } label: { Image(systemName: "bookmark") }
-                        .accessibilityLabel("للقراءة لاحقاً")
+                DrToolbar(openWeb: { openWeb("/articles") }, refresh: { Task { await native.refresh() } },
+                          extra: AnyView(Group { archiveMenu; yearMenu; laterButton }))
+                if !shell.duoSideRail {
+                    ToolbarItem(placement: .primaryAction) { archiveMenu }
+                    ToolbarItem(placement: .primaryAction) { yearMenu }
+                    ToolbarItem(placement: .primaryAction) { laterButton }
                 }
             }
         }
@@ -129,7 +135,7 @@ struct ArticlesScreen: View {
             ForEach(years, id: \.self) { y in
                 Button { year = y } label: { Label(y, systemImage: year == y ? "checkmark" : "calendar") }
             }
-        } label: { Image(systemName: year == nil ? "calendar" : "calendar.badge.checkmark") }
+        } label: { Label(year.map { "السنة: \($0)" } ?? "تصفية بالسنة", systemImage: year == nil ? "calendar" : "calendar.badge.checkmark") }
             .accessibilityLabel(year.map { "السنة: \($0)" } ?? "تصفية بالسنة")
     }
 
@@ -138,7 +144,7 @@ struct ArticlesScreen: View {
         Menu {
             Button { openWeb("/search") } label: { Label("البحث العميق", systemImage: "text.magnifyingglass") }
             Button { openWeb("/atlas") } label: { Label("سماء المقالات", systemImage: "sparkles") }
-        } label: { Image(systemName: "square.stack.3d.up") }
+        } label: { Label("استكشف الأرشيف", systemImage: "square.stack.3d.up") }
             .accessibilityLabel("استكشف الأرشيف")
     }
 

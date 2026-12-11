@@ -59,6 +59,8 @@ final class DrNative: ObservableObject {
     @Published var pendingQuery: String?
     /// «للقراءة لاحقاً» asked for from outside (the share sheet): «المقالات» shows the list.
     @Published var showReadLater = false
+    /// The Duo open book was on screen: folding carries its article over (DrHost.carryOver).
+    var bookWasOpen = false
     /// An episode asked for from Shortcuts or Spotlight: «استمع» shows it ready, paused, until the person presses play.
     @Published var cuedEpisode: String?
     /// One short line after a reading arrived from the person's other device («الصفحة 48 من 210»), shown for a moment.
@@ -372,7 +374,13 @@ struct DrHost<Content: View>: View {
     @ObservedObject private var player = DrPlayer.shared
     @State private var showWeb = false
     /// Web-first screens always show their page; the native layer only adds its chrome (file capsule, Handoff).
-    private var webShown: Bool { showWeb || screen.webFirst }
+    private var webShown: Bool { showWeb || screen.webFirst || bookShown }
+    /// «كتاب مفتوح»: iPhone Duo open flat shows the web's articles page (list and reading on either side of the fold).
+    @State private var wide = false
+    @State private var preferNative = false
+    private var bookCapable: Bool { screen == .articles && placement == .split && wide }
+    private var bookShown: Bool { bookCapable && !preferNative && !showWeb }
+    @ObservedObject private var shell = ShellModel.shared
     @State private var showPlayer = false
     @StateObject private var preview = DrPDFPreview()
     /// The piece Handoff offers now (so it can be withdrawn when the page closes).
@@ -382,6 +390,7 @@ struct DrHost<Content: View>: View {
     var body: some View {
         ZStack {
             WebSlot(placement: placement, stopsAtBottomBar: stopsAtBottomBar)
+                .duoTabLoading()
                 .ignoresSafeArea(edges: ignoredEdges)
                 .accessibilityHidden(!webShown)
                 .allowsHitTesting(webShown)
@@ -393,7 +402,8 @@ struct DrHost<Content: View>: View {
             }
         }
         .overlay(alignment: .bottomLeading) {
-            if webShown {
+            // In the split view these live in the title bar (never floating over the page).
+            if webShown && placement != .split {
                 HStack(spacing: 10) {
                     if !screen.webFirst {
                         Button { toggle(false, path: nil) } label: {
@@ -407,6 +417,33 @@ struct DrHost<Content: View>: View {
                 .padding(14)
                 .transition(.scale.combined(with: .opacity))
             }
+        }
+        .duoMenuBar(shown: placement == .split && webShown && (shell.sidebarAway || !screen.webFirst || model.webPiece?.pdf != nil),
+                    title: shell.label(for: shell.active ?? screen.webPath), open: { shell.showSidebar() }) {
+            if !screen.webFirst {
+                Button { toggle(false, path: nil) } label: { Image(systemName: "rectangle.on.rectangle.angled") }
+                    .accessibilityLabel("الشاشة الأصلية")
+            }
+            if let piece = model.webPiece, let pdf = piece.pdf { fileButton(piece, pdf) }
+            ShellRailButtons()
+        }
+        .background(GeometryReader { g in
+            Color.clear
+                .onAppear { measure(g.size) }
+                .onChange(of: g.size) { measure($0) }
+        })
+        .onReceive(shell.$webLayerRequest) { request in
+            guard let request, placement == .split, Date().timeIntervalSince(request) < 1 else { return }
+            if !webShown { toggle(true, path: nil) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { shell.openSiteMenu() }
+        }
+        .onChange(of: bookShown) { shown in
+            if shown { model.bookWasOpen = true; advertise() } else if !bookCapable { carryOver() }
+        }
+        .onChange(of: model.showReadLater) { v in if v { preferNative = true } }
+        .onAppear {
+            if screen == .articles && (model.pendingQuery != nil || model.showReadLater) { preferNative = true }
+            if placement == .tabs { carryOver() }
         }
         .overlay(alignment: .top) {
             if let note = model.handoffNote {
@@ -446,6 +483,22 @@ struct DrHost<Content: View>: View {
         .onChange(of: model.pendingQuery) { q in if q != nil, screen == .articles, webShown { toggle(false, path: nil) } }
         .onChange(of: model.cuedEpisode) { e in if e != nil, screen == .listen, webShown { toggle(false, path: nil) } }
         .onAppear { consumePending(); takeRoute() }
+    }
+
+    private func measure(_ size: CGSize) {
+        let now = shell.isDuo && size.width >= 820 && size.width > size.height && size.height >= 500
+        if now != wide { wide = now }
+    }
+
+    /// Folding keeps the place: the article picked in the open book opens in the reader of the narrow screen.
+    private func carryOver() {
+        guard screen == .articles, model.bookWasOpen, let webView = shell.bridge.webView else { return }
+        model.bookWasOpen = false
+        let js = "location.pathname.indexOf('/articles/')===0?location.pathname:(sessionStorage.getItem('duo-book:selected')?'/articles/'+sessionStorage.getItem('duo-book:selected'):'')"
+        webView.evaluateJavaScript(js) { value, _ in
+            guard let path = value as? String, !path.isEmpty else { return }
+            toggle(true, path: path.removingPercentEncoding ?? path)
+        }
     }
 
     private func capsule(_ title: String, _ symbol: String) -> some View {
@@ -526,6 +579,7 @@ struct DrHost<Content: View>: View {
 
     private func toggle(_ web: Bool, path: String?) {
         KitHaptics.select()
+        if bookCapable { preferNative = !web }
         if web {
             let target = path ?? screen.webPath
             Task { await DrNative.shared.navigate(target) }
@@ -551,15 +605,42 @@ struct DrNav<Content: View>: View {
 struct DrToolbar: ToolbarContent {
     var openWeb: () -> Void
     var refresh: (() -> Void)?
+    /// A screen's own tools. On iPhone Duo closed they sit inside «المزيد», so the side capsule keeps one shape.
+    var extra: AnyView? = nil
+    @ObservedObject private var shell = ShellModel.shared
+
+    private var menu: some View {
+        Menu {
+            if let refresh { Button { refresh() } label: { Label("تحديث", systemImage: "arrow.clockwise") }.keyboardShortcut("r", modifiers: .command) }
+            Button { openWeb() } label: { Label("افتح هذه الشاشة في الويب", systemImage: "safari") }
+            if shell.duoSideRail, let extra { extra }
+            if shell.offersSiteMenu {
+                Button {
+                    openWeb()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { shell.openSiteMenu() }
+                } label: { Label("صفحات الموقع", systemImage: "line.3.horizontal") }
+            }
+        } label: { Image(systemName: "ellipsis.circle") }
+            .accessibilityLabel("المزيد من الخيارات")
+    }
+
     var body: some ToolbarContent {
+        ToolbarItem(placement: .navigationBarLeading) {
+            if shell.sidebarAway {
+                Button { shell.showSidebar() } label: { Image(systemName: "sidebar.leading") }
+                    .accessibilityLabel("القائمة")
+            }
+        }
+        // One group, as in الجدول: on iPhone Duo closed it is the single capsule at the top of the side bar,
+        // search first there, as over a web tab.
         ToolbarItemGroup(placement: .primaryAction) {
-            Menu {
-                if let refresh { Button { refresh() } label: { Label("تحديث", systemImage: "arrow.clockwise") }.keyboardShortcut("r", modifiers: .command) }
-                Button { openWeb() } label: { Label("افتح هذه الشاشة في الويب", systemImage: "safari") }
-            } label: { Image(systemName: "ellipsis.circle") }
-                .accessibilityLabel("المزيد من الخيارات")
-            // One group, as in الجدول: on iPhone Duo closed it is the single capsule at the top of the side bar.
-            ShellRailButtons()
+            if shell.duoSideRail {
+                ShellRailButtons(siteMenu: false)
+                menu
+            } else {
+                menu
+                ShellRailButtons(siteMenu: false)
+            }
         }
     }
 }
@@ -585,7 +666,14 @@ struct DrContent: View {
                 .transition(KitMotion.page(reduce: reduceMotion))
             } else {
                 WebSlot(placement: placement, stopsAtBottomBar: stopsAtBottomBar)
+                    .duoTabLoading()
                     .ignoresSafeArea(edges: ignoredEdges)
+                    .duoMenuBar(shown: placement == .split && model.sidebarAway, title: model.label(for: id),
+                                open: { model.showSidebar() }) { ShellRailButtons() }
+                    .onReceive(model.$webLayerRequest) { request in
+                        guard let request, placement == .split, Date().timeIntervalSince(request) < 1 else { return }
+                        model.openSiteMenu()
+                    }
                     .transition(KitMotion.page(reduce: reduceMotion))
             }
         }

@@ -90,6 +90,19 @@ final class ShellModel: ObservableObject {
     /// The search page is one of the destinations already («بحث» in «المزيد» and the sidebar).
     var listsSearch: Bool { DuoRail.listsSearch(destinations.map(\.id)) }
 
+    /// iPhone Duo, closed or open (never a regular iPhone or an iPad).
+    var isDuo: Bool {
+        let size = bridge.viewIfLoaded?.window?.screen.bounds.size ?? UIScreen.main.bounds.size
+        return UIDevice.current.userInterfaceIdiom == .phone && DuoRail.isDuoScreen(size)
+    }
+    /// Duo hides the page's own header in the shell, so the shell offers its menu (only where it offers search too).
+    var offersSiteMenu: Bool { canSearch && isDuo }
+    /// The split view's sidebar is away: the detail's title bar (or a native screen's toolbar) brings it back.
+    var sidebarAway: Bool { placement == .split && !splitSidebarShown }
+    var showSidebar: () -> Void = {}
+    /// The sidebar asked for the site menu: the split detail uncovers the web page first.
+    @Published var webLayerRequest: Date?
+
     /// The places on screen, last appeared last (a tab can appear before the previous one disappears).
     private var railPlaces: [(id: String, place: DuoRail.Place)] = []
     var railPlace: DuoRail.Place { railPlaces.last?.place ?? .elsewhere }
@@ -232,8 +245,14 @@ final class ShellModel: ObservableObject {
         if id == ShellScript.accountID { run("window.__nativeShell && window.__nativeShell.account()") }
         else if id == ShellScript.searchID { openSearch() }
         else { run("window.__nativeShell && window.__nativeShell.dock(\(Self.quote(id)))") }
+        DuoTabLoading.shared.track(bridge.webView)
     }
-    func openSearch() { run("window.__nativeShell && window.__nativeShell.search()") }
+    func openSearch() {
+        run("window.__nativeShell && window.__nativeShell.search()")
+        DuoTabLoading.shared.track(bridge.webView)
+    }
+    /// Presses the page's own menu button (its header may be hidden in the shell).
+    func openSiteMenu() { run("window.__nativeShell && window.__nativeShell.menu()") }
 
     /// A destination asked for from outside the page (menu bar, ⌘ shortcut). Selected as a tap would be.
     func open(_ id: String) { whenSignedIn { self.request = ShellRequest(id: id) } }
@@ -352,6 +371,7 @@ enum ShellScript {
         dock: function (id) { act('open', id); },
         search: function () { act('search'); },
         account: function () { act('account'); },
+        menu: function () { var b = document.querySelector('.site-menu-trigger') || document.querySelector('.site-nav [aria-controls="site-menu-dialog"]'); if (b) b.click(); },
         refresh: function () { last = ''; schedule(); }
       };
       function start() {
@@ -559,6 +579,7 @@ struct ShellRoot: View {
         .onReceive(model.$pageReady) { ready in if ready { lift(after: 0.35) } }
         .onAppear { lift(after: 15) }   // never hold the page hostage
         .tint(Color("ShellAccent"))
+        .duoTypeCap()
         .environment(\.layoutDirection, model.english ? .leftToRight : .rightToLeft)
         .environment(\.locale, Locale(identifier: model.english ? "en" : "ar-u-nu-latn"))
     }
@@ -728,34 +749,6 @@ struct ShellRow: View {
     }
 }
 
-/// Brings the sidebar back when it has slid away. Glass, like the system chrome.
-struct SidebarButton: View {
-    let action: () -> Void
-    var body: some View {
-        Button(action: { selectionHaptic(); action() }) {
-            Image(systemName: "sidebar.leading")
-                .font(.system(size: 18, weight: .semibold))
-                .frame(width: 48, height: 48)
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(Color("ShellAccent"))
-        .modifier(GlassCircle())
-        .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
-        .accessibilityLabel(KitConfig.say("القائمة", "Menu"))
-        .accessibilityHint(KitConfig.say("يُظهر الشريط الجانبي بكل الصفحات", "Shows the sidebar with all pages"))
-    }
-}
-
-private struct GlassCircle: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content.glassEffect(.regular.interactive(), in: .circle)
-        } else {
-            content.background(.regularMaterial, in: Circle())
-        }
-    }
-}
-
 /// iPad, Mac and Duo open: a sidebar with every destination.
 struct SplitShell: View {
     @ObservedObject var model: ShellModel
@@ -793,6 +786,12 @@ struct SplitShell: View {
                             .accessibilityLabel(KitConfig.say("بحث سريع", "Quick search"))
                     }
                 }
+                if model.offersSiteMenu {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button { model.webLayerRequest = Date() } label: { Image(systemName: "ellipsis.circle") }
+                            .accessibilityLabel("صفحات الموقع")
+                    }
+                }
             }
             .navigationSplitViewColumnWidth(min: 240, ideal: hingeSidebarWidth ?? 280, max: max(340, hingeSidebarWidth ?? 0))
         } detail: {
@@ -803,16 +802,12 @@ struct SplitShell: View {
             }
                 .modifier(DuoRailPlace(id: "split", place: .split))
                 .toolbar(.hidden, for: .navigationBar)
-                .overlay(alignment: .bottom) {
-                    if visibility == .detailOnly {
-                        SidebarButton { withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) { visibility = .all } }
-                            .padding(16)
-                            .transition(reduceMotion ? .opacity : .scale.combined(with: .opacity))
-                    }
-                }
         }
         .navigationSplitViewStyle(.balanced)
-        .onAppear { model.splitSidebarShown = visibility != .detailOnly }
+        .onAppear {
+            model.splitSidebarShown = visibility != .detailOnly
+            model.showSidebar = { withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) { visibility = .all } }
+        }
         .onChange(of: visibility) { v in model.splitSidebarShown = v != .detailOnly }
         .onDisappear { model.splitSidebarShown = false }
         .background(HingeReader(sidebarWidth: $hingeSidebarWidth))
@@ -1087,6 +1082,8 @@ struct WebTabRail: ViewModifier {
 struct ShellRailButtons: View {
     /// Off where the screen already has its own bell (مجال).
     var bell = true
+    /// The page's menu beside search. Off where the screen's own «المزيد» menu carries it.
+    var siteMenu = true
     @ObservedObject private var shell = ShellModel.shared
 
     private var alerts: ShellNavItem? {
@@ -1118,6 +1115,13 @@ struct ShellRailButtons: View {
                 shell.open(alerts.id)
             } label: { Image(systemName: alerts.badge > 0 ? "bell.badge" : "bell") }
             .accessibilityLabel(alerts.badge > 0 ? "\(alerts.label)، \(alerts.badge) جديدة" : alerts.label)
+        }
+        if siteMenu && shell.offersSiteMenu {
+            Button {
+                UISelectionFeedbackGenerator().selectionChanged()
+                shell.openSiteMenu()
+            } label: { Image(systemName: "ellipsis.circle") }
+            .accessibilityLabel("صفحات الموقع")
         }
     }
 }

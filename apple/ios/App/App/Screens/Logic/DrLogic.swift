@@ -725,6 +725,12 @@ enum DuoRail {
         occlusions.filter { $0.size.width > 0 && $0.size.width < bounds.width / 2 && $0.size.height < bounds.height / 2 }
     }
 
+    /// iPhone Duo's two screens are near square (466×678 closed, 669×951 open); no regular iPhone is.
+    static func isDuoScreen(_ size: CGSize) -> Bool {
+        let short = min(size.width, size.height), long = max(size.width, size.height)
+        return short >= 400 && short <= 720 && long / short <= 1.62
+    }
+
     static func isClosed(occlusions: [CGRect], divisions: [CGRect], bounds: CGSize) -> Bool {
         guard bounds.width > 0, bounds.height > 0, divisions.isEmpty else { return false }
         let trailing: CGFloat = bounds.width - 1
@@ -768,13 +774,13 @@ enum DuoRail {
     /// The page drops its own top-bar search (html[data-native-search]) only where a native search control already
     /// sits on the same screen: the rail capsule over a web tab (Duo closed), the navigation bar over a web page under
     /// «المزيد» (ShellRailButtons), or the split view's sidebar while it is shown (its «بحث» row or search button).
-    /// `search`: that native control is drawn at all. Native screens and a hidden sidebar keep the page's own search.
+    /// `search`: that native control is drawn at all. Native screens keep the page's own search.
     static func pageDropsSearch(search: Bool, bar: Bool, place: Place, sidebarShown: Bool) -> Bool {
         guard search else { return false }
         switch place {
         case .webTab: return bar
         case .more: return true
-        case .split: return sidebarShown
+        case .split: return true   // the sidebar while shown, the detail's title bar while it is away
         case .nativeScreen, .elsewhere: return false
         }
     }

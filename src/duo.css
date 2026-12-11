@@ -256,3 +256,105 @@ html[data-device="duo"] { --duo-clock-end: max(244px, calc(var(--duo-widget-h, 0
   }
   html[data-device="duo"][data-shell="app"]:is([data-widget-side="right"], [data-widget-side="left"]) .site-nav > div > .flex.items-center .site-menu-trigger > span.rounded-full > span { background: rgb(255 255 255 / .88); }
 }
+
+/* ١٦) داخل تطبيق Apple على Duo: رأس الموقع يغيب في كل المقاسات حين يعرض الغلاف بحثه وقائمته «صفحات الموقع»
+   (data-native-search، القاعدتان ق11 وق12). يعود وحده حين تُفتح القائمة لأن زرّ إغلاقها فيه. */
+html[data-device="duo"][data-native-shell][data-native-search] .site-nav:not(:has([aria-expanded="true"])) { display: none !important; }
+html[data-device="duo"][data-native-shell][data-native-search] .site-scroll-progress { top: var(--duo-safe-top) !important; }
+html[data-device="duo"][data-native-shell][data-native-search] .md\:sticky.md\:top-16 { top: var(--duo-safe-top); }
+html[data-device="duo"][data-native-shell][data-native-search] .page-head-scene { padding-block-start: 1.5rem !important; }
+html[data-device="duo"][data-native-shell][data-native-search] .article-shell { padding-top: 1.5rem; }
+/* الشاشة الخارجية داخل التطبيق: كانت النظرة الأولى تنتهي في وسط تعريف المالك (سطرٌ تحت مؤشّر الصفحة).
+   الصورة أصغر فيظهر العنوان والاسم والتعريف والدعوتان كاملةً. */
+@media (max-width: 520px) and (min-height: 560px) {
+  html[data-device="duo"][data-native-shell][data-native-search] .hc2 { padding-top: .75rem; }
+  html[data-device="duo"][data-native-shell][data-native-search] .hc2__grid { gap: 1rem; }
+  html[data-device="duo"][data-native-shell][data-native-search] .hc2__stage { width: min(44%, 200px); }
+  html[data-device="duo"][data-native-shell][data-native-search] .hc2__stats { margin-top: -24px; padding-block: 4px; }
+  html[data-device="duo"][data-native-shell][data-native-search] .hc2__title { font-size: 2.1rem; margin-top: 0; }
+  html[data-device="duo"][data-native-shell][data-native-search] .hc2__name { margin-top: .5rem; }
+  html[data-device="duo"][data-native-shell][data-native-search] .hc2__cta { margin-top: .75rem; }
+}
+
+/* ١٧) «كتاب مفتوح» (components/DuoArticleBook.tsx): صفحتان حول المفصل، لا يعبره شيء. */
+html[data-device="duo"] .duo-open-book {
+  --book-top: calc(64px + var(--duo-safe-top));
+  --book-bottom: var(--duo-safe-bottom);
+  position: fixed; z-index: 40; left: 0; right: 0; top: var(--book-top); bottom: 0;
+  background: rgb(var(--c-canvas)); direction: rtl;
+}
+html[data-device="duo"][data-native-shell][data-native-search] .duo-open-book { --book-top: var(--duo-safe-top); }
+body.audio-dock-open .duo-open-book { --book-bottom: 7rem; }
+.duo-open-book__list, .duo-open-book__page { position: absolute; top: 0; bottom: var(--book-bottom); display: flex; flex-direction: column; min-height: 0; }
+.duo-open-book__list { left: calc(var(--book-fold) + 12px); right: max(16px, env(safe-area-inset-right, 0px), var(--book-clock-right)); }
+.duo-open-book__page { left: max(16px, env(safe-area-inset-left, 0px), var(--book-clock-left)); right: calc(100% - var(--book-fold) + 12px); }
+.duo-open-book__tools { padding-top: 12px; border-bottom: 1px solid var(--c-hair); }
+.duo-open-book__tools h1 { font-size: 1.5rem; font-weight: 700; color: rgb(var(--c-ink)); }
+.duo-open-book__search { display: flex; gap: 8px; margin-top: 8px; }
+.duo-open-book__search :is(input, select) { min-height: 44px; min-width: 0; border: 1px solid var(--c-hair); border-radius: 14px; background: rgb(var(--c-canvas)); color: rgb(var(--c-ink)); padding: 0 12px; font-size: 16px; }
+.duo-open-book__search input { flex: 1; }
+.duo-open-book__search :is(input, select):focus { border-color: rgb(var(--c-accent)); outline: none; }
+.duo-open-book__cats { display: flex; gap: 8px; overflow-x: auto; padding: 8px 0; scrollbar-width: none; }
+.duo-open-book__cats button { flex: none; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--c-hair); color: rgb(var(--c-soft)); font-size: .8rem; font-weight: 600; }
+.duo-open-book__cats button[aria-pressed="true"] { background: rgb(var(--c-accent)); border-color: rgb(var(--c-accent)); color: rgb(var(--c-canvas)); }
+.duo-open-book__rows, .duo-open-book__scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.duo-open-book__count, .duo-open-book__none { padding: 8px 12px; font-size: .75rem; color: rgb(var(--c-soft)); }
+.duo-open-book__rows button { display: block; width: 100%; text-align: start; padding: 12px; border-radius: 14px; border-bottom: 1px solid var(--c-hair); }
+.duo-open-book__rows button b { display: block; font-size: .98rem; font-weight: 600; line-height: 1.6; color: rgb(var(--c-ink)); }
+.duo-open-book__rows button small { display: block; margin-top: 4px; font-size: .75rem; color: rgb(var(--c-soft)); }
+.duo-open-book__rows button[aria-current="true"] { background: rgb(var(--c-accent) / .1); box-shadow: inset -3px 0 0 rgb(var(--c-accent)); }
+.duo-open-book__rows button[aria-current="true"] b { color: rgb(var(--c-accent)); }
+.duo-open-book :is(button, a, select):focus-visible { outline: 2px solid rgb(var(--c-accent)); outline-offset: -2px; }
+.duo-open-book__scroll { padding: 16px 8px 24px; }
+.duo-open-book__meta { display: flex; gap: 12px; font-size: .8rem; color: rgb(var(--c-soft)); }
+.duo-open-book__meta span { font-weight: 700; color: rgb(var(--c-accent)); }
+.duo-open-book__scroll h2 { margin-top: 8px; font-size: 1.65rem; font-weight: 700; line-height: 1.45; color: rgb(var(--c-ink)); text-wrap: balance; }
+.duo-open-book__rule { display: block; width: 64px; height: 2px; margin-top: 12px; background: rgb(var(--c-accent)); }
+.duo-open-book__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
+.duo-open-book__open { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 999px; background: rgb(var(--c-accent)); color: rgb(var(--c-canvas)); font-size: .82rem; font-weight: 700; }
+.duo-open-book__listen { margin-top: 8px; }
+.duo-open-book__body { margin-top: 12px; font-size: 1.02rem; line-height: 2; color: rgb(var(--c-ink)); text-align: start; }
+.duo-open-book__body p { margin-bottom: 1em; white-space: pre-line; }
+.duo-open-book__empty > p:not(.duo-open-book__meta) { margin-top: 12px; color: rgb(var(--c-soft)); }
+.duo-open-book__empty button { display: block; width: 100%; margin-top: 12px; padding: 16px; border-radius: 20px; border: 1px solid var(--c-hair); text-align: start; }
+.duo-open-book__empty button small { display: flex; align-items: center; gap: 4px; font-size: .75rem; font-weight: 700; color: rgb(var(--c-accent)); }
+.duo-open-book__empty button b { display: block; margin-top: 4px; line-height: 1.6; color: rgb(var(--c-ink)); }
+.duo-open-book__fade { animation: duo-book-fade .2s ease-out; }
+@keyframes duo-book-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .duo-open-book__fade { animation: none; } }
+
+/* ١٨) «وضع الوقفة» (components/DuoStandPlayer.tsx): الجهاز نصف مفتوح والمفصل أفقي. فوق المفصل يُقرأ من بعيد،
+   وتحته أزرار كبيرة. يظهر حين يعلن الغلاف html[data-duo-stand]؛ والخروج من الوضعية يعيد الصفحة كما هي. */
+.duo-stand-player { position: fixed; inset: 0; z-index: 300; background: rgb(var(--c-canvas)); direction: rtl; }
+.duo-stand-player__show, .duo-stand-player__keys { position: absolute; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; overflow: hidden; }
+.duo-stand-player__show { top: env(safe-area-inset-top, 0px); height: calc(var(--duo-fold-top) - env(safe-area-inset-top, 0px)); gap: 12px; }
+.duo-stand-player__keys { top: var(--duo-fold-bottom); bottom: env(safe-area-inset-bottom, 0px); gap: 16px; }
+.duo-stand-player__show small { font-size: 1rem; font-weight: 700; color: rgb(var(--c-accent)); }
+.duo-stand-player__show b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; max-width: 36rem; font-size: clamp(1.7rem, 5vw, 2.4rem); line-height: 1.5; color: rgb(var(--c-ink)); }
+.duo-stand-player__show time { font-size: clamp(2.2rem, 8vw, 3.5rem); font-weight: 600; font-variant-numeric: tabular-nums; color: rgb(var(--c-ink)); direction: ltr; }
+.duo-stand-player__bar { width: min(100%, 36rem); height: 8px; border-radius: 8px; background: rgb(var(--c-wash)); overflow: hidden; }
+.duo-stand-player__bar i { display: block; height: 100%; background: rgb(var(--c-accent)); }
+.duo-stand-player__row { display: flex; align-items: center; justify-content: center; gap: 24px; direction: rtl; }
+.duo-stand-player__row button { display: grid; place-items: center; width: 88px; height: 88px; border-radius: 999px; border: 1px solid var(--c-hair); color: rgb(var(--c-ink)); font-size: 1.25rem; font-weight: 700; }
+.duo-stand-player__row button.is-play { width: 120px; height: 120px; border: 0; background: rgb(var(--c-accent)); color: rgb(var(--c-canvas)); }
+.duo-stand-player__row.is-small button { width: auto; height: 48px; padding: 0 20px; font-size: .95rem; }
+.duo-stand-player button:focus-visible { outline: 2px solid rgb(var(--c-accent)); outline-offset: 2px; }
+/* عنوان واحد (ق10): داخل التطبيق العنوان في الشريط الأصلي. */
+html[data-native-shell] .duo-open-book__tools h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+html[data-device="duo"][data-native-shell][data-native-search] .hc2 { padding-top: 2rem; }
+@media (max-width: 520px) and (min-height: 560px) {
+  html[data-device="duo"][data-native-shell][data-native-search] .hc2 { padding-top: .75rem; }
+  /* بطاقة الأرقام أضيق من الصورة المصغّرة: أرقامها لا تخرج عنها. */
+  html[data-device="duo"][data-native-shell][data-native-search] .hc2__stats { gap: 4px; padding-inline: 4px; }
+  html[data-device="duo"][data-native-shell][data-native-search] .hc2__stats div { min-width: 0; font-size: .68rem; }
+  html[data-device="duo"][data-native-shell][data-native-search] .hc2__stats b { font-size: 1.35rem; }
+}
+/* قائمة الموقع على الداخلية عرضاً: التوسيط العمودي كان يقصّ أولها تحت الحافة بلا تمرير إليه. */
+@media (orientation: landscape) and (max-height: 760px) {
+  html[data-device="duo"] .site-menu-inner { align-items: flex-start; }
+}
+@media (max-width: 520px) { html[data-device="duo"][data-native-shell][data-native-search] .hc2__stats { width: auto; max-width: none; margin-inline: -20px; gap: 8px; padding-inline: 8px; } }
+/* أول القائمة يبدأ تحت رأسها (الشعار وزر الإغلاق) لا خلفه. */
+@media (orientation: landscape) and (max-height: 760px) {
+  html[data-device="duo"][data-shell="app"] .site-menu-overlay .site-menu-inner { padding-top: calc(var(--duo-safe-top) + 4.75rem) !important; }
+}

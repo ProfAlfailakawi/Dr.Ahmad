@@ -147,11 +147,10 @@
 
 **الشريط السفلي `nav.bottom-tabs`** (`src/components/BottomTabs.tsx`، الأنماط في
 `src/polish.css:121-135`): هاتف فقط (يُخفى من 768px في `polish.css`)، خمسة تبويبات (الرئيسية،
-المقالات، الكتب، استمع، بحث). زجاج: `rgb(var(--c-canvas) / .78)` مع
-`blur(20px) saturate(1.6)` وحدّ علويّ `hair`، `z-index: 220`، حشوة سفلية
-`calc(.35rem + env(safe-area-inset-bottom))`. التبويب: ارتفاع أدنى `2.9rem`، خطّ
-`.72rem`، لون `soft` والنشط `accent`. يضع `has-tabbar` على `<html>` فيُحجز للجسم
-`3.75rem`. يختفي في المسارات الإنجليزية، وحين تُفتح القائمة الكاملة، وداخل تطبيق
+المقالات، الكتب، استمع، بحث). قطعة `TabBar` معتمة فعليا (`rgb(var(--c-canvas) / .97)`) فلا
+يُقرأ النص من خلفها، وتحتها تدرّج من `canvas` إلى الشفافية، `z-index: 220`، حشوة سفلية
+`calc(8px + env(safe-area-inset-bottom))`. خطّ التسمية `12px`، لون `ink` والنشط `accent`. يضع
+`has-tabbar` على `<html>` فيُحجز للجسم `76px` فوق المنطقة الآمنة. يختفي في المسارات الإنجليزية، وحين تُفتح القائمة الكاملة، وداخل تطبيق
 Apple (`html[data-native-shell]` — التبويب هناك أصليّ).
 
 **منتقي المظهر `ThemeToggle`** (`src/components/extras.tsx:545`، والمنطق في

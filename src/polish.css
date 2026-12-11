@@ -126,6 +126,9 @@ main h3 { text-wrap: balance; }
   padding: 0 max(12px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   pointer-events: none; /* الزجاج وحده يستقبل اللمس؛ الصفحة تظهر وتُمرَّر بجانبه */
 }
+/* الشريط معتم فعليا: سطور المقال لا تُقرأ من خلفه، ولا من الفراغ تحته. */
+.bottom-tabs { background: linear-gradient(to top, rgb(var(--c-canvas)) calc(36px + env(safe-area-inset-bottom)), rgb(var(--c-canvas) / 0)); }
+.bottom-tabs .lg-tab-bar[data-icons] > .lg-tab-bar-glass.lg-glass { background-color: rgb(var(--c-canvas) / .97); }
 .bottom-tabs .lg-tab-bar[data-icons] {
   pointer-events: auto;
   --lg-fill: rgb(var(--c-accent));

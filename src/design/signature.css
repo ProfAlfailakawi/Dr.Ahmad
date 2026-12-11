@@ -9,6 +9,8 @@
 /* Inside the Apple app the tab bar and sidebar are native (NativeShell.swift). */
 html[data-native-shell] .bottom-tabs,
 html[data-native-shell] .floating-actions{display:none!important}
+/* بحث واحد في الشاشة: حيث يعرض تطبيق Apple بحثه (كبسولة iPhone Duo المطوي، شريط «المزيد»، الشريط الجانبي) يعلن ذلك بـ data-native-search فيسقط زرّ البحث من الترويسة. */
+html[data-native-shell][data-native-search] .site-nav .site-nav-search{display:none!important}
 html[data-native-shell].has-tabbar body{padding-bottom:env(safe-area-inset-bottom,0px)!important}
 
 /* «صدى الفكرة»: النقطة صغيرة عمداً (23px)، لكن مساحة اللمس حولها 35px دون تحريك النص. */

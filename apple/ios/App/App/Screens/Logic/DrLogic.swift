@@ -747,7 +747,7 @@ enum DuoRail {
 
     /// Where the single web view is shown. Only a top-level web tab starts its page below the rail bar; «المزيد»
     /// pages and a native screen's web layer still run under a titled bar, so their page keeps its own inset.
-    enum Place: Equatable { case webTab, more, nativeScreen, elsewhere }
+    enum Place: Equatable { case webTab, more, nativeScreen, split, elsewhere }
 
     /// The page drops its own top inset (data-duo-rail) only in a web tab whose rail bar is shown.
     static func marksPage(bar: Bool, place: Place) -> Bool { bar && place == .webTab }
@@ -762,4 +762,35 @@ enum DuoRail {
     }
     static let documentStartScript =
         "try{if(sessionStorage.getItem('duo-rail')==='1')document.documentElement.setAttribute('data-duo-rail','1')}catch(e){}"
+
+    // MARK: One search control per screen
+
+    /// The page drops its own top-bar search (html[data-native-search]) only where a native search control already
+    /// sits on the same screen: the rail capsule over a web tab (Duo closed), the navigation bar over a web page under
+    /// «المزيد» (ShellRailButtons), or the split view's sidebar while it is shown (its «بحث» row or search button).
+    /// `search`: that native control is drawn at all. Native screens and a hidden sidebar keep the page's own search.
+    static func pageDropsSearch(search: Bool, bar: Bool, place: Place, sidebarShown: Bool) -> Bool {
+        guard search else { return false }
+        switch place {
+        case .webTab: return bar
+        case .more: return true
+        case .split: return sidebarShown
+        case .nativeScreen, .elsewhere: return false
+        }
+    }
+
+    /// Same allow-listed shape as the rail mark: one fixed attribute, "1" or removed, mirrored for a reload.
+    static let searchAttribute = "data-native-search"
+    static func searchAttributeScript(mark: Bool) -> String {
+        mark ? "document.documentElement.setAttribute('data-native-search','1');try{sessionStorage.setItem('native-search','1')}catch(e){}"
+             : "document.documentElement.removeAttribute('data-native-search');try{sessionStorage.removeItem('native-search')}catch(e){}"
+    }
+    static let searchStartScript =
+        "try{if(sessionStorage.getItem('native-search')==='1')document.documentElement.setAttribute('data-native-search','1')}catch(e){}"
+
+    /// The search page is already one of the destinations (a «بحث» row in «المزيد» / the sidebar): the shell then adds
+    /// no second «بحث سريع» row or sidebar search button that opens the same page.
+    static func listsSearch(_ destinationIDs: [String]) -> Bool {
+        destinationIDs.contains { $0 == "/search" }
+    }
 }

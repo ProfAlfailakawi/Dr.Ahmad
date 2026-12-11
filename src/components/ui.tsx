@@ -1022,7 +1022,7 @@ export function Nav() {
               onClick={() => setSearchOpen(true)}
               aria-label="مركز البحث الموحد"
               title="مركز البحث (⌘K)"
-              className={`flex h-11 w-11 items-center justify-center rounded-full border border-hair text-soft transition-colors hover:border-accent hover:text-accent ${open ? 'invisible pointer-events-none' : ''}`}
+              className={`site-nav-search flex h-11 w-11 items-center justify-center rounded-full border border-hair text-soft transition-colors hover:border-accent hover:text-accent ${open ? 'invisible pointer-events-none' : ''}`}
             >
               <SocialIcon name="Search" size={16} />
             </button>

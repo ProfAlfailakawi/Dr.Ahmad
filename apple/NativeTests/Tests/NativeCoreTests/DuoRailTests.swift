@@ -76,4 +76,43 @@ final class DuoRailTests: XCTestCase {
         XCTAssertEqual(DuoRail.documentStartScript,
                        "try{if(sessionStorage.getItem('duo-rail')==='1')document.documentElement.setAttribute('data-duo-rail','1')}catch(e){}")
     }
+
+    // MARK: One search control per screen
+
+    func testThePageDropsItsSearchOnlyWhereANativeSearchSitsOnTheSameScreen() {
+        // Duo closed web tab: the rail capsule's search replaces the top bar's.
+        XCTAssertTrue(DuoRail.pageDropsSearch(search: true, bar: true, place: .webTab, sidebarShown: false))
+        // A web tab with no capsule (a regular iPhone, Duo open): the page's search is the only one.
+        XCTAssertFalse(DuoRail.pageDropsSearch(search: true, bar: false, place: .webTab, sidebarShown: false))
+        // A web page under «المزيد» sits under a bar that carries search on every iPhone.
+        XCTAssertTrue(DuoRail.pageDropsSearch(search: true, bar: false, place: .more, sidebarShown: false))
+        // The split view: only while its sidebar (with «بحث») is on screen.
+        XCTAssertTrue(DuoRail.pageDropsSearch(search: true, bar: false, place: .split, sidebarShown: true))
+        XCTAssertFalse(DuoRail.pageDropsSearch(search: true, bar: false, place: .split, sidebarShown: false))
+        // A native screen's web layer and anything else keep the page's search.
+        XCTAssertFalse(DuoRail.pageDropsSearch(search: true, bar: true, place: .nativeScreen, sidebarShown: true))
+        XCTAssertFalse(DuoRail.pageDropsSearch(search: true, bar: true, place: .elsewhere, sidebarShown: true))
+        // No native search drawn (the English site): never.
+        for place in [DuoRail.Place.webTab, .more, .split, .nativeScreen, .elsewhere] {
+            XCTAssertFalse(DuoRail.pageDropsSearch(search: false, bar: true, place: place, sidebarShown: true), "\(place)")
+        }
+        // The split view never marks the page for the rail inset.
+        XCTAssertFalse(DuoRail.marksPage(bar: true, place: .split))
+    }
+
+    func testTheSearchMarkIsOneFixedAttributeToo() {
+        XCTAssertEqual(DuoRail.searchAttribute, "data-native-search")
+        XCTAssertEqual(DuoRail.searchAttributeScript(mark: true),
+                       "document.documentElement.setAttribute('data-native-search','1');try{sessionStorage.setItem('native-search','1')}catch(e){}")
+        XCTAssertEqual(DuoRail.searchAttributeScript(mark: false),
+                       "document.documentElement.removeAttribute('data-native-search');try{sessionStorage.removeItem('native-search')}catch(e){}")
+        XCTAssertEqual(DuoRail.searchStartScript,
+                       "try{if(sessionStorage.getItem('native-search')==='1')document.documentElement.setAttribute('data-native-search','1')}catch(e){}")
+    }
+
+    func testASearchDestinationMeansNoSecondSearchEntry() {
+        XCTAssertTrue(DuoRail.listsSearch(["/", "/articles", "/search", "/contact"]))
+        XCTAssertFalse(DuoRail.listsSearch(["/en", "/en/cv", "/"]))
+        XCTAssertFalse(DuoRail.listsSearch(["/search-tips"]))
+    }
 }

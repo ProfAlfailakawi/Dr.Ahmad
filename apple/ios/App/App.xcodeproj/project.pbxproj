@@ -7,6 +7,14 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		D7A10000000000000D00D006 /* LiveKitCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A10000000000000D00D000 /* LiveKitCore.swift */; };
+		D7A10000000000000D00D007 /* LiveKitViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A10000000000000D00D001 /* LiveKitViews.swift */; };
+		D7A10000000000000D00D008 /* LiveKitCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A10000000000000D00D000 /* LiveKitCore.swift */; };
+		D7A10000000000000D00D009 /* LiveKitViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A10000000000000D00D001 /* LiveKitViews.swift */; };
+		D7A10000000000000D00D00A /* DrLiveIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A10000000000000D00D002 /* DrLiveIntents.swift */; };
+		D7A10000000000000D00D00B /* DrLiveIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A10000000000000D00D002 /* DrLiveIntents.swift */; };
+		D7A10000000000000D00D00C /* DrLive.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A10000000000000D00D003 /* DrLive.swift */; };
+		D7A10000000000000D00D00D /* DrListenLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A10000000000000D00D004 /* DrListenLiveActivity.swift */; };
 		3BD804EA324733794AB1A080 /* DrReadLaterControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBC32BD8CDB39002DE8DC03B /* DrReadLaterControl.swift */; };
 		38132303520747F3DF7E65EA /* DrControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = E16BD776E58FF0348A5AF191 /* DrControls.swift */; };
 		5E0CB3CAAF9032B79217F6C5 /* DrControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = E16BD776E58FF0348A5AF191 /* DrControls.swift */; };
@@ -115,6 +123,11 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		D7A10000000000000D00D000 /* LiveKitCore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LiveKitCore.swift; sourceTree = "<group>"; };
+		D7A10000000000000D00D001 /* LiveKitViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LiveKitViews.swift; sourceTree = "<group>"; };
+		D7A10000000000000D00D002 /* DrLiveIntents.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DrLiveIntents.swift; sourceTree = "<group>"; };
+		D7A10000000000000D00D003 /* DrLive.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DrLive.swift; sourceTree = "<group>"; };
+		D7A10000000000000D00D004 /* DrListenLiveActivity.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DrListenLiveActivity.swift; sourceTree = "<group>"; };
 		02EF54D2459FC995898D20A8 /* NetworkWatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkWatcher.swift; sourceTree = "<group>"; };
 		1B56B70CC04F42D0BB1A3564 /* NativeShell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeShell.swift; sourceTree = "<group>"; };
 		D00D00000000000000000003 /* DuoStand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoStand.swift; sourceTree = "<group>"; };
@@ -220,6 +233,7 @@
 				897BD330EF7CC107AD149601 /* Clip */,
 				718C77FF465AC3648B0637DE /* DrWidgets */,
 				015641BF869B10AFCB3572B1 /* Shared */,
+				D7A10000000000000D00D005 /* LiveActivityKit */,
 				D83727396E5E53480E733A1D /* DrShare */,
 			);
 			sourceTree = "<group>";
@@ -315,6 +329,7 @@
 				910E10BE0D3736ECC63233AD /* DrNative.swift */,
 				1BB2EC56F5C7A27B6C4C68DE /* DrScreens.swift */,
 				D32AC5C42C167110EB8BEB59 /* DrListen.swift */,
+				D7A10000000000000D00D003 /* DrLive.swift */,
 				94004D572EF1256D8B7A6860 /* DrCompanion.swift */,
 				D7E1A0C0FFEE000000000002 /* DrIntents.swift */,
 				1E22AEDB55AB812C457E8E27 /* Logic */,
@@ -333,11 +348,22 @@
 			path = Logic;
 			sourceTree = "<group>";
 		};
+		D7A10000000000000D00D005 /* LiveActivityKit */ = {
+			isa = PBXGroup;
+			children = (
+				D7A10000000000000D00D000 /* LiveKitCore.swift */,
+				D7A10000000000000D00D001 /* LiveKitViews.swift */,
+			);
+			name = LiveActivityKit;
+			path = ../../LiveActivityKit/Sources;
+			sourceTree = "<group>";
+		};
 		718C77FF465AC3648B0637DE /* DrWidgets */ = {
 			isa = PBXGroup;
 			children = (
 				D46CF8922165F94B5728A65B /* DrWidgets.swift */,
 				EBC32BD8CDB39002DE8DC03B /* DrReadLaterControl.swift */,
+				D7A10000000000000D00D004 /* DrListenLiveActivity.swift */,
 				A42F1073B96C0906F83F5460 /* Info.plist */,
 				BF6B75901242A88E4F968545 /* DrWidgets.entitlements */,
 			);
@@ -350,6 +376,7 @@
 			children = (
 				316F107FD9D3C1144F86AAD5 /* DrShared.swift */,
 				E16BD776E58FF0348A5AF191 /* DrControls.swift */,
+				D7A10000000000000D00D002 /* DrLiveIntents.swift */,
 			);
 			name = Shared;
 			path = Shared;
@@ -549,6 +576,10 @@
 				C92DF48237BAB99500CF027E /* DrNative.swift in Sources */,
 				64EAF143D82F7F83BB3C4664 /* DrScreens.swift in Sources */,
 				090E0D58FFCAA1F6E07B373E /* DrListen.swift in Sources */,
+				D7A10000000000000D00D00C /* DrLive.swift in Sources */,
+				D7A10000000000000D00D006 /* LiveKitCore.swift in Sources */,
+				D7A10000000000000D00D007 /* LiveKitViews.swift in Sources */,
+				D7A10000000000000D00D00A /* DrLiveIntents.swift in Sources */,
 				39405E3348943A0549A9B221 /* DrCompanion.swift in Sources */,
 				D7E1A0C0FFEE000000000001 /* DrIntents.swift in Sources */,
 				5E0CB3CAAF9032B79217F6C5 /* DrControls.swift in Sources */,
@@ -576,6 +607,10 @@
 				3BD804EA324733794AB1A080 /* DrReadLaterControl.swift in Sources */,
 				38132303520747F3DF7E65EA /* DrControls.swift in Sources */,
 				8E1F596B273C4678E38A2FCB /* DrShared.swift in Sources */,
+				D7A10000000000000D00D00D /* DrListenLiveActivity.swift in Sources */,
+				D7A10000000000000D00D008 /* LiveKitCore.swift in Sources */,
+				D7A10000000000000D00D009 /* LiveKitViews.swift in Sources */,
+				D7A10000000000000D00D00B /* DrLiveIntents.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

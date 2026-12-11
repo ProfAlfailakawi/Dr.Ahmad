@@ -210,4 +210,13 @@ final class DrSharedTests: XCTestCase {
         XCTAssertEqual(DrShared.link(from: DrShared.url(article: slug)), .article(slug))
         XCTAssertEqual(DrShared.link(from: DrShared.url(screen: "contact")), .screen("/contact"))
     }
+
+    func testTheCardsNextRecordingFollowsTheListTheCardsOwnerSees() {
+        let list = [DrEpisode(s: "e1", t: "أول", kw: "k1"), DrEpisode(s: "e2", t: "ثان"), DrEpisode(s: "e3", t: "ثالث", kw: "k3")]
+        XCTAssertEqual(DrEpisodeQueue.next(after: "e1", in: list, kuwaiti: false)?.s, "e2")
+        XCTAssertEqual(DrEpisodeQueue.next(after: "e1", in: list, kuwaiti: true)?.s, "e3", "only the Kuwaiti recordings when that dialect is chosen")
+        XCTAssertNil(DrEpisodeQueue.next(after: "e3", in: list, kuwaiti: false), "nothing after the last one")
+        XCTAssertNil(DrEpisodeQueue.next(after: "missing", in: list, kuwaiti: false))
+        XCTAssertNil(DrEpisodeQueue.next(after: "e2", in: list, kuwaiti: true), "a recording outside the Kuwaiti list has no next there")
+    }
 }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { motion, useReducedMotion } from 'framer-motion'
 import { FadeUp, Page, PageHead } from '../components/ui'
@@ -10,6 +10,7 @@ import { Pagination, usePagedList } from '../components/Pagination'
 import { SocialIcon } from '../components/icons'
 import { arabicCountPhrase, ARTICLE_PLAIN_FORMS, MATCHING_RESULT_FORMS } from '../lib/arabic-count.ts'
 import { ArrowLeft } from 'lucide-react'
+import DuoArticleBook, { useDuoBook } from '../components/DuoArticleBook'
 
 const stableHash = (value: string) => {
   let hash = 2166136261
@@ -55,6 +56,11 @@ function diversifyArticles<T extends { cat?: string; iso: string; slug: string }
   return result
 }
 
+/* على Duo يبقى البحث والتصفية عند الطي والفتح؛ غيره يبدأ كما كان. */
+const duoKept = (key: string, fallback: string) => {
+  try { return document.documentElement.dataset.device === 'duo' ? sessionStorage.getItem(key) ?? fallback : fallback } catch { return fallback }
+}
+
 export default function Articles() {
   const { articles } = useCmsContent()
   const reduce = useReducedMotion()
@@ -62,9 +68,14 @@ export default function Articles() {
   const years = articles.map((a) => Number(a.iso.slice(0, 4))).filter((y) => y >= 1990)
   const firstYear = years.length ? Math.min(...years) : new Date().getFullYear()
   useSeo({ title: 'مقالاتي الفكرية', path: '/articles', description: `مقالات فكرية تتتبّع تحولات التعليم والتكنولوجيا والمجتمع منذ انطلاق الرحلة العلمية عام 2015 — ${arabicCountPhrase(articles.length, ARTICLE_PLAIN_FORMS)}.` })
-  const [q, setQ] = useState('')
-  const [cat, setCat] = useState('الكل')
-  const [year, setYear] = useState('الكل')
+  const [q, setQ] = useState(() => duoKept('duo-book:q', ''))
+  const [cat, setCat] = useState(() => duoKept('duo-book:cat', 'الكل'))
+  const [year, setYear] = useState(() => duoKept('duo-book:year', 'الكل'))
+  const book = useDuoBook()
+  useEffect(() => {
+    if (document.documentElement.dataset.device !== 'duo') return
+    try { sessionStorage.setItem('duo-book:q', q); sessionStorage.setItem('duo-book:cat', cat); sessionStorage.setItem('duo-book:year', year) } catch { /* اختياري */ }
+  }, [q, cat, year])
   const categories = useMemo(() => dynamicArticleCategories(articles), [articles])
   const archiveYears = useMemo(() => Array.from(new Set(articles.map((article) => article.iso.slice(0, 4)).filter(Boolean))).sort((left, right) => right.localeCompare(left)), [articles])
   const featured = useMemo(() => {
@@ -121,6 +132,12 @@ export default function Articles() {
   const displayArticles = archiveActive ? filtered : diversifyArticles(filtered)
   const paged = usePagedList(displayArticles, 18, `${cat}|${year}|${term}`)
   const shown = paged.pageItems
+
+  if (book) return (
+    <Page className="content-articles">
+      <DuoArticleBook articles={articles} shown={archiveActive ? [...filtered].sort((left, right) => right.iso.localeCompare(left.iso)) : displayArticles} categories={categories} years={archiveYears} q={q} setQ={setQ} cat={cat} setCat={setCat} year={year} setYear={setYear} />
+    </Page>
+  )
 
   return (
     <Page className="content-articles page-journey duo-book">

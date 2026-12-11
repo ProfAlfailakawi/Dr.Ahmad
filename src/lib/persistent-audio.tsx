@@ -4,6 +4,7 @@ import { useLocation } from 'react-router'
 import { trackListen } from './views'
 import { storeLastAudio } from './reading-space'
 import { SocialIcon } from '../components/icons'
+import DuoStandPlayer from '../components/DuoStandPlayer'
 import { rtlSeekSeconds } from './audio-seek'
 
 const ar = (n: number) => String(n).replace(/[0-9]/g, (d) => '0123456789'[+d])
@@ -331,6 +332,8 @@ export function PersistentAudioDock() {
   }
 
   return (
+    <>
+    <DuoStandPlayer title={audio.track.title} label={audio.track.label} playing={audio.playing} time={`${clock(audio.current)} / ${clock(audio.duration)}`} percent={percent} speed={`${ar(audio.speed)}x`} error={audio.error} toggle={() => void audio.toggle()} jump={audio.jump} cycleSpeed={audio.cycleSpeed} />
     <div className="audio-dock-bar reader-hide-focus fixed inset-x-3 bottom-[calc(.75rem+env(safe-area-inset-bottom))] z-[230] mx-auto max-w-3xl rounded-2xl border border-hair bg-canvas/95 p-3 shadow-[0_24px_70px_-34px_rgba(21,22,26,.55)] backdrop-blur md:bottom-5">
       <div className="flex items-center gap-3">
         <button onClick={() => void audio.toggle()} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-canvas" aria-label={audio.playing ? 'إيقاف مؤقت' : 'تشغيل'}>
@@ -367,5 +370,6 @@ export function PersistentAudioDock() {
         <button onClick={audio.close} className="flex h-8 w-8 items-center justify-center rounded-full border border-hair text-soft" aria-label="إغلاق المشغل"><SocialIcon name="Close" size={12} /></button>
       </div>
     </div>
+    </>
   )
 }

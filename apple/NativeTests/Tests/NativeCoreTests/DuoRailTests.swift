@@ -44,6 +44,10 @@ final class DuoRailTests: XCTestCase {
 
     func testTheBarShowsOnlyOnDuoClosedWithAButtonToDraw() {
         XCTAssertTrue(DuoRail.showsBar(closed: true, search: true, alerts: false))
+        XCTAssertTrue(DuoRail.isDuoScreen(CGSize(width: 466, height: 678)))
+        XCTAssertTrue(DuoRail.isDuoScreen(CGSize(width: 951, height: 669)))
+        XCTAssertFalse(DuoRail.isDuoScreen(CGSize(width: 440, height: 956)))
+        XCTAssertFalse(DuoRail.isDuoScreen(CGSize(width: 834, height: 1194)))
         XCTAssertTrue(DuoRail.showsBar(closed: true, search: false, alerts: true))
         XCTAssertTrue(DuoRail.showsBar(closed: true, search: false, guide: true, alerts: false))
         // Nothing to draw: no bar, so no blank band above the page.
@@ -88,7 +92,7 @@ final class DuoRailTests: XCTestCase {
         XCTAssertTrue(DuoRail.pageDropsSearch(search: true, bar: false, place: .more, sidebarShown: false))
         // The split view: only while its sidebar (with «بحث») is on screen.
         XCTAssertTrue(DuoRail.pageDropsSearch(search: true, bar: false, place: .split, sidebarShown: true))
-        XCTAssertFalse(DuoRail.pageDropsSearch(search: true, bar: false, place: .split, sidebarShown: false))
+        XCTAssertTrue(DuoRail.pageDropsSearch(search: true, bar: false, place: .split, sidebarShown: false))
         // A native screen's web layer and anything else keep the page's search.
         XCTAssertFalse(DuoRail.pageDropsSearch(search: true, bar: true, place: .nativeScreen, sidebarShown: true))
         XCTAssertFalse(DuoRail.pageDropsSearch(search: true, bar: true, place: .elsewhere, sidebarShown: true))

@@ -42,6 +42,25 @@ enum DrAudioKind: String, CaseIterable, Equatable {
     }
 }
 
+/// Phase 10 (charter 4.4 to 4.6) for this app, pure.
+///
+/// Celebration: NONE. Charter 4.4 names four happy endings («تم التوصيل»، «تم اختبارك»، «رجع يعمل»، «تم التسليم») and a finished recording, a
+/// finished article or a stopped radio is none of them, so nothing here asks the kit's celebration gate to play and the card's finished
+/// state stays the still «انتهى» it always was. Seasons: Ramadan only, computed on the device by the kit's table; this app injects no exam
+/// or competition dates (it has none of its own), so those seasons never happen.
+enum DrAudioPhase10 {
+    /// Hard kill flag (compile time). A widget extension cannot read a per-person switch without App Groups (this app has none), so
+    /// rollback is this one line, not a setting. `false` draws the card exactly as it was before Phase 10.
+    static let seasonsEnabled = true
+
+    /// The season's look for `now`: the Ramadan moon, or nil (no season, or the flag is off). Never an exam or competition touch.
+    static func season(now: Date, timeZone: TimeZone = .current, enabled: Bool = seasonsEnabled) -> LiveSeasonVisual? {
+        guard enabled else { return nil }
+        let season = LiveSeasonCalendar.current(now: now, windows: LiveSeasonWindows(), timeZone: timeZone)
+        return season == .ramadan ? LiveSeasonVisual.of(season) : nil
+    }
+}
+
 /// The charter's constants for this app, in one place so the tests and the settings page read the same numbers.
 enum DrAudioCalm {
     /// The kinds this app registers with the kit (`LiveMetrics.record(... allowed:)`, the settings page). Fixed labels only.

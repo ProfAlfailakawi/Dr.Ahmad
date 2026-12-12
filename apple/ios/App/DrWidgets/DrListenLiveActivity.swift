@@ -22,19 +22,24 @@ private enum DrLiveText {
 struct DrListenLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: DrLiveAttributes.self) { context in
-            LiveFamily {
-                DrLiveSmall(state: context.state, stale: context.isStale)
-            } full: {
-                DrLiveCard(state: context.state, stale: context.isStale)
+            // Tinted and clear (Phase 10, best effort): the reader passes the system's rendering mode to the card's colours.
+            LiveRenderStyleReader {
+                LiveFamily {
+                    DrLiveSmall(state: context.state, stale: context.isStale)
+                } full: {
+                    DrLiveCard(state: context.state, stale: context.isStale)
+                }
             }
             .widgetURL(DrShared.url(screen: "listen"))
         } dynamicIsland: { context in
             let s = context.state
             let stale = context.isStale
             let listen = DrShared.url(screen: "listen")
+            // Ramadan's touch (nil outside Ramadan or when the kill flag is off): the expanded island only, never compact or minimal.
+            let season = DrAudioPhase10.season(now: Date())
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Link(destination: listen) { DrAudioGlyph(state: s, stale: stale).frame(width: 34, height: 34) }
+                    Link(destination: listen) { LiveRenderStyleReader { DrAudioGlyph(state: s, stale: stale, season: season).frame(width: 34, height: 34) } }
                         .liveDirection(english: s.english)
                         .accessibilityLabel(Text(verbatim: s.statusWord))
                 }
@@ -42,7 +47,14 @@ struct DrListenLiveActivity: Widget {
                     VStack(alignment: .trailing, spacing: 4) {
                         DrAudioClock(state: s, stale: stale).font(.title3.weight(.bold)).foregroundStyle(.white)
                             .frame(maxWidth: 84, alignment: .trailing)
-                        if !s.chip.isEmpty { DrAudioChip(text: s.chip) }
+                        if !s.chip.isEmpty || season != nil {
+                            LiveRenderStyleReader {
+                                HStack(spacing: 4) {
+                                    if let season { DrAudioSeasonMark(season: season) }
+                                    if !s.chip.isEmpty { DrAudioChip(text: s.chip) }
+                                }
+                            }
+                        }
                     }
                     .liveDirection(english: s.english)
                     .accessibilityElement(children: .ignore)
@@ -54,22 +66,22 @@ struct DrListenLiveActivity: Widget {
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: 6) {
-                        DrAudioBar(state: s, stale: stale)
-                        if #available(iOS 17.0, *) { DrLiveButtons(state: s, stale: stale) }
+                        LiveRenderStyleReader { DrAudioBar(state: s, stale: stale) }
+                        if #available(iOS 17.0, *) { LiveRenderStyleReader { DrLiveButtons(state: s, stale: stale) } }
                         else { Text(verbatim: s.kindWord).font(.caption).foregroundStyle(DrAudioStyle.secondary).lineLimit(1) }
                     }
                     .liveTypeCap()
                     .liveDirection(english: s.english)
                 }
             } compactLeading: {
-                DrAudioCompactLeading(state: s, stale: stale)
+                LiveRenderStyleReader { DrAudioCompactLeading(state: s, stale: stale) }
                     .accessibilityLabel(Text(verbatim: s.statusWord))
             } compactTrailing: {
                 DrAudioCompactTrailing(state: s, stale: stale)
                     .liveDirection(english: s.english)
                     .accessibilityLabel(Text(verbatim: DrLiveText.spoken(s, stale: stale)))
             } minimal: {
-                DrAudioMinimal(state: s, stale: stale).frame(width: 22, height: 22)
+                LiveRenderStyleReader { DrAudioMinimal(state: s, stale: stale) }.frame(width: 22, height: 22)
                     .accessibilityLabel(Text(verbatim: DrLiveText.spoken(s, stale: stale)))
             }
             .keylineTint(DrAudioStyle.ember)
@@ -143,11 +155,13 @@ private struct DrLiveCard: View {
     var body: some View {
         Group {
             if #available(iOS 17.0, *) {
-                DrAudioCardBody(state: state, stale: stale, surface: .lockScreen, spoken: DrLiveText.spoken(state, stale: stale)) { control in
+                DrAudioCardBody(state: state, stale: stale, surface: .lockScreen, spoken: DrLiveText.spoken(state, stale: stale),
+                                season: DrAudioPhase10.season(now: Date())) { control in
                     DrLiveButton(control: control, state: state, stale: stale)
                 }
             } else {
-                DrAudioCardBody(state: state, stale: stale, surface: .lockScreen, spoken: DrLiveText.spoken(state, stale: stale)) { _ in EmptyView() }
+                DrAudioCardBody(state: state, stale: stale, surface: .lockScreen, spoken: DrLiveText.spoken(state, stale: stale),
+                                season: DrAudioPhase10.season(now: Date())) { _ in EmptyView() }
             }
         }
         .liveTypeCap()
@@ -164,7 +178,7 @@ private struct DrLiveSmall: View {
     let stale: Bool
 
     var body: some View {
-        DrAudioSmall(state: state, stale: stale)
+        DrAudioSmall(state: state, stale: stale, season: DrAudioPhase10.season(now: Date()))
             .liveTypeCap()
             .liveDirection(english: state.english)
             .liveSpoken(DrLiveText.spoken(state, stale: stale))

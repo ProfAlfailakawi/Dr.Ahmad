@@ -22,6 +22,10 @@ enum DrAudioStyle {
                   warm: ember, hot: ember, done: sky)
     }
 
+    /// Tinted and clear looks (Phase 10, best effort): the system draws everything in one colour, so the ember becomes the plain text
+    /// colour and the state is carried by the glyph, the words and the shape, never by colour alone. Full colour is untouched.
+    static func styled(_ c: Color, _ style: LiveRenderStyle) -> Color { style.color(c) }
+
     static func tint(_ s: DrListenState, stale: Bool, dimmed: Bool) -> Color {
         let base = s.isFinished || (!s.ticking && s.duration - s.position < 1) ? sky : ember
         return dimmed || stale ? base.opacity(0.65) : base
@@ -74,17 +78,18 @@ struct DrAudioBar: View {
     var driven = true
     var now = Date()
     var dimmed = false
+    @Environment(\.liveRenderStyle) private var style
 
     var body: some View {
         Group {
             if driven, state.ticking, !stale, !dimmed, state.endDate > now, state.originDate < state.endDate {
                 ProgressView(timerInterval: state.originDate...state.endDate, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
                     .progressViewStyle(.linear)
-                    .tint(DrAudioStyle.tint(state, stale: stale, dimmed: dimmed))
+                    .tint(DrAudioStyle.styled(DrAudioStyle.tint(state, stale: stale, dimmed: dimmed), style))
             } else {
                 // The kit's gauge draws a still capsule: the part heard is coloured.
                 LiveDrainGauge(fraction: state.isFinished ? 1 : state.fraction(at: now),
-                               color: DrAudioStyle.tint(state, stale: stale, dimmed: dimmed), track: DrAudioStyle.track, rtl: false)
+                               color: DrAudioStyle.styled(DrAudioStyle.tint(state, stale: stale, dimmed: dimmed), style), track: DrAudioStyle.track, rtl: false)
             }
         }
         .frame(height: 6)
@@ -99,13 +104,37 @@ struct DrAudioGlyph: View {
     var stale = false
     var dimmed = false
     var size: CGFloat = 15
+    /// A season's touch (Ramadan): tints the disc only. The compact and minimal islands never pass one.
+    var season: LiveSeasonVisual? = nil
+    @Environment(\.liveRenderStyle) private var style
 
     var body: some View {
         ZStack {
-            Circle().fill(Color.white.opacity(dimmed ? 0.06 : 0.12))
+            Circle().fill(disc)
             Image(systemName: DrAudioStyle.symbol(state)).font(.system(size: size, weight: .bold))
-                .foregroundStyle(DrAudioStyle.tint(state, stale: stale, dimmed: dimmed))
+                .foregroundStyle(DrAudioStyle.styled(DrAudioStyle.tint(state, stale: stale, dimmed: dimmed), style))
         }
+    }
+
+    /// The card is always on its deep ground, so the season's dark-surface colour is the one that fits.
+    private var disc: Color {
+        if let season, style.isFullColor { return season.dark.color.opacity(dimmed ? 0.12 : 0.28) }
+        return Color.white.opacity(dimmed ? 0.06 : 0.12)
+    }
+}
+
+/// The season's one small symbol (the moon in Ramadan). A mark, not a word: hidden from the screen reader, never in the compact or
+/// minimal island, and it adds no second hero. In the tinted and clear looks it takes the secondary colour (no saturated fill).
+struct DrAudioSeasonMark: View {
+    let season: LiveSeasonVisual
+    var dimmed = false
+    var size: CGFloat = 12
+    @Environment(\.liveRenderStyle) private var style
+
+    var body: some View {
+        Image(systemName: season.symbol).font(.system(size: size, weight: .semibold))
+            .foregroundStyle(style.isFullColor ? season.dark.color.opacity(dimmed ? 0.65 : 1) : DrAudioStyle.secondary)
+            .accessibilityHidden(true)
     }
 }
 
@@ -113,10 +142,12 @@ struct DrAudioGlyph: View {
 struct DrAudioChip: View {
     let text: String
     var color: Color = DrAudioStyle.ember
+    @Environment(\.liveRenderStyle) private var style
     var body: some View {
-        Text(verbatim: text).font(.caption2.weight(.semibold)).foregroundStyle(color).lineLimit(1)
+        let c = DrAudioStyle.styled(color, style)
+        Text(verbatim: text).font(.caption2.weight(.semibold)).foregroundStyle(c).lineLimit(1)
             .padding(.horizontal, 8).padding(.vertical, 3)
-            .background(Capsule().fill(color.opacity(0.16)))
+            .background(Capsule().fill(c.opacity(0.16)))
     }
 }
 
@@ -192,6 +223,7 @@ struct DrAudioControlGlyph: View {
     let state: DrListenState
     var stale = false
     var dimmed = false
+    @Environment(\.liveRenderStyle) private var style
 
     private var words: String {
         let en = state.english
@@ -208,7 +240,7 @@ struct DrAudioControlGlyph: View {
     var body: some View {
         let on = control != .sleep || state.sleepAt != nil || state.sleepAtEnd
         LiveAudioGlyph(control: control, isPlaying: state.playing,
-                       color: DrAudioStyle.tint(state, stale: stale, dimmed: dimmed), enabled: on)
+                       color: DrAudioStyle.styled(DrAudioStyle.tint(state, stale: stale, dimmed: dimmed), style), enabled: on)
             .frame(maxWidth: .infinity, minHeight: 36)
             .contentShape(Rectangle())
             .accessibilityLabel(Text(verbatim: words))
@@ -233,8 +265,11 @@ struct DrAudioCardBody<Control: View>: View {
     var now = Date()
     /// The sentence a screen reader says for the information part of the card (the buttons stay separate, each with its own words).
     var spoken: String? = nil
+    /// Ramadan's touch (`DrAudioPhase10.season`), or nil. Passed in so the card stays a pure function of its inputs (and the gallery can pin it).
+    var season: LiveSeasonVisual? = nil
     let control: (LiveAudioControl) -> Control
 
+    @Environment(\.liveRenderStyle) private var style
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.isLuminanceReduced) private var luminanceReduced
     @ScaledMetric(relativeTo: .title) private var hero: CGFloat = 28
@@ -243,7 +278,7 @@ struct DrAudioCardBody<Control: View>: View {
     private var scale: CGFloat { surface == .stand ? 1.5 : 1 }
     /// A phone-sized region at a large text size shows only the essentials; a stand has room for everything even at its larger text.
     private var essentialsOnly: Bool { type.isAccessibilitySize && surface != .stand }
-    private var tint: Color { DrAudioStyle.tint(state, stale: stale, dimmed: dimmed) }
+    private var tint: Color { DrAudioStyle.styled(DrAudioStyle.tint(state, stale: stale, dimmed: dimmed), style) }
 
     var body: some View {
         ViewThatFits(in: .vertical) {
@@ -261,7 +296,7 @@ struct DrAudioCardBody<Control: View>: View {
         let big = essentialsOnly
         let info = VStack(alignment: .leading, spacing: 8 * scale) {
             HStack(alignment: .center, spacing: 12 * scale) {
-                DrAudioGlyph(state: state, stale: stale, dimmed: dimmed, size: 15 * scale)
+                DrAudioGlyph(state: state, stale: stale, dimmed: dimmed, size: 15 * scale, season: season)
                     .frame(width: 36 * scale, height: 36 * scale)
                 VStack(alignment: .leading, spacing: 2 * scale) {
                     // One hero only: a finished card says «انتهى» once (the number's place), so the line above it names the kind.
@@ -279,7 +314,12 @@ struct DrAudioCardBody<Control: View>: View {
                     DrAudioClock(state: state, stale: stale, driven: driven, now: now)
                         .font(.system(size: hero, weight: .bold, design: .rounded)).foregroundStyle(heroColor)
                         .frame(minWidth: 52 * scale, alignment: .trailing)
-                    if !state.chip.isEmpty { DrAudioChip(text: state.chip, color: tint) }
+                    if !state.chip.isEmpty || season != nil {
+                        HStack(spacing: 4 * scale) {
+                            if let season { DrAudioSeasonMark(season: season, dimmed: dimmed, size: 12 * scale) }
+                            if !state.chip.isEmpty { DrAudioChip(text: state.chip, color: tint) }
+                        }
+                    }
                 }
             }
             DrAudioBar(state: state, stale: stale, driven: driven, now: now, dimmed: dimmed)
@@ -308,12 +348,13 @@ struct DrAudioSmall: View {
     var stale = false
     var driven = true
     var now = Date()
+    var season: LiveSeasonVisual? = nil
     @Environment(\.isLuminanceReduced) private var luminanceReduced
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
-                DrAudioGlyph(state: state, stale: stale, dimmed: luminanceReduced, size: 12).frame(width: 24, height: 24)
+                DrAudioGlyph(state: state, stale: stale, dimmed: luminanceReduced, size: 12, season: season).frame(width: 24, height: 24)
                 DrAudioClock(state: state, stale: stale, driven: driven, now: now).font(.headline.weight(.bold)).foregroundStyle(.white)
             }
             Text(verbatim: stale ? (state.english ? "May be out of date" : "قد لا تكون الحالة محدّثة") : state.title)
@@ -353,11 +394,12 @@ struct DrAudioMinimal: View {
     let state: DrListenState
     var stale = false
     var now = Date()
+    @Environment(\.liveRenderStyle) private var style
     var body: some View {
         ZStack {
             Circle().stroke(DrAudioStyle.track, lineWidth: 3)
             Circle().trim(from: 0, to: max(0.04, state.isFinished ? 1 : state.fraction(at: now)))
-                .stroke(DrAudioStyle.tint(state, stale: stale, dimmed: false), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                .stroke(DrAudioStyle.styled(DrAudioStyle.tint(state, stale: stale, dimmed: false), style), style: StrokeStyle(lineWidth: 3, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             DrAudioGlyph(state: state, stale: stale, size: 9)
         }

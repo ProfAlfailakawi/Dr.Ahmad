@@ -96,14 +96,15 @@ private struct DrLiveClock: View {
     var body: some View {
         let now = Date()   // one reading of the clock: a range whose start has passed its end would trap
         Group {
-            if state.ticking, !stale, state.endDate > now {
+            switch state.clockFace(stale: stale, now: now) {
+            case .counting:
                 Text(timerInterval: now...state.endDate, pauseTime: nil, countsDown: true, showsHours: state.duration >= 3600)
                     .multilineTextAlignment(.trailing)
-            } else if state.ticking {
-                // The recording has run out and no newer news came: it is over, not «7:05 left».
-                Text(DrListenState.clock(0))
-            } else {
-                Text(DrListenState.clock(max(0, state.duration - state.position)))
+            case .over:
+                // The recording ran out and no newer news came (the app was force-quit): not a frozen «0:00».
+                Image(systemName: "clock")
+            case .resting(let left):
+                Text(left)
             }
         }
         .liveNumeric()

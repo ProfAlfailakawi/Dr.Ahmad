@@ -49,5 +49,11 @@ jobs:
       - name: The Duo rail bar keeps one top inset
         run: node scripts/test-duo-rail.mjs
 
+      # بطاقة «يُشغَّل الآن»: لا خادم، الأزرار مصنَّفة، لا «0:00» ثابتة، والمجلد المشترك لم ينجرف.
+      - name: The listening Live Activity keeps its guards
+        run: |
+          node apple/LiveActivityKit/verify.mjs
+          node --test scripts/test-live-activity.mjs
+
       - name: The site still type-checks
         run: npm run lint

@@ -4,6 +4,8 @@ import Foundation
 //
 // Compiled into the app and into the widget extension. The extension only draws the buttons; the system runs a
 // `LiveActivityIntent` in the APP's process, so the app's player does the work and nothing is spoken or sent.
+// The two buttons that can start sound (play, next) also adopt `AudioPlaybackIntent` (iOS 17), which tells the system the
+// intent plays audio. Back and forward only move a clip that is already loaded.
 
 /// What a button on the card asks the player to do.
 enum DrLiveCommand: String, CaseIterable {
@@ -29,7 +31,7 @@ private func runLive(_ command: DrLiveCommand) async {
 }
 
 @available(iOS 17.0, *)
-struct DrLivePlayPauseIntent: LiveActivityIntent {
+struct DrLivePlayPauseIntent: AudioPlaybackIntent, LiveActivityIntent {
     static var title: LocalizedStringResource = "تشغيل أو إيقاف مؤقت"
     static var isDiscoverable = false
     init() {}
@@ -53,7 +55,7 @@ struct DrLiveForwardIntent: LiveActivityIntent {
 }
 
 @available(iOS 17.0, *)
-struct DrLiveNextIntent: LiveActivityIntent {
+struct DrLiveNextIntent: AudioPlaybackIntent, LiveActivityIntent {
     static var title: LocalizedStringResource = "الحلقة التالية"
     static var isDiscoverable = false
     init() {}

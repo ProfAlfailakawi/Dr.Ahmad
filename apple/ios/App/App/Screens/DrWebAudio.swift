@@ -18,9 +18,8 @@ final class DrWebAudio {
 
     private weak var webView: WKWebView?
     private var handler: Handler?
-    /// The last accepted message per kind, to drop a repeat and to keep a chatty page to a few messages a second.
-    private var last: [DrAudioKind: (event: DrWebAudioEvent, at: Date)] = [:]
-    static let minimumGap: TimeInterval = 0.4
+    /// Per kind: drops a repeat and keeps a chatty page to a few messages a second, holding the latest instead of losing it.
+    private var throttles: [DrAudioKind: DrWebThrottle] = [:]
 
     func install(on webView: WKWebView) {
         self.webView = webView
@@ -41,24 +40,28 @@ final class DrWebAudio {
 
     /// Only the site the app loads may feed the card (a page that was navigated elsewhere cannot).
     static func isOurSite(host: String) -> Bool {
-        guard let ours = DrConfig.baseURL.host?.lowercased() else { return false }
-        let h = host.lowercased()
-        return h == ours || h.hasSuffix("." + ours) || h == "www." + ours.replacingOccurrences(of: "www.", with: "")
-    }
-
-    /// Whether a message is worth passing on: a change that matters, or one that is not too close to the last.
-    static func shouldAccept(_ event: DrWebAudioEvent, after previous: (event: DrWebAudioEvent, at: Date)?, now: Date) -> Bool {
-        guard let p = previous else { return true }
-        if event == p.event { return false }
-        if event.op != .state || p.event.op != .state { return true }
-        if event.id != p.event.id || event.playing != p.event.playing || event.loading != p.event.loading { return true }
-        return now.timeIntervalSince(p.at) >= minimumGap
+        guard let ours = DrConfig.baseURL.host else { return false }
+        return DrSiteHost.matches(host, ours: ours)
     }
 
     func receive(_ body: Any, now: Date = Date()) {
-        guard let event = DrWebAudioEvent.parse(body), Self.shouldAccept(event, after: last[event.kind], now: now) else { return }
-        last[event.kind] = (event, now)
-        DrLive.shared.web(event, now: now)
+        guard let event = DrWebAudioEvent.parse(body) else { return }
+        var t = throttles[event.kind] ?? DrWebThrottle()
+        let verdict = t.offer(event, now: now)
+        throttles[event.kind] = t
+        switch verdict {
+        case .drop: return
+        case .deliver: DrLive.shared.web(event, now: now)
+        case .hold(let until):
+            // The latest held message is delivered when the gap is over (never lost: a fast scrub ends on its last position).
+            let kind = event.kind
+            Task { [weak self] in
+                try? await Task.sleep(nanoseconds: UInt64(max(0.01, until.timeIntervalSinceNow) * 1_000_000_000))
+                guard let self, var th = self.throttles[kind], let e = th.flush(now: Date()) else { return }
+                self.throttles[kind] = th
+                DrLive.shared.web(e, now: Date())
+            }
+        }
     }
 
     /// A button on the card: a fixed command the page runs on its own player.

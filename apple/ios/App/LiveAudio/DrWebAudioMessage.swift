@@ -101,3 +101,41 @@ enum DrWebAudioCommand: String {
         "window.__nativeAudio&&window.__nativeAudio.command('\(rawValue)','\(kind.rawValue)')"
     }
 }
+
+/// Which host may feed the card: the site's own, with or without a leading "www." and any subdomain of it (pure, so it is tested).
+enum DrSiteHost {
+    static func matches(_ host: String, ours: String) -> Bool {
+        func bare(_ x: String) -> String { let l = x.lowercased(); return l.hasPrefix("www.") ? String(l.dropFirst(4)) : l }
+        let h = bare(host), o = bare(ours)
+        guard !h.isEmpty, !o.isEmpty else { return false }
+        return h == o || h.hasSuffix("." + o)
+    }
+}
+
+/// Keeps a chatty page to a few messages a second WITHOUT losing the last word: a message that comes too soon is held, and the
+/// latest held one is delivered when the gap is over (two +15 s seeks 0.3 s apart end on the second one, never 15 s off).
+struct DrWebThrottle {
+    enum Verdict: Equatable { case deliver, hold(until: Date), drop }
+    static let minimumGap: TimeInterval = 0.4
+    private(set) var last: (event: DrWebAudioEvent, at: Date)?
+    private(set) var pending: DrWebAudioEvent?
+
+    mutating func offer(_ event: DrWebAudioEvent, now: Date) -> Verdict {
+        guard let p = last else { return deliver(event, now) }
+        if event == p.event { pending = nil; return .drop }
+        if event.op != .state || p.event.op != .state { return deliver(event, now) }
+        if event.id != p.event.id || event.playing != p.event.playing || event.loading != p.event.loading { return deliver(event, now) }
+        if now.timeIntervalSince(p.at) >= Self.minimumGap { return deliver(event, now) }
+        pending = event
+        return .hold(until: p.at.addingTimeInterval(Self.minimumGap))
+    }
+
+    /// The held message, once its time has come (nil when nothing is held or it is too early).
+    mutating func flush(now: Date) -> DrWebAudioEvent? {
+        guard let e = pending, let p = last, now >= p.at.addingTimeInterval(Self.minimumGap) else { return nil }
+        pending = nil; last = (e, now)
+        return e
+    }
+
+    private mutating func deliver(_ e: DrWebAudioEvent, _ now: Date) -> Verdict { pending = nil; last = (e, now); return .deliver }
+}

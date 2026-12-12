@@ -382,4 +382,78 @@ final class DrAudioCardTests: XCTestCase {
         XCTAssertEqual(DrAudioStyle.symbol(s), "checkmark")
         XCTAssertEqual(s.clockFace(stale: false, now: t0), .finished)
     }
+
+    // MARK: - Follow-ups
+
+    func webEvent(position: Double, playing: Bool = true, id: String = "x") -> DrWebAudioEvent {
+        DrWebAudioEvent.parse(["v": 1, "source": "article", "op": "state", "id": id, "title": "t", "duration": 600.0, "position": position, "playing": playing] as [String: Any])!
+    }
+
+    func testFastScrubEndsOnTheLastPosition() {
+        var th = DrWebThrottle()
+        let a = webEvent(position: 100), b = webEvent(position: 115), c = webEvent(position: 130)
+        XCTAssertEqual(th.offer(a, now: t0), .deliver)
+        XCTAssertEqual(th.offer(b, now: t0.addingTimeInterval(0.3)), .hold(until: t0.addingTimeInterval(0.4)))
+        XCTAssertEqual(th.offer(c, now: t0.addingTimeInterval(0.35)), .hold(until: t0.addingTimeInterval(0.4)), "the latest held message replaces the older one")
+        XCTAssertNil(th.flush(now: t0.addingTimeInterval(0.39)), "too early")
+        XCTAssertEqual(th.flush(now: t0.addingTimeInterval(0.41))?.position, 130, "the last seek is delivered, never 15 s off")
+        XCTAssertNil(th.flush(now: t0.addingTimeInterval(1)), "delivered once")
+    }
+
+    func testThrottleStillDropsRepeatsAndPassesChangesAtOnce() {
+        var th = DrWebThrottle()
+        let a = webEvent(position: 100)
+        XCTAssertEqual(th.offer(a, now: t0), .deliver)
+        XCTAssertEqual(th.offer(a, now: t0.addingTimeInterval(0.1)), .drop)
+        XCTAssertEqual(th.offer(webEvent(position: 100, playing: false), now: t0.addingTimeInterval(0.1)), .deliver, "a pause is never held")
+        XCTAssertEqual(th.offer(webEvent(position: 5, id: "y"), now: t0.addingTimeInterval(0.2)), .deliver, "a new item is never held")
+        XCTAssertEqual(th.offer(webEvent(position: 6, id: "y"), now: t0.addingTimeInterval(0.9)), .deliver, "after the gap")
+    }
+
+    func testOnlyAStartRestsTheOthers() {
+        let all = Set(DrAudioKind.allCases)
+        func plan(_ k: DrAudioKind, was: Bool, now: Bool, paused: [DrAudioKind: Date] = [:], at: Date? = nil) -> Set<DrAudioKind> {
+            Set(DrAudioExclusion.plan(kind: k, wasPlaying: was, nowPlaying: now, pausedAt: paused, now: at ?? t0))
+        }
+        XCTAssertEqual(plan(.article, was: false, now: true), all.subtracting([.article]))
+        XCTAssertEqual(plan(.article, was: true, now: true), [], "a seek on a playing page rests nothing")
+        XCTAssertEqual(plan(.article, was: false, now: false), [])
+        XCTAssertEqual(plan(.article, was: true, now: false), [])
+    }
+
+    func testNearSimultaneousStartsLeaveTheFirstPlaying() {
+        // The article starts first and rests the radio; the radio's own start arrives 0.2 s later and must not rest the article.
+        var pausedAt: [DrAudioKind: Date] = [:]
+        let first = DrAudioExclusion.plan(kind: .article, wasPlaying: false, nowPlaying: true, pausedAt: pausedAt, now: t0)
+        XCTAssertTrue(first.contains(.radio))
+        for k in first { pausedAt[k] = t0 }
+        let second = DrAudioExclusion.plan(kind: .radio, wasPlaying: false, nowPlaying: true, pausedAt: pausedAt, now: t0.addingTimeInterval(0.2))
+        XCTAssertEqual(second, [], "the source just told to rest does not rest the one that started first")
+        // A real start later is honoured.
+        let later = DrAudioExclusion.plan(kind: .radio, wasPlaying: false, nowPlaying: true, pausedAt: pausedAt, now: t0.addingTimeInterval(5))
+        XCTAssertTrue(later.contains(.article))
+    }
+
+    func testSleepTimerSurvivesNextAndEpisodeSwitch() {
+        let timer = LiveSleepTimer(mode: .at(t0.addingTimeInterval(900)))
+        XCTAssertEqual(DrSleepRule.action(timer, anyPlaying: false, switching: true, now: t0), .keep, "between two recordings nothing plays, the timer stays")
+        XCTAssertEqual(DrSleepRule.action(timer, anyPlaying: false, switching: false, now: t0), .clear, "playback really stopped")
+        XCTAssertEqual(DrSleepRule.action(LiveSleepTimer(mode: .endOfItem), anyPlaying: false, switching: true, now: t0), .keep)
+    }
+
+    func testTabBecomesASpaceNotNothing() {
+        XCTAssertEqual(DrListenState.shortTitle("حلقة\tجديدة"), "حلقة جديدة")
+    }
+
+    func testSiteHostIsExact() {
+        XCTAssertTrue(DrSiteHost.matches("dr-alfailakawi.com", ours: "dr-alfailakawi.com"))
+        XCTAssertTrue(DrSiteHost.matches("www.dr-alfailakawi.com", ours: "dr-alfailakawi.com"))
+        XCTAssertTrue(DrSiteHost.matches("dr-alfailakawi.com", ours: "www.dr-alfailakawi.com"), "apex and www are symmetric")
+        XCTAssertTrue(DrSiteHost.matches("m.dr-alfailakawi.com", ours: "dr-alfailakawi.com"))
+        XCTAssertFalse(DrSiteHost.matches("evil-dr-alfailakawi.com", ours: "dr-alfailakawi.com"))
+        XCTAssertFalse(DrSiteHost.matches("dr-alfailakawi.com.evil.com", ours: "dr-alfailakawi.com"))
+        XCTAssertFalse(DrSiteHost.matches("", ours: "dr-alfailakawi.com"))
+        XCTAssertFalse(DrSiteHost.matches("wwwdr-alfailakawi.com", ours: "dr-alfailakawi.com"), "only a leading 'www.' is stripped")
+        XCTAssertFalse(DrSiteHost.matches("dr-alfailakawi.www.com", ours: "dr-alfailakawi.com"))
+    }
 }

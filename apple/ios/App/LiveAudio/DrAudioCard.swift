@@ -85,7 +85,9 @@ enum DrSleepRule {
     /// A timer that came due while the app was not running is over: it is cleared, never fired on a fresh play. Only a timer that is
     /// due within the last few seconds while something plays fires. A timer with nothing playing is cleared (playback stopped).
     static let grace: TimeInterval = 5
-    static func action(_ timer: LiveSleepTimer, anyPlaying: Bool, now: Date) -> Action {
+    static func action(_ timer: LiveSleepTimer, anyPlaying: Bool, switching: Bool = false, now: Date) -> Action {
+        // Next or another recording: the old one stops a moment before the new one plays; the timer stays.
+        if switching, timer.mode != .off { return .keep }
         switch timer.mode {
         case .off: return .keep
         case .endOfItem: return anyPlaying ? .keep : .clear
@@ -100,6 +102,17 @@ enum DrSleepRule {
 /// One sound at a time: which kinds must pause when `kind` starts.
 enum DrAudioExclusion {
     static func toPause(whenStarting kind: DrAudioKind) -> [DrAudioKind] { DrAudioKind.allCases.filter { $0 != kind } }
+
+    /// How long a source that was just told to pause is expected to still report «playing» (its last message before it rests).
+    static let echo: TimeInterval = 1.5
+
+    /// What to pause for one message: only a transition to playing starts a sound, and a source we just paused is not a new start
+    /// (so two near-simultaneous starts end with the first one playing, never both paused).
+    static func plan(kind: DrAudioKind, wasPlaying: Bool, nowPlaying: Bool, pausedAt: [DrAudioKind: Date], now: Date) -> [DrAudioKind] {
+        guard nowPlaying, !wasPlaying else { return [] }
+        if let t = pausedAt[kind], now.timeIntervalSince(t) < echo { return [] }
+        return toPause(whenStarting: kind)
+    }
 }
 
 // MARK: - The moments that could be the card

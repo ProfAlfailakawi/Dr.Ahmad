@@ -33,6 +33,14 @@ final class DrLive {
     private var sleepTimer = LiveSleepTimer()
     private var lastSent: [String: DrListenState] = [:]
     private var started = false
+    /// When each source was last told to rest (an echo of «playing» just after is not a new start).
+    private var exclusion = DrAudioExclusion.Memory()
+    /// Open while a recording is about to be replaced (Next, another episode): the sleep timer is kept across it, and the window
+    /// always ends (the new item plays, or `switchTask` closes it and looks again), so a switch that never plays cannot keep a timer armed.
+    private var switchWindow = DrSwitchWindow()
+    private var switchTask: Task<Void, Never>?
+    private func isSwitching(_ now: Date) -> Bool { switchWindow.isOpen(now: now) }
+    private func endSwitchWindow() { switchWindow.end(); switchTask?.cancel(); switchTask = nil }
 
     #if canImport(ActivityKit)
 
@@ -66,6 +74,7 @@ final class DrLive {
     /// The council player's state (kept under the recording's slug, as before).
     func sync(_ state: DrListenState, episode: String) {
         guard #available(iOS 16.2, *) else { return }
+        exclusion.reported(.listen, playing: state.playing)
         guard state.isLive() else { drop(.listen); return }
         var s = state
         s.kind = DrAudioKind.listen.rawValue
@@ -86,13 +95,27 @@ final class DrLive {
     /// A different recording is about to load: the old card goes now, the new one starts when the sound runs.
     func prepare(for episode: String) {
         guard #available(iOS 16.2, *) else { return }
-        if let s = snapshots[.listen], s.key != DrAudioKind.listen.cardKey(id: episode) { drop(.listen) }
+        if let s = snapshots[.listen], s.key != DrAudioKind.listen.cardKey(id: episode) { openSwitchWindow(); drop(.listen) }
     }
 
     /// The council source is over (failed, closed): its snapshot goes.
     func end() {
         guard #available(iOS 16.2, *) else { return }
         drop(.listen)
+    }
+
+    @available(iOS 16.2, *)
+    private func openSwitchWindow() {
+        let now = Date()
+        switchWindow.begin(now: now)
+        switchTask?.cancel()
+        guard let closes = switchWindow.closesAt else { return }
+        switchTask = Task { [weak self] in
+            do { try await Task.sleep(nanoseconds: UInt64(max(0.1, closes.timeIntervalSinceNow + 0.1) * 1_000_000_000)) } catch { return }
+            guard let self else { return }
+            self.switchWindow.end(); self.switchTask = nil
+            self.refresh()
+        }
     }
 
     /// A message from the site's player (an article or the radio).
@@ -108,7 +131,11 @@ final class DrLive {
             put(event.kind, key: key, state: s, now: now)
         case .state:
             // One player at a time: the page starting its sound pauses the native one.
-            if event.playing, !event.loading { pauseOthers(whenStarting: event.kind) }
+            exclusion.reported(event.kind, playing: event.playing)
+            // Only a start (a change to playing) rests the others; a source just told to rest is not a new start.
+            let toRest = DrAudioExclusion.plan(kind: event.kind, wasPlaying: snapshots[event.kind]?.state.ticking ?? false,
+                                                nowPlaying: event.playing && !event.loading, pausedAt: exclusion.pausedAt, now: now)
+            for other in toRest { pause(other) }
             put(event.kind, key: key, state: event.state(english: KitConfig.english, now: now), now: now)
         }
     }
@@ -116,6 +143,7 @@ final class DrLive {
     @available(iOS 16.2, *)
     private func put(_ kind: DrAudioKind, key: String, state: DrListenState, now: Date = Date()) {
         if state.ticking, !ActivityAuthorizationInfo().areActivitiesEnabled { calm.noteWorthyMoment(activitiesEnabled: false) }
+        if state.playing { endSwitchWindow() }
         snapshots[kind] = DrAudioHub.merge(existing: snapshots[kind], kind: kind, key: key, state: state, now: now)
         refresh(now: now)
     }
@@ -141,7 +169,7 @@ final class DrLive {
         let decision = DrAudioHub.decide(Array(snapshots.values), hide: calm.hide, settings: calm.settings, sleep: sleepTimer,
                                          now: now, english: KitConfig.english)
         for kind in decision.forget { snapshots[kind] = nil }
-        if snapshots.isEmpty { clearSleep() }
+        if snapshots.isEmpty, !isSwitching(now) { clearSleep() }
         scheduleWake(now: now)
         scheduleSleep(now: now)
         guard ActivityAuthorizationInfo().areActivitiesEnabled else {
@@ -225,7 +253,7 @@ final class DrLive {
         sleepTask?.cancel(); sleepTask = nil
         // A timer that came due while the app slept, or that outlived the sound, is over: cleared, never fired on a fresh play.
         let anyPlaying = snapshots.values.contains { $0.state.playing }
-        switch DrSleepRule.action(sleepTimer, anyPlaying: anyPlaying, now: now) {
+        switch DrSleepRule.action(sleepTimer, anyPlaying: anyPlaying, switching: isSwitching(now), now: now) {
         case .clear: sleepChoice = .off; sleepTimer = LiveSleepTimer(); return
         case .keep, .fire: break
         }
@@ -287,6 +315,7 @@ final class DrLive {
     }
 
     private func pause(_ kind: DrAudioKind) {
+        exclusion.told(kind, wasPlaying: snapshots[kind]?.state.ticking ?? false, now: Date())
         switch kind {
         case .listen: DrPlayer.shared.pauseForOtherSource()
         case .article, .radio: DrWebAudio.shared.send(.pause, to: kind)

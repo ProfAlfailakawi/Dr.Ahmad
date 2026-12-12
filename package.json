@@ -10,6 +10,7 @@
     "demo:preview": "VITE_DEMO_MODE=1 vite preview --outDir dist-demo --port 3000",
     "lint": "tsc --noEmit",
     "duo:test": "node scripts/test-duo-book.mjs",
+    "test:admin-push-privacy": "node scripts/test-admin-push-privacy.mjs",
     "test:duo-widget": "node scripts/test-duo-widget.mjs",
     "mihwar:test": "node scripts/test-mihwar.mjs && node scripts/mihwar-feed.mjs --self-test",
     "mihwar:feed": "node scripts/mihwar-feed.mjs",

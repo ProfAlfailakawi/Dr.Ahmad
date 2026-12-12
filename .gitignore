@@ -157,3 +157,6 @@ public/**/*.zip
 /test*.txt
 /*.zip
 /*-backup-*.plist
+
+# Native Firebase config stays in Google Drive, never in Git.
+/google/android/app/google-services.json

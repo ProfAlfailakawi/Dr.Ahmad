@@ -8,6 +8,11 @@ const htmlEscape = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => 
 const emailHash = (email) => createHash('sha256').update(cleanEmail(email)).digest('hex').slice(0, 32)
 const nowIso = () => new Date().toISOString()
 
+/* خصوصية الإشعارات: نص الدفع كلمات فقط، بلا اسم مرسِل ولا موضوع ولا بريد.
+   التفاصيل الكاملة تبقى في صندوق اللوحة خلف تسجيل الدخول. */
+export const SITE_MESSAGE_PUSH = Object.freeze({ title: 'رسالة جديدة في الموقع', body: 'افتح لوحة التحكم' })
+export const NEW_SUBSCRIBER_PUSH = Object.freeze({ title: 'مشترك جديد في النشرة', body: 'افتح لوحة التحكم' })
+
 function json(res, status, payload, headers = {}) {
   const body = Buffer.from(JSON.stringify(payload))
   res.writeHead(status, {
@@ -278,7 +283,7 @@ export function createAdminCommunications({ getFirestore, verifyAdminRequest }) 
           intent: safeString(body.intent, 120), quality: safeString(body.quality, 120),
           createdAt: FieldValue.serverTimestamp(), source: 'website-api',
         })
-        void sendAdminPush(getFirestore, { title: 'رسالة جديدة وصلت إلى الموقع', body: [name, topic].filter(Boolean).join(' — '), tag: `site-message-${ref.id}` })
+        void sendAdminPush(getFirestore, { ...SITE_MESSAGE_PUSH, tag: `site-message-${ref.id}` })
         json(res, 201, { ok: true, id: ref.id, reference })
         return true
       }
@@ -293,7 +298,7 @@ export function createAdminCommunications({ getFirestore, verifyAdminRequest }) 
         const ref = db.collection('subscribers').doc(email)
         const before = await ref.get()
         await ref.set({ email, active: true, source: 'website-api', updatedAt: FieldValue.serverTimestamp(), ...(before.exists ? {} : { createdAt: FieldValue.serverTimestamp() }) }, { merge: true })
-        if (!before.exists) void sendAdminPush(getFirestore, { title: 'مشترك جديد في النشرة', body: `${email} اشترك في النشرة البريدية.`, tag: `newsletter-subscriber-${emailHash(email)}` })
+        if (!before.exists) void sendAdminPush(getFirestore, { ...NEW_SUBSCRIBER_PUSH, tag: `newsletter-subscriber-${emailHash(email)}` })
         json(res, 200, { ok: true, created: !before.exists })
         return true
       }

@@ -104,11 +104,14 @@ enum DrWebAudioCommand: String {
 
 /// Which host may feed the card: the site's own, with or without a leading "www." and any subdomain of it (pure, so it is tested).
 enum DrSiteHost {
+    /// The app's own site only: the exact host, or its apex/www twin. A subdomain is accepted only below the host the app is configured
+    /// with (a `www` base URL does not open every `*.apex` subdomain).
     static func matches(_ host: String, ours: String) -> Bool {
         func bare(_ x: String) -> String { let l = x.lowercased(); return l.hasPrefix("www.") ? String(l.dropFirst(4)) : l }
-        let h = bare(host), o = bare(ours)
+        let h = host.lowercased(), o = ours.lowercased()
         guard !h.isEmpty, !o.isEmpty else { return false }
-        return h == o || h.hasSuffix("." + o)
+        let apex = bare(o)
+        return h == apex || h == "www." + apex || h.hasSuffix("." + o)
     }
 }
 
@@ -129,6 +132,9 @@ struct DrWebThrottle {
         pending = event
         return .hold(until: p.at.addingTimeInterval(Self.minimumGap))
     }
+
+    /// When the held message may be delivered (nil when nothing is held).
+    var dueDate: Date? { pending == nil ? nil : last.map { $0.at.addingTimeInterval(Self.minimumGap) } }
 
     /// The held message, once its time has come (nil when nothing is held or it is too early).
     mutating func flush(now: Date) -> DrWebAudioEvent? {

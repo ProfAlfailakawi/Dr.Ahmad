@@ -47,19 +47,25 @@ final class DrWebAudio {
     func receive(_ body: Any, now: Date = Date()) {
         guard let event = DrWebAudioEvent.parse(body) else { return }
         var t = throttles[event.kind] ?? DrWebThrottle()
+        let hadPending = t.pending != nil
         let verdict = t.offer(event, now: now)
         throttles[event.kind] = t
         switch verdict {
         case .drop: return
         case .deliver: DrLive.shared.web(event, now: now)
-        case .hold(let until):
-            // The latest held message is delivered when the gap is over (never lost: a fast scrub ends on its last position).
+        case .hold:
+            // One waiting task per source: the latest held message is delivered when the gap is over (a fast scrub ends on its last position).
+            guard !hadPending else { return }
             let kind = event.kind
             Task { [weak self] in
-                try? await Task.sleep(nanoseconds: UInt64(max(0.01, until.timeIntervalSinceNow) * 1_000_000_000))
-                guard let self, var th = self.throttles[kind], let e = th.flush(now: Date()) else { return }
-                self.throttles[kind] = th
-                DrLive.shared.web(e, now: Date())
+                while let self, let due = self.throttles[kind]?.dueDate {
+                    let wait = due.timeIntervalSinceNow
+                    if wait > 0 { try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000) + 5_000_000) }
+                    guard var th = self.throttles[kind] else { return }
+                    if let e = th.flush(now: Date()) { self.throttles[kind] = th; DrLive.shared.web(e, now: Date()); return }
+                    // Woke a hair early (the sleep and the date use different clocks): wait the remainder again.
+                    if th.pending == nil { return }
+                }
             }
         }
     }

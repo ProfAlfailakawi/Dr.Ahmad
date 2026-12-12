@@ -58,7 +58,7 @@ final class DrLiveStateTests: XCTestCase {
         let data = try JSONEncoder().encode(s)
         XCTAssertEqual(try JSONDecoder().decode(DrListenState.self, from: data), s)
         let keys = Set((try JSONSerialization.jsonObject(with: data) as! [String: Any]).keys)
-        XCTAssertEqual(keys, ["title", "kuwaiti", "duration", "position", "playing", "anchor", "english", "chapter", "loading", "hasNext"])
+        XCTAssertEqual(keys, ["title", "kuwaiti", "duration", "position", "playing", "anchor", "english", "chapter", "loading", "hasNext", "kind", "chip", "nextTitle", "sleepAtEnd"])
     }
 
     // MARK: Loading, chapters, the next recording
@@ -94,7 +94,7 @@ final class DrLiveStateTests: XCTestCase {
         var s = DrListenState(title: "سؤال", kuwaiti: false, duration: 600, position: 60, playing: true, anchor: t0, chapter: "المحور الأول")
         XCTAssertEqual(s.spokenParts(), ["يُشغَّل الآن", "سؤال", "المحور: المحور الأول"], "a running clock is not spoken: it would be old")
         s.playing = false
-        XCTAssertEqual(s.spokenParts(), ["متوقف مؤقتًا", "سؤال", "المحور: المحور الأول", "المتبقي 9:00"])
+        XCTAssertEqual(s.spokenParts(), ["متوقف مؤقتاً", "سؤال", "المحور: المحور الأول", "المتبقي 9:00"])
         s.loading = true; s.playing = true
         XCTAssertEqual(s.spokenParts().first, "جارٍ التحميل")
         s.english = true; s.loading = false; s.playing = false; s.chapter = ""
@@ -115,11 +115,11 @@ final class DrLiveStateTests: XCTestCase {
         XCTAssertEqual(state(playing: false).clockFace(stale: true, now: t0.addingTimeInterval(7200)), .resting("9:00"))
         var waiting = state(); waiting.loading = true
         XCTAssertEqual(waiting.clockFace(stale: false, now: t0), .resting("9:00"), "a wait rests on the time left")
-        XCTAssertEqual(state(playing: false, position: 600).clockFace(stale: false, now: t0), .resting("0:00"), "a real paused 0:00 is the honest time left")
+        XCTAssertEqual(state(playing: false, position: 600).clockFace(stale: false, now: t0), .finished, "a recording paused at its very end is finished, never a resting «0:00»")
     }
 
     func testButtonsAreTheFourTheCardOffers() {
-        XCTAssertEqual(Set(DrLiveCommand.allCases.map(\.rawValue)), ["toggle", "back", "forward", "next"])
+        XCTAssertEqual(Set(DrLiveCommand.allCases.map(\.rawValue)), ["toggle", "back", "forward", "next", "sleep"])
         XCTAssertEqual(DrLiveCommand.step, 15)
     }
 }

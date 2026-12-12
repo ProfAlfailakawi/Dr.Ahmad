@@ -1,0 +1,240 @@
+import Foundation
+
+// MARK: - The listening card, as the calm charter wants it (pure: no ActivityKit, no UI, no sound, no network)
+//
+// One Live Activity for the whole app, three sources that can feed it: a recording of the council played by the native player
+// (`listen`), an article read aloud on the site's player (`article`), and the radio (`radio`). `LivePriorityEngine` picks the one
+// that gets the card; the others are only the number in the chip («و1 غيرها»). The rules of its life come from the kit
+// (`LiveLifetime`, `LiveHideMemory`, `LiveCalmSettings`, `LiveSleepTimer`). Nothing here plays anything: the controls on the card
+// are app-supplied intents (`DrLiveIntents.swift`) that reach the player that is really playing.
+// The kit files this uses are compiled next to it in the app, the widget and the tests (`LiveKitCalm`, `LiveKitCalmState`, `LiveKitPatterns`).
+
+/// What can feed the card. The raw value is the static kind label the person's switches and the counters use (never an id).
+enum DrAudioKind: String, CaseIterable, Equatable {
+    case listen, article, radio
+
+    /// The written order of charter section 6.3 for the visitor: the council first, then the articles, then the radio.
+    var rank: Int {
+        switch self {
+        case .listen: return 1
+        case .article: return 2
+        case .radio: return 3
+        }
+    }
+
+    /// The SF Symbol of the app's card for this kind (system symbols only: no logo).
+    var symbol: String {
+        switch self {
+        case .listen: return "waveform"
+        case .article: return "text.book.closed.fill"
+        case .radio: return "dot.radiowaves.left.and.right"
+        }
+    }
+
+    /// The card's key (`LiveCard.key`): one live card per key. A council recording keeps its slug as the key (older builds did),
+    /// the others are fixed words, so the radio changing its item is an update of one card, never a new card.
+    func cardKey(id: String) -> String {
+        switch self {
+        case .listen: return id
+        case .article: return "article:" + id
+        case .radio: return "radio"
+        }
+    }
+}
+
+/// The charter's constants for this app, in one place so the tests and the settings page read the same numbers.
+enum DrAudioCalm {
+    /// The kinds this app registers with the kit (`LiveMetrics.record(... allowed:)`, the settings page). Fixed labels only.
+    static let kinds: Set<String> = Set(DrAudioKind.allCases.map(\.rawValue))
+    /// How long «انتهى» stays on the Lock Screen after a recording ran to its end (rule 5). The kit allows up to 30 minutes.
+    static let policy = LiveLifetimePolicy(finalLinger: 180, hideNumberAfterStale: 30 * 60)
+    /// Nobody needs a sound from a recording: there is no decisive moment, so no card of this app ever alerts (rule 3).
+    static func alertVerdict(settings: LiveCalmSettings, kind: DrAudioKind, now: Date, calendar: Calendar = .current) -> LiveAlertVerdict {
+        LiveAlertPolicy.verdict(decisive: false, kindAlertsOn: settings.alertsAllowed(kind: kind.rawValue), quiet: settings.quiet,
+                                now: now, calendar: calendar)
+    }
+    /// Rules 10 and 11: when the card is not showing there is no ordinary notification in its place either (nothing here is decisive).
+    static func fallback(settings: LiveCalmSettings, cardVisible: Bool, kind: DrAudioKind, now: Date) -> LiveDelivery {
+        settings.fallback.delivery(cardVisible: cardVisible, alreadyNotified: false,
+                                   verdict: alertVerdict(settings: settings, kind: kind, now: now))
+    }
+}
+
+// MARK: - The sleep timer on the card (one button: it steps through the choices)
+
+enum DrSleepChoice: Int, CaseIterable, Equatable {
+    case off, minutes15, minutes30, minutes60, endOfItem
+
+    /// The next press of the button. After the last one the timer is off again.
+    var next: DrSleepChoice { DrSleepChoice(rawValue: (rawValue + 1) % DrSleepChoice.allCases.count) ?? .off }
+
+    func timer(from now: Date) -> LiveSleepTimer {
+        switch self {
+        case .off: return LiveSleepTimer()
+        case .minutes15: return .after(minutes: 15, from: now)
+        case .minutes30: return .after(minutes: 30, from: now)
+        case .minutes60: return .after(minutes: 60, from: now)
+        case .endOfItem: return LiveSleepTimer(mode: .endOfItem)
+        }
+    }
+}
+
+// MARK: - The moments that could be the card
+
+/// One source's listening moment, as the hub keeps it.
+struct DrAudioSnapshot: Equatable {
+    var kind: DrAudioKind
+    /// The card's key (`DrAudioKind.cardKey`).
+    var key: String
+    /// Names this listening session. A hidden session stays hidden; the same item heard again later is a new session (rule 6).
+    var session: String
+    var state: DrListenState
+    var touchedAt: Date
+
+    var eventKey: String { key + "#" + session }
+}
+
+struct DrAudioDecision: Equatable {
+    /// The moment that gets the card, and the content to show (its state with the chip and the sleep timer applied).
+    var primary: DrAudioSnapshot?
+    var content: DrListenState?
+    /// What the lifetime rules say about the primary: live, stale, lingering (a final «انتهى» on screen) or dismissed.
+    var life: LiveLifetime.State?
+    /// Kinds whose snapshot is over (dismissed by the lifetime rules) and must be forgotten by the hub.
+    var forget: [DrAudioKind]
+}
+
+enum DrAudioHub {
+    /// A source that keeps the same item (key) within an hour stays one session; a new item, a source that was gone, or a long gap is a new one.
+    static func merge(existing: DrAudioSnapshot?, kind: DrAudioKind, key: String, state: DrListenState, now: Date) -> DrAudioSnapshot {
+        if let e = existing, e.key == key, !e.state.isFinished, now.timeIntervalSince(e.touchedAt) < DrListenState.abandonedAfter {
+            return DrAudioSnapshot(kind: kind, key: key, session: e.session, state: state, touchedAt: now)
+        }
+        return DrAudioSnapshot(kind: kind, key: key, session: String(Int(now.timeIntervalSince1970)), state: state, touchedAt: now)
+    }
+
+    /// The lifetime of one snapshot (rules 5 and 13). A resting card nobody came back to is over; a finished one lingers.
+    static func life(_ s: DrAudioSnapshot, now: Date) -> LiveLifetime.State {
+        let st = s.state
+        if !st.isFinished, !st.isLive(at: now) { return .dismissed }
+        if st.isAbandoned(at: now) { return .dismissed }
+        return LiveLifetime.state(isFinal: st.isFinished, finalAt: st.finishedAt, staleDate: st.staleDate, now: now, policy: DrAudioCalm.policy)
+    }
+
+    static func candidate(_ s: DrAudioSnapshot, now: Date) -> LiveCandidate {
+        let st = s.state
+        let running = st.playing && !st.isFinished
+        // What is playing now counts as the one that ends soonest; what rests, or already ended, is only followed.
+        return LiveCandidate(
+            key: s.key, kind: s.kind.rawValue,
+            priority: running ? .endsSoonest : .followOnly,
+            endsAt: running ? st.endDate : nil,
+            rank: s.kind.rank,
+            // The most recently touched first, whatever the input order.
+            tiebreak: String(format: "%020d", max(0, Int.max / 2 - Int(s.touchedAt.timeIntervalSince1970))),
+            eventKey: s.eventKey)
+    }
+
+    /// Rules 1, 2, 5, 6: one card, the highest in the written order, none that was hidden or switched off, none that is over.
+    static func decide(_ snapshots: [DrAudioSnapshot], hide: LiveHideMemory, settings: LiveCalmSettings, sleep: LiveSleepTimer,
+                       now: Date, english: Bool) -> DrAudioDecision {
+        var alive: [DrAudioSnapshot] = []
+        var forget: [DrAudioKind] = []
+        for s in snapshots {
+            if life(s, now: now) == .dismissed { forget.append(s.kind) } else { alive.append(s) }
+        }
+        let byKey = Dictionary(alive.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+        let pick = LivePriorityEngine.pick(alive.map { candidate($0, now: now) }, hide: hide, settings: settings)
+        guard let primary = pick.primary.flatMap({ byKey[$0.key] }) else {
+            return DrAudioDecision(primary: nil, content: nil, life: nil, forget: forget.sorted { $0.rawValue < $1.rawValue })
+        }
+        var content = primary.state
+        content.chip = pick.chip(english: english) ?? ""
+        switch sleep.mode {
+        case .off: content.sleepAt = nil; content.sleepAtEnd = false
+        case .endOfItem: content.sleepAt = nil; content.sleepAtEnd = true
+        case let .at(date): content.sleepAt = date; content.sleepAtEnd = false
+        }
+        return DrAudioDecision(primary: primary, content: content, life: life(primary, now: now),
+                               forget: forget.sorted { $0.rawValue < $1.rawValue })
+    }
+}
+
+extension DrAudioHub {
+    /// The moment that has the card now (nil when nothing should show). The buttons go to it.
+    static func primary(_ snapshots: [DrAudioSnapshot], hide: LiveHideMemory, settings: LiveCalmSettings, now: Date) -> DrAudioSnapshot? {
+        decide(snapshots, hide: hide, settings: settings, sleep: LiveSleepTimer(), now: now, english: false).primary
+    }
+
+    /// The next time the app must look at the cards again without being told: a clock that runs out, a final state that leaves, a
+    /// resting card that nobody came back to. Nil when nothing needs it.
+    static func nextWake(_ snapshots: [DrAudioSnapshot], now: Date) -> Date? {
+        var times: [Date] = []
+        for s in snapshots {
+            let st = s.state
+            if let f = st.finishedAt { times.append(f.addingTimeInterval(DrAudioCalm.policy.finalLinger)) }
+            else if st.ticking { times.append(st.endDate.addingTimeInterval(1)) }
+            else { times.append(st.anchor.addingTimeInterval(st.abandonedAfterSeconds)) }
+        }
+        return times.filter { $0 > now }.min()
+    }
+}
+
+// MARK: - The card's picture, from the kit's audio pattern
+
+enum DrAudioCard {
+    /// The kit's audio model for a state: where it is, whether it plays, whether there is a next item, the sleep timer.
+    static func model(_ s: DrListenState, now: Date) -> LiveAudio {
+        var sleep = LiveSleepTimer()
+        if s.sleepAtEnd { sleep = LiveSleepTimer(mode: .endOfItem) }
+        else if let at = s.sleepAt, at.timeIntervalSince(now) >= 1 { sleep = LiveSleepTimer(mode: .at(at)) }
+        return LiveAudio(title: s.title, position: s.isFinished ? s.duration : s.position, duration: s.duration, isPlaying: s.ticking,
+                         hasNext: s.hasNext && s.kind == "listen", sleep: sleep, positionAsOf: s.anchor)
+    }
+
+    /// The summary every still surface (and the compact island) draws. A stale card is drawn old, never as fresh (rule 13).
+    static func summary(_ s: DrListenState, stale: Bool, now: Date) -> LivePatternSummary {
+        var out = model(s, now: now).summary(now: now, english: s.english)
+        out.stateWord = s.statusWord
+        out.chip = s.chip.isEmpty ? nil : s.chip
+        if stale { out.isOld = true; out.tone = .muted }
+        if s.kind == "radio", !s.nextTitle.isEmpty, out.footnote == nil { out.footnote = (s.english ? "Next: " : "بعدها: ") + s.nextTitle }
+        if s.loading { out.compactValue = ""; out.compactGlyph = "hourglass" }
+        return out
+    }
+
+    /// The controls the card offers for a state: a radio is a live broadcast (no back, forward or next), a card that finished
+    /// offers none. The sleep timer is offered while something is playing or resting.
+    static func controls(_ s: DrListenState) -> [LiveAudioControl] {
+        if s.isFinished { return [] }
+        switch s.kind {
+        case "radio": return [.playPause, .sleep]
+        case "article": return [.back15, .playPause, .forward15, .sleep]
+        default: return s.hasNext ? [.back15, .playPause, .forward15, .next, .sleep] : [.back15, .playPause, .forward15, .sleep]
+        }
+    }
+}
+
+/// The app's identity on the card, from its existing colours (the site's ember on its deep ground). No image, no logo.
+enum DrAudioIdentity {
+    static let ember = (r: 0.84, g: 0.72, b: 0.56)   // #D6B78F, the site's ember on dark
+    static let sky = (r: 0.55, g: 0.70, b: 0.90)     // DrPalette.sky
+}
+
+// MARK: - Every string a card can put on a Lock Screen (the privacy review)
+
+enum DrAudioPrivacy {
+    /// Every piece of text a state can show on any surface, in its own language. The review in the PR is this list, and the
+    /// test fails if a string appears that is not one of: a public title, a fixed word, a time, or the chip.
+    static func lockScreenStrings(_ s: DrListenState, now: Date) -> [String] {
+        var out = [s.title, s.statusWord, s.kindWord]
+        if !s.chapter.isEmpty { out.append(s.chapter) }
+        if !s.nextTitle.isEmpty { out.append(s.nextTitle) }
+        if !s.chip.isEmpty { out.append(s.chip) }
+        if s.sleepAtEnd { out.append(s.english ? "Sleep at the end" : "نوم عند نهاية المقطع") }
+        else if s.sleepAt != nil { out.append(s.english ? "Sleep in" : "نوم بعد") }
+        if s.kind == "radio", !s.nextTitle.isEmpty { out.append(s.english ? "Next" : "بعدها") }
+        out.append(s.english ? "May be out of date" : "قد لا تكون الحالة محدّثة")
+        return out
+    }
+}

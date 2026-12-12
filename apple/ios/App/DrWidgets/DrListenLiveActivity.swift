@@ -4,27 +4,16 @@ import AppIntents
 #if canImport(ActivityKit)
 import ActivityKit
 
-// MARK: - Live Activity: the recording that is playing now
+// MARK: - Live Activity: what is being heard now (a council recording, an article read aloud, the radio)
 //
-// What it shows: the recording's public title, the chapter being heard, how long is left and how far it is, with play/pause,
-// 15 seconds back and forward, and the next recording. What it never shows: an account, a name, a score, a message.
-// The title is the public title the player screen shows, so it is not marked private (it is the whole point of the card).
-
-/// Contrast: text is white on the deep blue ground (>= 9:1); the ember accent is lifted to a light tone on that dark ground
-/// (>= 4.5:1), and the card never follows the light appearance, so the pair is the same in both. Digits are Latin by construction.
-private enum LiveInk {
-    static let ember = Color(red: 0.84, green: 0.72, blue: 0.56)   // #D6B78F, the site's ember on dark
-    static let track = Color.white.opacity(0.22)
-    static let secondary = Color.white.opacity(0.80)
-}
+// What it shows: the item's PUBLIC title, how long is left and how far it is, the chapter or what the radio plays next, the sleep
+// timer, and play/pause, 15 seconds back and forward, the next recording and the sleep timer as buttons that run in the app's own
+// player. What it never shows: an account, a name, a score, a message, any text of a book. The pictures are in
+// `LiveAudio/DrAudioCardViews.swift`, shared with the screenshot gallery; the choice of which source gets the card is the
+// calm charter's (`LiveAudio/DrAudioCard.swift`). Contrast: white on the deep ground (>= 9:1), the ember lifted to a light tone
+// (>= 4.5:1); the card never follows the light appearance, so the pair is the same in both. Digits are Latin by construction.
 
 private enum DrLiveText {
-    static func who(_ s: DrListenState) -> String { s.english ? "Dr. Ahmad Al-Failakawi" : "د. أحمد الفيلكاوي" }
-    static func kind(_ s: DrListenState) -> String { s.kuwaiti ? (s.english ? "Kuwaiti dialect" : "كويتي") : (s.english ? "Standard Arabic" : "العربية الفصحى") }
-    static func status(_ s: DrListenState) -> String {
-        s.loading ? (s.english ? "Loading" : "جارٍ التحميل")
-            : s.playing ? (s.english ? "Now playing" : "يُشغَّل الآن") : (s.english ? "Paused" : "متوقف مؤقتًا")
-    }
     static func stale(_ s: DrListenState) -> String { s.english ? "May be out of date" : "قد لا تكون الحالة محدّثة" }
     static func spoken(_ s: DrListenState, stale: Bool) -> String { LiveSentence.join(s.spokenParts(stale: stale), english: s.english) }
 }
@@ -45,178 +34,103 @@ struct DrListenLiveActivity: Widget {
             let listen = DrShared.url(screen: "listen")
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Link(destination: listen) { DrLiveGlyph(state: s, stale: stale).frame(width: 34, height: 34) }
+                    Link(destination: listen) { DrAudioGlyph(state: s, stale: stale).frame(width: 34, height: 34) }
                         .liveDirection(english: s.english)
-                        .accessibilityLabel(Text(verbatim: DrLiveText.status(s)))
+                        .accessibilityLabel(Text(verbatim: s.statusWord))
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Link(destination: listen) {
-                        DrLiveClock(state: s, stale: stale).font(.title3.weight(.bold)).foregroundStyle(.white)
+                    VStack(alignment: .trailing, spacing: 4) {
+                        DrAudioClock(state: s, stale: stale).font(.title3.weight(.bold)).foregroundStyle(.white)
                             .frame(maxWidth: 84, alignment: .trailing)
+                        if !s.chip.isEmpty { DrAudioChip(text: s.chip) }
                     }
                     .liveDirection(english: s.english)
+                    .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text(verbatim: DrLiveText.spoken(s, stale: stale)))
                 }
                 DynamicIslandExpandedRegion(.center) {
-                    Link(destination: listen) { DrLiveTitle(state: s, stale: stale, centered: true) }
+                    Link(destination: listen) { DrLiveTitle(state: s, stale: stale) }
                         .liveDirection(english: s.english)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: 6) {
-                        DrLiveBar(state: s, stale: stale).frame(height: 6)
+                        DrAudioBar(state: s, stale: stale)
                         if #available(iOS 17.0, *) { DrLiveButtons(state: s, stale: stale) }
-                        else { Text(verbatim: DrLiveText.who(s) + " · " + DrLiveText.kind(s)).font(.caption).foregroundStyle(LiveInk.secondary).lineLimit(1) }
+                        else { Text(verbatim: s.kindWord).font(.caption).foregroundStyle(DrAudioStyle.secondary).lineLimit(1) }
                     }
                     .liveTypeCap()
                     .liveDirection(english: s.english)
                 }
             } compactLeading: {
-                DrLiveGlyph(state: s, stale: stale, size: 12)
-                    .accessibilityLabel(Text(verbatim: DrLiveText.status(s)))
+                DrAudioCompactLeading(state: s, stale: stale)
+                    .accessibilityLabel(Text(verbatim: s.statusWord))
             } compactTrailing: {
-                DrLiveClock(state: s, stale: stale).font(.caption.weight(.semibold)).frame(maxWidth: 48)
+                DrAudioCompactTrailing(state: s, stale: stale)
                     .liveDirection(english: s.english)
                     .accessibilityLabel(Text(verbatim: DrLiveText.spoken(s, stale: stale)))
             } minimal: {
-                DrLiveRing(state: s, stale: stale).frame(width: 22, height: 22)
+                DrAudioMinimal(state: s, stale: stale).frame(width: 22, height: 22)
                     .accessibilityLabel(Text(verbatim: DrLiveText.spoken(s, stale: stale)))
             }
-            .keylineTint(LiveInk.ember)
+            .keylineTint(DrAudioStyle.ember)
             .widgetURL(listen)
         }
         .liveSmallFamily()
     }
 }
 
-/// «يُشغَّل الآن»: the clock counts down by itself while the sound runs and rests on the remaining time otherwise.
-@available(iOS 16.2, *)
-private struct DrLiveClock: View {
-    let state: DrListenState
-    var stale = false
-    var body: some View {
-        let now = Date()   // one reading of the clock: a range whose start has passed its end would trap
-        Group {
-            switch state.clockFace(stale: stale, now: now) {
-            case .counting:
-                Text(timerInterval: now...state.endDate, pauseTime: nil, countsDown: true, showsHours: state.duration >= 3600)
-                    .multilineTextAlignment(.trailing)
-            case .over:
-                // The recording ran out and no newer news came (the app was force-quit): not a frozen «0:00».
-                Image(systemName: "clock.badge.exclamationmark")
-            case .resting(let left):
-                Text(left)
-            }
-        }
-        .liveNumeric()
-    }
-}
-
-@available(iOS 16.2, *)
-private struct DrLiveBar: View {
-    let state: DrListenState
-    var stale = false
-    @Environment(\.isLuminanceReduced) private var dimmed
-    var body: some View {
-        Group {
-            // Always-On: no moving bar (the system refreshes the screen about once a minute anyway).
-            if state.ticking, !stale, !dimmed, state.endDate > Date() {
-                ProgressView(timerInterval: state.originDate...state.endDate, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
-            } else {
-                ProgressView(value: state.fraction())
-            }
-        }
-        .progressViewStyle(.linear)
-        .tint(LiveDim.color(LiveInk.ember, dimmed || stale))
-        .environment(\.layoutDirection, .leftToRight)
-        .accessibilityHidden(true)
-    }
-}
-
-/// A round progress mark for the minimal Dynamic Island (static ring; the playing state changes it when the app updates).
-@available(iOS 16.2, *)
-private struct DrLiveRing: View {
-    let state: DrListenState
-    var stale = false
-    var body: some View {
-        ZStack {
-            Circle().stroke(LiveInk.track, lineWidth: 3)
-            Circle().trim(from: 0, to: max(0.04, state.fraction())).stroke(LiveInk.ember, style: StrokeStyle(lineWidth: 3, lineCap: .round)).rotationEffect(.degrees(-90))
-            DrLiveGlyph(state: state, stale: stale, size: 9)
-        }
-    }
-}
-
-@available(iOS 16.2, *)
-private struct DrLiveGlyph: View {
-    let state: DrListenState
-    var stale = false
-    var size: CGFloat = 15
-    @Environment(\.isLuminanceReduced) private var dimmed
-    var symbol: String { state.loading ? "hourglass" : state.playing ? "waveform" : "pause.fill" }
-    var body: some View {
-        ZStack {
-            Circle().fill(Color.white.opacity(dimmed ? 0.06 : 0.12))
-            Image(systemName: symbol).font(.system(size: size, weight: .bold)).foregroundStyle(LiveDim.color(LiveInk.ember, dimmed || stale))
-        }
-    }
-}
-
-/// The recording's title, and under it the chapter being heard when there is one.
+/// The item's title, and under it the line that belongs to it (the chapter, what the radio plays next, the sleep timer).
 @available(iOS 16.2, *)
 private struct DrLiveTitle: View {
     let state: DrListenState
     var stale = false
-    var centered = false
     @Environment(\.dynamicTypeSize) private var type
     var body: some View {
-        VStack(alignment: centered ? .center : .leading, spacing: 2) {
-            Text(verbatim: state.title).font(centered ? .subheadline.weight(.semibold) : .headline).foregroundStyle(.white)
-                .lineLimit(type.isAccessibilitySize ? 3 : 2).multilineTextAlignment(centered ? .center : .leading)
+        VStack(alignment: .center, spacing: 2) {
+            Text(verbatim: state.title).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                .lineLimit(type.isAccessibilitySize ? 3 : 2).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-            if !state.chapter.isEmpty, !type.isAccessibilitySize {
-                Text(verbatim: state.chapter).font(.caption).foregroundStyle(LiveInk.secondary).lineLimit(1)
-            }
+            if !type.isAccessibilitySize { DrAudioFootnote(state: state, stale: stale) }
         }
         .liveTypeCap()
         .liveDirection(english: state.english)
     }
 }
 
-/// Play/pause, 15 seconds back and forward, and the next recording. A button runs in the app's own player; nothing is spoken.
+/// The five buttons. A button runs in the app's own player (the player that is really playing); nothing is spoken.
+@available(iOS 17.0, *)
+private struct DrLiveButton: View {
+    let control: LiveAudioControl
+    let state: DrListenState
+    var stale = false
+    @Environment(\.isLuminanceReduced) private var dimmed
+
+    var body: some View {
+        let glyph = DrAudioControlGlyph(control: control, state: state, stale: stale, dimmed: dimmed)
+        Group {
+            switch control {
+            case .playPause: Button(intent: DrLivePlayPauseIntent()) { glyph }
+            case .back15: Button(intent: DrLiveBackIntent()) { glyph }
+            case .forward15: Button(intent: DrLiveForwardIntent()) { glyph }
+            case .next: Button(intent: DrLiveNextIntent()) { glyph }
+            case .sleep: Button(intent: DrLiveSleepIntent()) { glyph }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 @available(iOS 17.0, *)
 private struct DrLiveButtons: View {
     let state: DrListenState
     var stale = false
     @Environment(\.isLuminanceReduced) private var dimmed
     @Environment(\.dynamicTypeSize) private var type
-
-    private func label(_ symbol: String, _ words: String) -> some View {
-        Image(systemName: symbol).font(.title3.weight(.semibold))
-            .foregroundStyle(LiveDim.color(LiveInk.ember, dimmed || stale))
-            .frame(maxWidth: .infinity, minHeight: 36)
-            .contentShape(Rectangle())
-            .accessibilityLabel(Text(verbatim: words))
-    }
-
     var body: some View {
-        let en = state.english
-        HStack(spacing: 0) {
-            if !type.isAccessibilitySize {
-                Button(intent: DrLiveBackIntent()) { label("gobackward.15", en ? "Back 15 seconds" : "رجوع 15 ثانية") }
-            }
-            Button(intent: DrLivePlayPauseIntent()) {
-                label(state.playing ? "pause.fill" : "play.fill", state.playing ? (en ? "Pause" : "إيقاف مؤقت") : (en ? "Play" : "تشغيل"))
-            }
-            if !type.isAccessibilitySize {
-                Button(intent: DrLiveForwardIntent()) { label("goforward.15", en ? "Forward 15 seconds" : "تقدم 15 ثانية") }
-                if state.hasNext {
-                    Button(intent: DrLiveNextIntent()) { label("forward.end.fill", en ? "Next recording" : "الحلقة التالية") }
-                }
-            }
+        // At the accessibility sizes the island keeps only the main button.
+        DrAudioControlRow(state: state, stale: stale, dimmed: dimmed, compact: type.isAccessibilitySize) { control in
+            DrLiveButton(control: control, state: state, stale: stale)
         }
-        .buttonStyle(.plain)
-        // Media buttons keep their order in both languages, like the player's own.
-        .environment(\.layoutDirection, .leftToRight)
     }
 }
 
@@ -225,33 +139,21 @@ private struct DrLiveCard: View {
     let state: DrListenState
     let stale: Bool
     @Environment(\.isLuminanceReduced) private var dimmed
-    @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .center, spacing: 12) {
-                    DrLiveGlyph(state: state, stale: stale).frame(width: 36, height: 36)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: stale ? DrLiveText.stale(state) : DrLiveText.status(state) + (type.isAccessibilitySize ? "" : " · " + DrLiveText.kind(state)))
-                            .font(.caption.weight(.semibold)).foregroundStyle(LiveDim.color(LiveInk.ember, dimmed || stale)).lineLimit(1)
-                        DrLiveTitle(state: state, stale: stale)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    DrLiveClock(state: state, stale: stale).font(.title3.weight(.bold)).foregroundStyle(.white)
-                        .frame(minWidth: 52, alignment: .trailing)
+        Group {
+            if #available(iOS 17.0, *) {
+                DrAudioCardBody(state: state, stale: stale, surface: .lockScreen, spoken: DrLiveText.spoken(state, stale: stale)) { control in
+                    DrLiveButton(control: control, state: state, stale: stale)
                 }
-                DrLiveBar(state: state, stale: stale).frame(height: 6)
+            } else {
+                DrAudioCardBody(state: state, stale: stale, surface: .lockScreen, spoken: DrLiveText.spoken(state, stale: stale)) { _ in EmptyView() }
             }
-            .liveSpoken(DrLiveText.spoken(state, stale: stale))
-            if #available(iOS 17.0, *) { DrLiveButtons(state: state, stale: stale) }
         }
-        .opacity(stale ? 0.7 : 1)
-        .padding(16)
         .liveTypeCap()
         .liveDirection(english: state.english)
         .activityBackgroundTint(LiveDim.background(DrPalette.deep, dimmed))
-        .activitySystemActionForegroundColor(LiveInk.ember)
+        .activitySystemActionForegroundColor(DrAudioStyle.ember)
     }
 }
 
@@ -262,17 +164,10 @@ private struct DrLiveSmall: View {
     let stale: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                DrLiveGlyph(state: state, stale: stale, size: 12).frame(width: 24, height: 24)
-                DrLiveClock(state: state, stale: stale).font(.headline.weight(.bold))
-            }
-            Text(verbatim: stale ? DrLiveText.stale(state) : state.title).font(.caption2).lineLimit(2)
-        }
-        .padding(8)
-        .liveTypeCap()
-        .liveDirection(english: state.english)
-        .liveSpoken(DrLiveText.spoken(state, stale: stale))
+        DrAudioSmall(state: state, stale: stale)
+            .liveTypeCap()
+            .liveDirection(english: state.english)
+            .liveSpoken(DrLiveText.spoken(state, stale: stale))
     }
 }
 #endif

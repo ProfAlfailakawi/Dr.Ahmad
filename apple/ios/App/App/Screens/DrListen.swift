@@ -93,7 +93,7 @@ final class DrPlayer: ObservableObject {
                 self.isPlaying = false; self.position = 0
                 if let s = self.source { DrNative.shared.saveAudioPosition(s, seconds: 0) }
                 self.pushNowPlaying()
-                DrLive.shared.end()
+                self.finishLive()
             }
         }
         if let r = resumeAt, r > 0 { p.seek(to: CMTime(seconds: r, preferredTimescale: 600)) }
@@ -184,6 +184,20 @@ final class DrPlayer: ObservableObject {
                            episode: e.s)
     }
 
+    /// The recording ran to its end: the card says «انتهى» for a few minutes (never «0:00», never the full length again), then goes.
+    private func finishLive() {
+        guard let e = current, !failed, duration > 0 else { DrLive.shared.end(); return }
+        let state = DrListenState(title: DrListenState.shortTitle(e.q.isEmpty ? e.t : e.q), kuwaiti: kuwaiti, duration: duration,
+                                  position: duration, playing: false, english: KitConfig.english, chapter: "", loading: false, hasNext: false)
+        DrLive.shared.finish(state, episode: e.s)
+    }
+
+    /// Another source (the site's reader or the radio) started its sound, or the sleep timer fired: this player rests.
+    func pauseForOtherSource() {
+        guard isPlaying, let p = player else { return }
+        p.pause(); isPlaying = false; audible = false; saveNow(); pushNowPlaying(); syncLive()
+    }
+
     /// The card is drawn again (the person switched Live Activities back on).
     func resyncLive() { if current != nil { syncLive() } }
 
@@ -236,6 +250,7 @@ final class DrPlayer: ObservableObject {
         case .toggle: toggle()
         case .back: skip(-DrLiveCommand.step)
         case .forward: skip(DrLiveCommand.step)
+        case .sleep: DrLive.shared.cycleSleep()
         case .next:
             guard let e = current, let next = DrEpisodeQueue.next(after: e.s, in: DrNative.shared.cachedSnapshot.listen, kuwaiti: kuwaiti) else { return }
             UserDefaults.standard.set(next.s, forKey: "dr.listen.last")
@@ -352,6 +367,7 @@ struct ListenScreen: View {
                 .buttonStyle(KitPress())
                 .listRowSeparator(.hidden).listRowBackground(Color.clear)
             }
+            DrLiveSettingsRow()
             if query.isEmpty && category == nil && !DrPlatforms.all.isEmpty {
                 PlatformLinks().listRowSeparator(.hidden).listRowBackground(Color.clear)
             }

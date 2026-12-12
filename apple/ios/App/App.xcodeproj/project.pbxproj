@@ -70,6 +70,22 @@
 		9EBE6F8BE905998A30A2C5B0 /* DrShareLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = D566DFE03AA6156A8B6ED270 /* DrShareLogic.swift */; };
 		AB4CA776B74CA56C7F2BEEB6 /* DrReadLater.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62451EA23EBEE07754DDA3AF /* DrReadLater.swift */; };
 		F3DADEF2F5F71610CD4EEB0B /* DrLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C9A8D16D33D43E235289C2C /* DrLogic.swift */; };
+		D7A10000000000000D00D020 /* LiveKitCalm.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A10000000000000D00D010 /* LiveKitCalm.swift */; };
+		D7A10000000000000D00D021 /* LiveKitCalmState.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A10000000000000D00D011 /* LiveKitCalmState.swift */; };
+		D7A10000000000000D00D022 /* LiveKitPatterns.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A10000000000000D00D012 /* LiveKitPatterns.swift */; };
+		D7A10000000000000D00D023 /* LiveKitPatternViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A10000000000000D00D013 /* LiveKitPatternViews.swift */; };
+		D7A10000000000000D00D024 /* LiveKitControlCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A10000000000000D00D014 /* LiveKitControlCenter.swift */; };
+		D7A10000000000000D00D025 /* DrAudioCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A10000000000000D00D015 /* DrAudioCard.swift */; };
+		D7A10000000000000D00D026 /* DrAudioCardViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A10000000000000D00D016 /* DrAudioCardViews.swift */; };
+		D7A10000000000000D00D027 /* DrWebAudioMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A10000000000000D00D017 /* DrWebAudioMessage.swift */; };
+		D7A10000000000000D00D028 /* DrLiveCalm.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A10000000000000D00D018 /* DrLiveCalm.swift */; };
+		D7A10000000000000D00D029 /* DrWebAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A10000000000000D00D019 /* DrWebAudio.swift */; };
+		D7A10000000000000D00D040 /* LiveKitCalm.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A10000000000000D00D010 /* LiveKitCalm.swift */; };
+		D7A10000000000000D00D041 /* LiveKitCalmState.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A10000000000000D00D011 /* LiveKitCalmState.swift */; };
+		D7A10000000000000D00D042 /* LiveKitPatterns.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A10000000000000D00D012 /* LiveKitPatterns.swift */; };
+		D7A10000000000000D00D043 /* LiveKitPatternViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A10000000000000D00D013 /* LiveKitPatternViews.swift */; };
+		D7A10000000000000D00D044 /* DrAudioCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A10000000000000D00D015 /* DrAudioCard.swift */; };
+		D7A10000000000000D00D045 /* DrAudioCardViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A10000000000000D00D016 /* DrAudioCardViews.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -186,6 +202,16 @@
 		7DB3379F4B8771CDD78576A0 /* ShareViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
 		D566DFE03AA6156A8B6ED270 /* DrShareLogic.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DrShareLogic.swift; sourceTree = "<group>"; };
 		F5EF8944DF66F3D4C6A4DEDB /* DrShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = DrShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		D7A10000000000000D00D010 /* LiveKitCalm.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LiveKitCalm.swift; sourceTree = "<group>"; };
+		D7A10000000000000D00D011 /* LiveKitCalmState.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LiveKitCalmState.swift; sourceTree = "<group>"; };
+		D7A10000000000000D00D012 /* LiveKitPatterns.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LiveKitPatterns.swift; sourceTree = "<group>"; };
+		D7A10000000000000D00D013 /* LiveKitPatternViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LiveKitPatternViews.swift; sourceTree = "<group>"; };
+		D7A10000000000000D00D014 /* LiveKitControlCenter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LiveKitControlCenter.swift; sourceTree = "<group>"; };
+		D7A10000000000000D00D015 /* DrAudioCard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DrAudioCard.swift; sourceTree = "<group>"; };
+		D7A10000000000000D00D016 /* DrAudioCardViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DrAudioCardViews.swift; sourceTree = "<group>"; };
+		D7A10000000000000D00D017 /* DrWebAudioMessage.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DrWebAudioMessage.swift; sourceTree = "<group>"; };
+		D7A10000000000000D00D018 /* DrLiveCalm.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DrLiveCalm.swift; sourceTree = "<group>"; };
+		D7A10000000000000D00D019 /* DrWebAudio.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DrWebAudio.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -234,6 +260,7 @@
 				718C77FF465AC3648B0637DE /* DrWidgets */,
 				015641BF869B10AFCB3572B1 /* Shared */,
 				D7A10000000000000D00D005 /* LiveActivityKit */,
+				D7A10000000000000D00D01A /* LiveAudio */,
 				D83727396E5E53480E733A1D /* DrShare */,
 			);
 			sourceTree = "<group>";
@@ -330,6 +357,8 @@
 				1BB2EC56F5C7A27B6C4C68DE /* DrScreens.swift */,
 				D32AC5C42C167110EB8BEB59 /* DrListen.swift */,
 				D7A10000000000000D00D003 /* DrLive.swift */,
+				D7A10000000000000D00D018 /* DrLiveCalm.swift */,
+				D7A10000000000000D00D019 /* DrWebAudio.swift */,
 				94004D572EF1256D8B7A6860 /* DrCompanion.swift */,
 				D7E1A0C0FFEE000000000002 /* DrIntents.swift */,
 				1E22AEDB55AB812C457E8E27 /* Logic */,
@@ -353,6 +382,11 @@
 			children = (
 				D7A10000000000000D00D000 /* LiveKitCore.swift */,
 				D7A10000000000000D00D001 /* LiveKitViews.swift */,
+				D7A10000000000000D00D010 /* LiveKitCalm.swift */,
+				D7A10000000000000D00D011 /* LiveKitCalmState.swift */,
+				D7A10000000000000D00D012 /* LiveKitPatterns.swift */,
+				D7A10000000000000D00D013 /* LiveKitPatternViews.swift */,
+				D7A10000000000000D00D014 /* LiveKitControlCenter.swift */,
 			);
 			name = LiveActivityKit;
 			path = ../../LiveActivityKit/Sources;
@@ -391,6 +425,16 @@
 			);
 			name = DrShare;
 			path = DrShare;
+			sourceTree = "<group>";
+		};
+		D7A10000000000000D00D01A /* LiveAudio */ = {
+			isa = PBXGroup;
+			children = (
+				D7A10000000000000D00D015 /* DrAudioCard.swift */,
+				D7A10000000000000D00D016 /* DrAudioCardViews.swift */,
+				D7A10000000000000D00D017 /* DrWebAudioMessage.swift */,
+			);
+			path = LiveAudio;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -580,6 +624,16 @@
 				D7A10000000000000D00D006 /* LiveKitCore.swift in Sources */,
 				D7A10000000000000D00D007 /* LiveKitViews.swift in Sources */,
 				D7A10000000000000D00D00A /* DrLiveIntents.swift in Sources */,
+				D7A10000000000000D00D020 /* LiveKitCalm.swift in Sources */,
+				D7A10000000000000D00D021 /* LiveKitCalmState.swift in Sources */,
+				D7A10000000000000D00D022 /* LiveKitPatterns.swift in Sources */,
+				D7A10000000000000D00D023 /* LiveKitPatternViews.swift in Sources */,
+				D7A10000000000000D00D024 /* LiveKitControlCenter.swift in Sources */,
+				D7A10000000000000D00D025 /* DrAudioCard.swift in Sources */,
+				D7A10000000000000D00D026 /* DrAudioCardViews.swift in Sources */,
+				D7A10000000000000D00D027 /* DrWebAudioMessage.swift in Sources */,
+				D7A10000000000000D00D028 /* DrLiveCalm.swift in Sources */,
+				D7A10000000000000D00D029 /* DrWebAudio.swift in Sources */,
 				39405E3348943A0549A9B221 /* DrCompanion.swift in Sources */,
 				D7E1A0C0FFEE000000000001 /* DrIntents.swift in Sources */,
 				5E0CB3CAAF9032B79217F6C5 /* DrControls.swift in Sources */,
@@ -611,6 +665,12 @@
 				D7A10000000000000D00D008 /* LiveKitCore.swift in Sources */,
 				D7A10000000000000D00D009 /* LiveKitViews.swift in Sources */,
 				D7A10000000000000D00D00B /* DrLiveIntents.swift in Sources */,
+				D7A10000000000000D00D040 /* LiveKitCalm.swift in Sources */,
+				D7A10000000000000D00D041 /* LiveKitCalmState.swift in Sources */,
+				D7A10000000000000D00D042 /* LiveKitPatterns.swift in Sources */,
+				D7A10000000000000D00D043 /* LiveKitPatternViews.swift in Sources */,
+				D7A10000000000000D00D044 /* DrAudioCard.swift in Sources */,
+				D7A10000000000000D00D045 /* DrAudioCardViews.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

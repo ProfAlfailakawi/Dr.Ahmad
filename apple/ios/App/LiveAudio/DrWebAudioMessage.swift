@@ -1,0 +1,94 @@
+import Foundation
+
+// MARK: - What the site's player tells the app (pure: no WebKit, so it runs in `swift test`)
+//
+// The page posts a small message to the native handler `nativeAudio` when something changes in the sound it plays: a start, a
+// pause, a seek, a new item, the end. Never every tick, never a transcript, never a name. The app does not trust it: every field
+// is checked and clamped here, a message that does not pass is dropped, and nothing in it can reach the card except as a
+// public title, two numbers and a few flags.
+
+struct DrWebAudioEvent: Equatable {
+    enum Op: String { case state, end, close }
+
+    var op: Op
+    var kind: DrAudioKind
+    /// The item's id on the site (an article's or a recording's slug). The radio uses a fixed word.
+    var id: String
+    var title: String
+    var duration: Double
+    var position: Double
+    var playing: Bool
+    var loading: Bool
+    var kuwaiti: Bool
+    /// The radio only: what follows, and how many seconds from now it starts (relative, so a wrong clock cannot move it).
+    var nextTitle: String
+    var nextInSeconds: Double?
+
+    static let longestItem: Double = 6 * 3600
+    static let idLimit = 160
+
+    /// A message that is valid, or nil. Unknown keys are ignored; known keys of the wrong type make the message invalid.
+    static func parse(_ body: Any) -> DrWebAudioEvent? {
+        guard let m = body as? [String: Any], number(m["v"]) == 1,
+              let opRaw = m["op"] as? String, let op = Op(rawValue: opRaw),
+              let kindRaw = m["source"] as? String, let kind = DrAudioKind(rawValue: kindRaw) else { return nil }
+        // The council is played by the native player. A web recording is followed, but only articles and the radio are fed by the page.
+        guard kind != .listen else { return nil }
+        guard let id = m["id"] as? String, isSafeID(id) else { return nil }
+        if op != .state {
+            return DrWebAudioEvent(op: op, kind: kind, id: id, title: "", duration: 0, position: 0, playing: false, loading: false,
+                                   kuwaiti: false, nextTitle: "", nextInSeconds: nil)
+        }
+        guard let rawTitle = m["title"] as? String else { return nil }
+        let title = DrListenState.shortTitle(rawTitle)
+        guard !title.isEmpty else { return nil }
+        guard let duration = number(m["duration"]), duration >= 1, duration <= longestItem else { return nil }
+        guard let position = number(m["position"]), position >= 0 else { return nil }
+        guard let playing = m["playing"] as? Bool else { return nil }
+        let loading = (m["loading"] as? Bool) ?? false
+        let kuwaiti = (m["kuwaiti"] as? Bool) ?? false
+        var nextTitle = ""
+        var nextIn: Double?
+        if kind == .radio {
+            if let t = m["nextTitle"] as? String { nextTitle = DrListenState.shortTitle(t) }
+            if let n = number(m["nextInSeconds"]), n >= 0, n <= 86_400 { nextIn = n }
+            if nextIn == nil { nextTitle = "" }
+        }
+        return DrWebAudioEvent(op: .state, kind: kind, id: id, title: title, duration: duration, position: min(position, duration),
+                               playing: playing, loading: loading, kuwaiti: kuwaiti, nextTitle: nextTitle, nextInSeconds: nextIn)
+    }
+
+    private static func number(_ v: Any?) -> Double? {
+        // JSON booleans arrive as NSNumber too: a flag is not a number.
+        guard let n = v as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID(), n.doubleValue.isFinite else { return nil }
+        return n.doubleValue
+    }
+
+    /// An id is a slug: letters, digits, `-`, `_`, `.`, `%`, and Arabic letters (slugs of the site can be Arabic). No spaces or slashes.
+    static func isSafeID(_ id: String) -> Bool {
+        guard !id.isEmpty, id.count <= idLimit else { return false }
+        return id.unicodeScalars.allSatisfy { u in
+            CharacterSet.alphanumerics.contains(u) || u == "-" || u == "_" || u == "." || u == "%"
+        }
+    }
+
+    /// The listening state the card shows for this message.
+    func state(english: Bool, now: Date) -> DrListenState {
+        var s = DrListenState(title: title, kuwaiti: kuwaiti, duration: duration, position: position, playing: playing, anchor: now,
+                              english: english, loading: loading && playing, hasNext: false, kind: kind.rawValue)
+        if kind == .radio, let n = nextInSeconds, !nextTitle.isEmpty {
+            s.nextTitle = nextTitle
+            s.nextAt = now.addingTimeInterval(n)
+        }
+        return s
+    }
+}
+
+/// What the app asks the page to do, and the one place its script is written. Only fixed words go into it (never page data).
+enum DrWebAudioCommand: String {
+    case toggle, pause, back, forward
+
+    func script(for kind: DrAudioKind) -> String {
+        "window.__nativeAudio&&window.__nativeAudio.command('\(rawValue)','\(kind.rawValue)')"
+    }
+}

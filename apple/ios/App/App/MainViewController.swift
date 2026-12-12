@@ -20,6 +20,7 @@ final class MainViewController: CAPBridgeViewController {
         guard let webView = webView else { return }
         NativePrint.install(on: webView, host: self)
         NativeBridge.install(on: webView, host: self)
+        DrWebAudio.shared.install(on: webView)
         ShellScript.install(on: webView)
         DuoTextScale.attach(to: webView)
         DuoStandProbe.attach(to: webView)

@@ -272,15 +272,34 @@ struct DrListenState: Codable, Hashable {
     var loading: Bool = false
     /// Another recording follows this one in the list the person sees: the card offers «التالي».
     var hasNext: Bool = false
+    /// What is being heard: a recording of the council (`listen`), an article being read aloud (`article`) or the radio (`radio`).
+    /// A static label (never an id or a name), also the kind the person's switches and the counters use.
+    var kind: String = "listen"
+    /// «و1 غيرها»: the number of other listening moments behind this card (one card per person, charter rule 1). Empty when none.
+    var chip: String = ""
+    /// The radio only: the title of what is on air next and when it starts. Both public (the broadcast schedule).
+    var nextTitle: String = ""
+    var nextAt: Date?
+    /// The sleep timer: pause at this moment, or at the end of what is playing. Both off when the person set none.
+    var sleepAt: Date?
+    var sleepAtEnd: Bool = false
+    /// Set when playback ran to its end: the card says «انتهى» until `LiveLifetime` takes it away. Never the full length again.
+    var finishedAt: Date?
 
     init(title: String, kuwaiti: Bool, duration: Double, position: Double, playing: Bool, anchor: Date = Date(), english: Bool = false,
-         chapter: String = "", loading: Bool = false, hasNext: Bool = false) {
+         chapter: String = "", loading: Bool = false, hasNext: Bool = false, kind: String = "listen", chip: String = "",
+         nextTitle: String = "", nextAt: Date? = nil, sleepAt: Date? = nil, sleepAtEnd: Bool = false, finishedAt: Date? = nil) {
         self.title = title; self.kuwaiti = kuwaiti; self.duration = duration; self.position = position
         self.playing = playing; self.anchor = anchor; self.english = english
         self.chapter = chapter; self.loading = loading; self.hasNext = hasNext
+        self.kind = kind; self.chip = chip; self.nextTitle = nextTitle; self.nextAt = nextAt
+        self.sleepAt = sleepAt; self.sleepAtEnd = sleepAtEnd; self.finishedAt = finishedAt
     }
 
-    private enum Keys: String, CodingKey { case title, kuwaiti, duration, position, playing, anchor, english, chapter, loading, hasNext }
+    private enum Keys: String, CodingKey {
+        case title, kuwaiti, duration, position, playing, anchor, english, chapter, loading, hasNext
+        case kind, chip, nextTitle, nextAt, sleepAt, sleepAtEnd, finishedAt
+    }
 
     /// A card started by an older build still decodes: the newer fields default.
     init(from decoder: Decoder) throws {
@@ -295,6 +314,13 @@ struct DrListenState: Codable, Hashable {
         chapter = try k.decodeIfPresent(String.self, forKey: .chapter) ?? ""
         loading = try k.decodeIfPresent(Bool.self, forKey: .loading) ?? false
         hasNext = try k.decodeIfPresent(Bool.self, forKey: .hasNext) ?? false
+        kind = try k.decodeIfPresent(String.self, forKey: .kind) ?? "listen"
+        chip = try k.decodeIfPresent(String.self, forKey: .chip) ?? ""
+        nextTitle = try k.decodeIfPresent(String.self, forKey: .nextTitle) ?? ""
+        nextAt = try k.decodeIfPresent(Date.self, forKey: .nextAt)
+        sleepAt = try k.decodeIfPresent(Date.self, forKey: .sleepAt)
+        sleepAtEnd = try k.decodeIfPresent(Bool.self, forKey: .sleepAtEnd) ?? false
+        finishedAt = try k.decodeIfPresent(Date.self, forKey: .finishedAt)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -304,6 +330,10 @@ struct DrListenState: Codable, Hashable {
         try k.encode(playing, forKey: .playing); try k.encode(anchor, forKey: .anchor)
         try k.encode(english, forKey: .english); try k.encode(chapter, forKey: .chapter)
         try k.encode(loading, forKey: .loading); try k.encode(hasNext, forKey: .hasNext)
+        try k.encode(kind, forKey: .kind); try k.encode(chip, forKey: .chip); try k.encode(nextTitle, forKey: .nextTitle)
+        try k.encode(sleepAtEnd, forKey: .sleepAtEnd)
+        try k.encodeIfPresent(nextAt, forKey: .nextAt); try k.encodeIfPresent(sleepAt, forKey: .sleepAt)
+        try k.encodeIfPresent(finishedAt, forKey: .finishedAt)
     }
 
     /// Longest title the Lock Screen gets (a very long question is cut at a word, never mid-letter).
@@ -338,12 +368,17 @@ struct DrListenState: Codable, Hashable {
     }
 
     /// The system dims the activity after this: a playing recording at its end, a paused or waiting one after half an hour.
-    var staleDate: Date { ticking ? endDate.addingTimeInterval(20) : anchor.addingTimeInterval(1800) }
+    var staleDate: Date { ticking ? endDate.addingTimeInterval(20) : anchor.addingTimeInterval(min(1800, abandonedAfterSeconds)) }
 
     /// A card that has rested (paused, or still waiting for sound) this long is taken down: nobody is coming back to it.
+    /// The radio is a live broadcast: what it said was on air stops being true within minutes, so it goes much sooner.
     static let abandonedAfter: TimeInterval = 3600
-    var abandonDate: Date { anchor.addingTimeInterval(Self.abandonedAfter) }
-    func isAbandoned(at now: Date = Date()) -> Bool { !ticking && now >= abandonDate }
+    static let radioAbandonedAfter: TimeInterval = 120
+    var abandonedAfterSeconds: TimeInterval { kind == "radio" ? Self.radioAbandonedAfter : Self.abandonedAfter }
+    var abandonDate: Date { anchor.addingTimeInterval(abandonedAfterSeconds) }
+    func isAbandoned(at now: Date = Date()) -> Bool { finishedAt == nil && !ticking && now >= abandonDate }
+    /// Playback ran to its end (the card shows «انتهى»; see `finishedAt`).
+    var isFinished: Bool { finishedAt != nil }
 
     /// What the card's number shows. A playing card whose recording has run out with no newer news (the app was force-quit, so
     /// nothing could end it) is over: it never reads as a frozen «0:00», which looks like a live timer that stopped.
@@ -351,11 +386,14 @@ struct DrListenState: Codable, Hashable {
         case counting          // the system counts down by itself
         case over              // the clock ran out and nobody ended the card: a stale-clock mark, no digits
         case resting(String)   // paused or waiting: the time left, still
+        case finished          // played to its end: «انتهى» with a check, never `0:00` and never the full length again
     }
 
     func clockFace(stale: Bool, now: Date = Date()) -> ClockFace {
+        if finishedAt != nil { return .finished }
         if ticking { return !stale && endDate > now ? .counting : .over }
-        return .resting(Self.clock(max(0, duration - position)))
+        let left = duration - position
+        return left >= 1 ? .resting(Self.clock(left)) : .finished
     }
 
     /// `7:05` / `1:02:09`, always with Latin digits.
@@ -365,14 +403,39 @@ struct DrListenState: Codable, Hashable {
         return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
     }
 
+    /// The one word that says what the card is doing, in its language: «يُشغَّل الآن», «على الهواء الآن», «انتهى»...
+    var statusWord: String {
+        if isFinished || (!ticking && duration - position < 1) { return english ? "Finished" : "انتهى" }
+        if loading { return english ? "Loading" : "جارٍ التحميل" }
+        if !playing { return english ? "Paused" : "متوقف مؤقتاً" }
+        switch kind {
+        case "radio": return english ? "On air now" : "على الهواء الآن"
+        case "article": return english ? "Reading aloud" : "يُقرأ الآن"
+        default: return english ? "Now playing" : "يُشغَّل الآن"
+        }
+    }
+
+    /// What is being heard, as a small label: the dialect of a council recording, «مقال» or «الإذاعة».
+    var kindWord: String {
+        switch kind {
+        case "radio": return english ? "Radio" : "الإذاعة"
+        case "article": return english ? "Article" : "مقال"
+        default: return kuwaiti ? (english ? "Kuwaiti dialect" : "كويتي") : (english ? "Standard Arabic" : "العربية الفصحى")
+        }
+    }
+
     /// The words VoiceOver reads for the whole card, in the language the card was written in. A running clock is not in it
     /// (it would be old by the time it is spoken); a resting one is.
     func spokenParts(stale: Bool = false) -> [String] {
         var parts: [String] = []
-        parts.append(loading ? (english ? "Loading" : "جارٍ التحميل") : playing ? (english ? "Now playing" : "يُشغَّل الآن") : (english ? "Paused" : "متوقف مؤقتًا"))
+        parts.append(statusWord)
         parts.append(title)
         if !chapter.isEmpty { parts.append((english ? "Chapter: " : "المحور: ") + chapter) }
-        if !ticking { parts.append((english ? "Remaining " : "المتبقي ") + Self.clock(max(0, duration - position))) }
+        if !ticking, !isFinished, duration - position >= 1 { parts.append((english ? "Remaining " : "المتبقي ") + Self.clock(max(0, duration - position))) }
+        if kind == "radio", !nextTitle.isEmpty { parts.append((english ? "Next: " : "بعدها: ") + nextTitle) }
+        if sleepAtEnd { parts.append(english ? "Sleep at the end" : "نوم عند النهاية") }
+        else if sleepAt != nil { parts.append(english ? "Sleep timer on" : "مؤقت النوم يعمل") }
+        if !chip.isEmpty { parts.append(chip) }
         if stale { parts.append(english ? "May be out of date" : "قد لا تكون الحالة محدّثة") }
         return parts
     }

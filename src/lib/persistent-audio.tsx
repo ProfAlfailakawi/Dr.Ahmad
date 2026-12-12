@@ -1,4 +1,8 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  articleIdFromPath, articleMessage, closeMessage, endMessage, isArticleTrack, nativeAudioAvailable,
+  postNativeAudio, registerNativeAudioCommands,
+} from './native-audio-card'
 import type { ReactNode } from 'react'
 import { useLocation } from 'react-router'
 import { trackListen } from './views'
@@ -207,6 +211,51 @@ export function PersistentAudioProvider({ children }: { children: ReactNode }) {
     }
   }, [state.track])
 
+  /* بطاقة الاستماع في تطبيقي آبل: المقال المسموع فقط (حلقات المجلس يشغّلها التطبيق نفسه). خاملٌ في المتصفح العادي. */
+  const reportedArticle = useRef('')
+  const stateRef = useRef(state)
+  stateRef.current = state
+  useEffect(() => {
+    if (!nativeAudioAvailable()) return
+    const track = state.track
+    if (!isArticleTrack(track)) {
+      if (reportedArticle.current) { postNativeAudio(closeMessage('article', reportedArticle.current)); reportedArticle.current = '' }
+      return
+    }
+    const el = audioRef.current
+    const id = articleIdFromPath(track!.path)
+    reportedArticle.current = id
+    postNativeAudio(articleMessage(track!, {
+      current: el && Number.isFinite(el.currentTime) ? el.currentTime : state.current,
+      duration: state.duration, playing: state.playing, loading: state.playing && state.status === 'loading',
+    }))
+  }, [state.track?.src, state.playing, state.duration, state.status])
+
+  useEffect(() => {
+    if (!nativeAudioAvailable()) return
+    const el = audioRef.current
+    if (!el) return
+    const report = () => {
+      const { track, duration, playing, status } = stateRef.current
+      if (!isArticleTrack(track)) return
+      postNativeAudio(articleMessage(track!, { current: el.currentTime, duration, playing, loading: playing && status === 'loading' }))
+    }
+    const onEnded = () => {
+      const { track } = stateRef.current
+      if (isArticleTrack(track)) postNativeAudio(endMessage('article', articleIdFromPath(track!.path)))
+    }
+    el.addEventListener('seeked', report)
+    el.addEventListener('ended', onEnded)
+    const off = registerNativeAudioCommands('article', {
+      toggle: () => { void apiRef.current?.toggle() },
+      pause: () => { audioRef.current?.pause() },
+      back: () => apiRef.current?.jump(-15),
+      forward: () => apiRef.current?.jump(15),
+    })
+    return () => { el.removeEventListener('seeked', report); el.removeEventListener('ended', onEnded); off() }
+  }, [])
+
+  const apiRef = useRef<AudioApi | null>(null)
   const api = useMemo<AudioApi>(() => {
     const playTrack = async (track: PersistentTrack) => {
       const el = audioRef.current
@@ -264,6 +313,7 @@ export function PersistentAudioProvider({ children }: { children: ReactNode }) {
     }
     return { ...state, playTrack, toggle, pause, close, seekTo, jump, cycleSpeed, isActive: (src?: string) => Boolean(src && state.track?.src === src) }
   }, [state])
+  apiRef.current = api
 
   return (
     <AudioContext.Provider value={api}>

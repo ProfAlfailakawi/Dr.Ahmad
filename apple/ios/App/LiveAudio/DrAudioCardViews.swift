@@ -207,7 +207,7 @@ struct DrAudioControlGlyph: View {
 
     var body: some View {
         let on = control != .sleep || state.sleepAt != nil || state.sleepAtEnd
-        LiveAudioGlyph(control: control, isPlaying: state.playing && !state.loading,
+        LiveAudioGlyph(control: control, isPlaying: state.playing,
                        color: DrAudioStyle.tint(state, stale: stale, dimmed: dimmed), enabled: on)
             .frame(maxWidth: .infinity, minHeight: 36)
             .contentShape(Rectangle())
@@ -264,8 +264,9 @@ struct DrAudioCardBody<Control: View>: View {
                 DrAudioGlyph(state: state, stale: stale, dimmed: dimmed, size: 15 * scale)
                     .frame(width: 36 * scale, height: 36 * scale)
                 VStack(alignment: .leading, spacing: 2 * scale) {
+                    // One hero only: a finished card says «انتهى» once (the number's place), so the line above it names the kind.
                     Text(verbatim: stale ? (state.english ? "May be out of date" : "قد لا تكون الحالة محدّثة")
-                         : state.statusWord + (big ? "" : " · " + state.kindWord))
+                         : state.isFinished ? state.kindWord : state.statusWord + (big ? "" : " · " + state.kindWord))
                         .font(.caption.weight(.semibold)).foregroundStyle(tint).lineLimit(1)
                     Text(verbatim: state.title).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
                         .lineLimit(big ? 3 : titleLines).multilineTextAlignment(.leading)
@@ -337,8 +338,13 @@ struct DrAudioCompactTrailing: View {
     var driven = true
     var now = Date()
     var body: some View {
-        DrAudioClock(state: state, stale: stale, driven: driven, now: now)
-            .font(.caption.weight(.semibold)).foregroundStyle(.white).frame(maxWidth: 48)
+        // The compact island is an icon and one value, never a word: a finished card is the leading checkmark and an empty side.
+        if state.isFinished || state.clockFace(stale: stale, now: now) == .finished {
+            EmptyView()
+        } else {
+            DrAudioClock(state: state, stale: stale, driven: driven, now: now)
+                .font(.caption.weight(.semibold)).foregroundStyle(.white).frame(maxWidth: 48)
+        }
     }
 }
 

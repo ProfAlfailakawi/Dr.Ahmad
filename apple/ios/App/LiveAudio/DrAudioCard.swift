@@ -79,6 +79,29 @@ enum DrSleepChoice: Int, CaseIterable, Equatable {
     }
 }
 
+/// What the sleep timer must do now (pure, so a late resume can never pause the sound the person just started).
+enum DrSleepRule {
+    enum Action: Equatable { case keep, clear, fire }
+    /// A timer that came due while the app was not running is over: it is cleared, never fired on a fresh play. Only a timer that is
+    /// due within the last few seconds while something plays fires. A timer with nothing playing is cleared (playback stopped).
+    static let grace: TimeInterval = 5
+    static func action(_ timer: LiveSleepTimer, anyPlaying: Bool, now: Date) -> Action {
+        switch timer.mode {
+        case .off: return .keep
+        case .endOfItem: return anyPlaying ? .keep : .clear
+        case .at(let date):
+            if !anyPlaying { return .clear }
+            if date > now { return .keep }
+            return now.timeIntervalSince(date) <= grace ? .fire : .clear
+        }
+    }
+}
+
+/// One sound at a time: which kinds must pause when `kind` starts.
+enum DrAudioExclusion {
+    static func toPause(whenStarting kind: DrAudioKind) -> [DrAudioKind] { DrAudioKind.allCases.filter { $0 != kind } }
+}
+
 // MARK: - The moments that could be the card
 
 /// One source's listening moment, as the hub keeps it.
@@ -105,12 +128,24 @@ struct DrAudioDecision: Equatable {
 }
 
 enum DrAudioHub {
+    /// How long after an item finished a late "paused at the end" message is still the same finished card (order-independent).
+    static let recentFinish: TimeInterval = 300
+
     /// A source that keeps the same item (key) within an hour stays one session; a new item, a source that was gone, or a long gap is a new one.
+    /// A recording that rests at its very end is finished (never a live card with live buttons), whichever message said so first.
     static func merge(existing: DrAudioSnapshot?, kind: DrAudioKind, key: String, state: DrListenState, now: Date) -> DrAudioSnapshot {
-        if let e = existing, e.key == key, !e.state.isFinished, now.timeIntervalSince(e.touchedAt) < DrListenState.abandonedAfter {
-            return DrAudioSnapshot(kind: kind, key: key, session: e.session, state: state, touchedAt: now)
+        var s = state
+        let nearEnd = !s.ticking && !s.playing && s.duration - s.position < 1
+        if let e = existing, e.key == key, let f = e.state.finishedAt, now.timeIntervalSince(f) < recentFinish {
+            // «End» then «paused near the end» (or the other way round): one finished card, never a new live session.
+            if s.finishedAt != nil { return DrAudioSnapshot(kind: kind, key: key, session: e.session, state: s, touchedAt: now) }
+            if nearEnd { return e }
         }
-        return DrAudioSnapshot(kind: kind, key: key, session: String(Int(now.timeIntervalSince1970)), state: state, touchedAt: now)
+        if s.finishedAt == nil, nearEnd { s.finishedAt = now; s.anchor = now }
+        if let e = existing, e.key == key, !e.state.isFinished, now.timeIntervalSince(e.touchedAt) < DrListenState.abandonedAfter {
+            return DrAudioSnapshot(kind: kind, key: key, session: e.session, state: s, touchedAt: now)
+        }
+        return DrAudioSnapshot(kind: kind, key: key, session: String(Int(now.timeIntervalSince1970)), state: s, touchedAt: now)
     }
 
     /// The lifetime of one snapshot (rules 5 and 13). A resting card nobody came back to is over; a finished one lingers.

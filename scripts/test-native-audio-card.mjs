@@ -23,7 +23,7 @@ eq(isArticleTrack(null), false)
 
 const track = { path: '/articles/a', title: '  عنوان   المقال ' }
 eq(articleMessage(track, { current: 12.34, duration: 600, playing: true, loading: false }),
-  { v: 1, source: 'article', op: 'state', id: 'a', title: 'عنوان المقال', duration: 600, position: 12.3, playing: true, loading: false })
+  { v: 1, source: 'article', op: 'state', id: 'a', title: 'عنوان المقال', duration: 600, position: 12.3, playing: true, loading: false, rate: 1 })
 eq(articleMessage(track, { current: 0, duration: 0, playing: true, loading: true }), null, 'لا مدّة بعد: لا بطاقة')
 eq(articleMessage(track, { current: 0, duration: 7 * 3600, playing: true, loading: false }), null, 'أطول من ست ساعات')
 eq(articleMessage({ path: '/x', title: 't' }, { current: 0, duration: 60, playing: true, loading: false }), null)
@@ -37,7 +37,7 @@ eq(endMessage('radio', 'radio'), { v: 1, source: 'radio', op: 'end', id: 'radio'
 eq(closeMessage('article', 'a').op, 'close')
 
 // لا شيء في الرسالة غير المفاتيح المسموحة
-const allowed = new Set(['v', 'source', 'op', 'id', 'title', 'duration', 'position', 'playing', 'loading', 'kuwaiti', 'nextTitle', 'nextInSeconds'])
+const allowed = new Set(['v', 'source', 'op', 'id', 'title', 'duration', 'position', 'playing', 'loading', 'kuwaiti', 'rate', 'nextTitle', 'nextInSeconds'])
 for (const m of [articleMessage(track, { current: 1, duration: 60, playing: true, loading: false }), r]) {
   for (const k of Object.keys(m)) assert.ok(allowed.has(k), `مفتاحٌ غير مسموح: ${k}`)
   checks += 1
@@ -64,5 +64,11 @@ globalThis.window = { webkit: { messageHandlers: { nativeAudio: { postMessage: (
 eq(nativeAudioAvailable(), true)
 postNativeAudio(endMessage('article', 'a'))
 eq(posted.op, 'end')
+
+// سرعة التشغيل
+eq(articleMessage(track, { current: 1, duration: 60, playing: true, loading: false, rate: 1.5 }).rate, 1.5, 'السرعة تُرسل')
+eq(articleMessage(track, { current: 1, duration: 60, playing: true, loading: false }).rate, 1, 'الافتراضي 1')
+eq(articleMessage(track, { current: 1, duration: 60, playing: true, loading: false, rate: 9 }).rate, 1, 'سرعة خارج 0.5–3 تُعدّ 1')
+eq(articleMessage(track, { current: 1, duration: 60, playing: true, loading: false, rate: NaN }).rate, 1)
 
 console.log(`native audio card: ${checks} checks passed`)

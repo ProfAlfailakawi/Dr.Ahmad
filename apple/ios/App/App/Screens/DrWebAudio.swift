@@ -33,10 +33,17 @@ final class DrWebAudio {
 
     private final class Handler: NSObject, WKScriptMessageHandler {
         func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
-            guard message.frameInfo.isMainFrame else { return }
+            guard message.frameInfo.isMainFrame, DrWebAudio.isOurSite(host: message.frameInfo.securityOrigin.host) else { return }
             let body = message.body
             Task { @MainActor in DrWebAudio.shared.receive(body) }
         }
+    }
+
+    /// Only the site the app loads may feed the card (a page that was navigated elsewhere cannot).
+    static func isOurSite(host: String) -> Bool {
+        guard let ours = DrConfig.baseURL.host?.lowercased() else { return false }
+        let h = host.lowercased()
+        return h == ours || h.hasSuffix("." + ours) || h == "www." + ours.replacingOccurrences(of: "www.", with: "")
     }
 
     /// Whether a message is worth passing on: a change that matters, or one that is not too close to the last.

@@ -20,6 +20,7 @@ export type NativeAudioMessage = {
   playing?: boolean
   loading?: boolean
   kuwaiti?: boolean
+  rate?: number
   nextTitle?: string
   nextInSeconds?: number
 }
@@ -52,12 +53,14 @@ export function isArticleTrack(track: { path?: string; label?: string } | null |
   return Boolean(track && track.label === ARTICLE_READING_LABEL && articleIdFromPath(track.path || ''))
 }
 
+/* سرعة التشغيل بين 0.5 و3؛ ما سواها يُعدّ 1 */
+const playbackRate = (value?: number) => (typeof value === 'number' && Number.isFinite(value) && value >= 0.5 && value <= 3 ? Math.round(value * 100) / 100 : 1)
 const cleanTitle = (value: string) => value.replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE)
 const seconds = (value: number) => (Number.isFinite(value) && value >= 0 ? Math.round(value * 10) / 10 : 0)
 
 export function articleMessage(
   track: { path: string; title: string },
-  clock: { current: number; duration: number; playing: boolean; loading: boolean },
+  clock: { current: number; duration: number; playing: boolean; loading: boolean; rate?: number },
 ): NativeAudioMessage | null {
   const id = articleIdFromPath(track.path)
   const title = cleanTitle(track.title || '')
@@ -66,7 +69,7 @@ export function articleMessage(
   return {
     v: 1, source: 'article', op: 'state', id, title,
     duration: seconds(clock.duration), position: Math.min(seconds(clock.current), seconds(clock.duration)),
-    playing: clock.playing, loading: clock.loading,
+    playing: clock.playing, loading: clock.loading, rate: playbackRate(clock.rate),
   }
 }
 

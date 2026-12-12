@@ -108,7 +108,7 @@ final class DrLive {
             put(event.kind, key: key, state: s, now: now)
         case .state:
             // One player at a time: the page starting its sound pauses the native one.
-            if event.playing, !event.loading { DrPlayer.shared.pauseForOtherSource() }
+            if event.playing, !event.loading { pauseOthers(whenStarting: event.kind) }
             put(event.kind, key: key, state: event.state(english: KitConfig.english, now: now), now: now)
         }
     }
@@ -209,7 +209,8 @@ final class DrLive {
 
     /// Steps the sleep timer one choice on (the button on the card): 15, 30, 60 minutes, the end of the item, off.
     func cycleSleep(now: Date = Date()) {
-        guard !snapshots.isEmpty else { return }
+        // A timer only makes sense while something plays.
+        guard snapshots.values.contains(where: { $0.state.playing }) else { return }
         sleepChoice = sleepChoice.next
         sleepTimer = sleepChoice.timer(from: now)
         refresh(now: now)
@@ -222,6 +223,12 @@ final class DrLive {
 
     private func scheduleSleep(now: Date) {
         sleepTask?.cancel(); sleepTask = nil
+        // A timer that came due while the app slept, or that outlived the sound, is over: cleared, never fired on a fresh play.
+        let anyPlaying = snapshots.values.contains { $0.state.playing }
+        switch DrSleepRule.action(sleepTimer, anyPlaying: anyPlaying, now: now) {
+        case .clear: sleepChoice = .off; sleepTimer = LiveSleepTimer(); return
+        case .keep, .fire: break
+        }
         var fire: Date?
         switch sleepTimer.mode {
         case .off: return
@@ -241,6 +248,9 @@ final class DrLive {
 
     /// The timer's time came: whatever is playing is paused (never spoken, never a sound), and the timer is off again.
     private func sleepFired() {
+        let now = Date()
+        // Checked again at the moment: a timer that is no longer due (cleared, or a late wake) pauses nothing.
+        if case .at = sleepTimer.mode, DrSleepRule.action(sleepTimer, anyPlaying: true, now: now) == .clear { clearSleep(); refresh(); return }
         for s in snapshots.values where s.state.playing { pause(s.kind) }
         clearSleep()
         refresh()
@@ -269,6 +279,11 @@ final class DrLive {
                 }
             }
         }
+    }
+
+    /// One sound at a time, in both directions: whichever source starts, every other one rests.
+    func pauseOthers(whenStarting kind: DrAudioKind) {
+        for other in DrAudioExclusion.toPause(whenStarting: kind) { pause(other) }
     }
 
     private func pause(_ kind: DrAudioKind) {

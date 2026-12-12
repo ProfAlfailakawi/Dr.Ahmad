@@ -340,7 +340,11 @@ struct DrListenState: Codable, Hashable {
     static let titleLimit = 90
 
     static func shortTitle(_ s: String) -> String {
-        let t = s.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+        // No control or direction-forcing characters (a title cannot flip the card or hide text): NUL, U+200E/F, U+202A-E, U+2066-9.
+        let clean = String(String.UnicodeScalarView(s.unicodeScalars.filter { u in
+            u == "\n" || u == "\r" || !(u.properties.generalCategory == .control || (0x200E...0x200F).contains(u.value)
+                                      || (0x202A...0x202E).contains(u.value) || (0x2066...0x2069).contains(u.value) || u.value == 0x061C) }))
+        let t = clean.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespaces)
         guard t.count > titleLimit else { return t }
         let cut = String(t.prefix(titleLimit))
         if let i = cut.lastIndex(of: " "), cut.distance(from: cut.startIndex, to: i) > titleLimit / 2 { return String(cut[..<i]) + "…" }

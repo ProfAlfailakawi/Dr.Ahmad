@@ -280,8 +280,12 @@ export default function Radio() {
   const toggleRef = useRef<() => void>(() => {})
   const playingRef = useRef(false)
   playingRef.current = playing
+  const radioPosted = useRef(false)
   useEffect(() => {
     if (!nativeAudioAvailable()) return
+    // An open page that is not playing says nothing (no paused card on mount).
+    if (!playing && !radioPosted.current) return
+    radioPosted.current = true
     const nx = items[(pos.idx + 1) % items.length]
     postNativeAudio(radioMessage(
       { title: pos.item.title, duration: pos.item.dur, into: pos.into, playing, kuwaiti: variant === 'kuwaiti' },

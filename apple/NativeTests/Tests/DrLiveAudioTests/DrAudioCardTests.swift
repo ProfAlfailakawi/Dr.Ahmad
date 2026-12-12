@@ -312,4 +312,74 @@ final class DrAudioCardTests: XCTestCase {
         let d = try JSONDecoder().decode(DrListenState.self, from: Data(old.utf8))
         XCTAssertEqual(d.kind, "listen"); XCTAssertNil(d.finishedAt)
     }
+
+    // MARK: - Review fixes
+
+    func testSleepTimerNeverPausesAFreshPlayAfterALateResume() {
+        let due = t0.addingTimeInterval(900)
+        let timer = LiveSleepTimer(mode: .at(due))
+        XCTAssertEqual(DrSleepRule.action(timer, anyPlaying: true, now: t0.addingTimeInterval(100)), .keep)
+        XCTAssertEqual(DrSleepRule.action(timer, anyPlaying: true, now: due.addingTimeInterval(1)), .fire, "due while playing: fires")
+        XCTAssertEqual(DrSleepRule.action(timer, anyPlaying: true, now: due.addingTimeInterval(3600)), .clear, "a late resume clears it, never pauses")
+        XCTAssertEqual(DrSleepRule.action(timer, anyPlaying: false, now: t0.addingTimeInterval(100)), .clear, "playback stopped: cleared")
+        XCTAssertEqual(DrSleepRule.action(LiveSleepTimer(mode: .endOfItem), anyPlaying: false, now: t0), .clear)
+        XCTAssertEqual(DrSleepRule.action(LiveSleepTimer(), anyPlaying: false, now: t0), .keep)
+    }
+
+    func testOneSoundAtATimeInBothDirections() {
+        for kind in DrAudioKind.allCases {
+            let rest = DrAudioExclusion.toPause(whenStarting: kind)
+            XCTAssertFalse(rest.contains(kind))
+            XCTAssertEqual(Set(rest).union([kind]), Set(DrAudioKind.allCases), "every other source rests when \(kind) starts")
+        }
+    }
+
+    func testPausedAtTheVeryEndIsAFinishedCardWithItsLinger() {
+        let paused = state(.listen, playing: false, position: 599.6, duration: 600)
+        let s = DrAudioHub.merge(existing: nil, kind: .listen, key: "ep", state: paused, now: t0)
+        XCTAssertNotNil(s.state.finishedAt)
+        XCTAssertEqual(DrAudioCard.controls(s.state), [])
+        if case .lingering(let until) = DrAudioHub.life(s, now: t0.addingTimeInterval(10)) { XCTAssertEqual(until, t0.addingTimeInterval(180)) } else { XCTFail("lingers 180 s") }
+    }
+
+    func testEndThenPausedNearEndStaysOneFinishedCardInEitherOrder() {
+        let playing = DrAudioHub.merge(existing: nil, kind: .article, key: "article:x", state: state(.article, position: 590, duration: 600), now: t0)
+        var fin = playing.state; fin.position = 600; fin.playing = false; fin.finishedAt = t0.addingTimeInterval(1)
+        let ended = DrAudioHub.merge(existing: playing, kind: .article, key: "article:x", state: fin, now: t0.addingTimeInterval(1))
+        let late = state(.article, playing: false, position: 600, duration: 600, at: t0.addingTimeInterval(2))
+        let after = DrAudioHub.merge(existing: ended, kind: .article, key: "article:x", state: late, now: t0.addingTimeInterval(2))
+        XCTAssertEqual(after.eventKey, ended.eventKey, "no new session")
+        XCTAssertNotNil(after.state.finishedAt)
+        // the other order: paused near the end first, then the end
+        let paused = DrAudioHub.merge(existing: playing, kind: .article, key: "article:x", state: state(.article, playing: false, position: 600, duration: 600, at: t0.addingTimeInterval(1)), now: t0.addingTimeInterval(1))
+        let then = DrAudioHub.merge(existing: paused, kind: .article, key: "article:x", state: fin, now: t0.addingTimeInterval(2))
+        XCTAssertEqual(then.eventKey, paused.eventKey)
+        // playing it again after the linger is a new session
+        let replay = DrAudioHub.merge(existing: ended, kind: .article, key: "article:x", state: state(.article, position: 5, duration: 600, at: t0.addingTimeInterval(3)), now: t0.addingTimeInterval(3))
+        XCTAssertNotEqual(replay.eventKey, ended.eventKey)
+    }
+
+    func testPlaybackRateMakesTheCardCountRealSeconds() {
+        let m: [String: Any] = ["v": 1, "source": "article", "op": "state", "id": "x", "title": "t", "duration": 600.0, "position": 300.0, "playing": true, "rate": 1.5]
+        let s = DrWebAudioEvent.parse(m)!.state(english: false, now: t0)
+        XCTAssertEqual(s.duration, 400, accuracy: 0.01); XCTAssertEqual(s.position, 200, accuracy: 0.01)
+        var bad = m; bad["rate"] = 9.0
+        XCTAssertNil(DrWebAudioEvent.parse(bad)); bad["rate"] = 0.0; XCTAssertNil(DrWebAudioEvent.parse(bad)); bad["rate"] = "fast"; XCTAssertNil(DrWebAudioEvent.parse(bad))
+        var radio = m; radio["source"] = "radio"; radio["id"] = "radio"
+        XCTAssertEqual(DrWebAudioEvent.parse(radio)?.rate, 1, "a live broadcast has no rate")
+        XCTAssertEqual(DrWebAudioEvent.parse(m)?.rate, 1.5)
+    }
+
+    func testTitlesLoseControlAndDirectionCharacters() {
+        let evil = "حلقة\u{202E}عادية\u{0000}\u{200F}\u{2066}x\u{2069}\u{202A}"
+        let t = DrListenState.shortTitle(evil)
+        XCTAssertEqual(t, "حلقةعاديةx")
+        XCTAssertEqual(DrListenState.shortTitle("سطر\nثان"), "سطر ثان")
+    }
+
+    func testFinishedCompactIslandHasNoWord() {
+        var s = state(.listen, playing: false, position: 600); s.finishedAt = t0
+        XCTAssertEqual(DrAudioStyle.symbol(s), "checkmark")
+        XCTAssertEqual(s.clockFace(stale: false, now: t0), .finished)
+    }
 }

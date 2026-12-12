@@ -20,6 +20,8 @@ struct DrWebAudioEvent: Equatable {
     var playing: Bool
     var loading: Bool
     var kuwaiti: Bool
+    /// The page's playback rate (1 = normal). The card counts in real seconds, so it divides media time by it.
+    var rate: Double
     /// The radio only: what follows, and how many seconds from now it starts (relative, so a wrong clock cannot move it).
     var nextTitle: String
     var nextInSeconds: Double?
@@ -37,7 +39,7 @@ struct DrWebAudioEvent: Equatable {
         guard let id = m["id"] as? String, isSafeID(id) else { return nil }
         if op != .state {
             return DrWebAudioEvent(op: op, kind: kind, id: id, title: "", duration: 0, position: 0, playing: false, loading: false,
-                                   kuwaiti: false, nextTitle: "", nextInSeconds: nil)
+                                   kuwaiti: false, rate: 1, nextTitle: "", nextInSeconds: nil)
         }
         guard let rawTitle = m["title"] as? String else { return nil }
         let title = DrListenState.shortTitle(rawTitle)
@@ -47,6 +49,11 @@ struct DrWebAudioEvent: Equatable {
         guard let playing = m["playing"] as? Bool else { return nil }
         let loading = (m["loading"] as? Bool) ?? false
         let kuwaiti = (m["kuwaiti"] as? Bool) ?? false
+        var rate = 1.0
+        if m["rate"] != nil {
+            guard let r = number(m["rate"]), r >= 0.5, r <= 3 else { return nil }
+            rate = r
+        }
         var nextTitle = ""
         var nextIn: Double?
         if kind == .radio {
@@ -55,7 +62,7 @@ struct DrWebAudioEvent: Equatable {
             if nextIn == nil { nextTitle = "" }
         }
         return DrWebAudioEvent(op: .state, kind: kind, id: id, title: title, duration: duration, position: min(position, duration),
-                               playing: playing, loading: loading, kuwaiti: kuwaiti, nextTitle: nextTitle, nextInSeconds: nextIn)
+                               playing: playing, loading: loading, kuwaiti: kuwaiti, rate: kind == .radio ? 1 : rate, nextTitle: nextTitle, nextInSeconds: nextIn)
     }
 
     private static func number(_ v: Any?) -> Double? {
@@ -74,7 +81,9 @@ struct DrWebAudioEvent: Equatable {
 
     /// The listening state the card shows for this message.
     func state(english: Bool, now: Date) -> DrListenState {
-        var s = DrListenState(title: title, kuwaiti: kuwaiti, duration: duration, position: position, playing: playing, anchor: now,
+        // At 1.5x a 10-minute article lasts 6 2/3 minutes: the clock and the bar count real seconds.
+        let r = rate > 0 ? rate : 1
+        var s = DrListenState(title: title, kuwaiti: kuwaiti, duration: duration / r, position: position / r, playing: playing, anchor: now,
                               english: english, loading: loading && playing, hasNext: false, kind: kind.rawValue)
         if kind == .radio, let n = nextInSeconds, !nextTitle.isEmpty {
             s.nextTitle = nextTitle

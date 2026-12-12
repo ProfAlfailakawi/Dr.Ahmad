@@ -228,8 +228,9 @@ export function PersistentAudioProvider({ children }: { children: ReactNode }) {
     postNativeAudio(articleMessage(track!, {
       current: el && Number.isFinite(el.currentTime) ? el.currentTime : state.current,
       duration: state.duration, playing: state.playing, loading: state.playing && state.status === 'loading',
+      rate: el ? el.playbackRate : 1,
     }))
-  }, [state.track?.src, state.playing, state.duration, state.status])
+  }, [state.track?.src, state.playing, state.duration, state.status, state.speed])
 
   useEffect(() => {
     if (!nativeAudioAvailable()) return
@@ -238,13 +239,14 @@ export function PersistentAudioProvider({ children }: { children: ReactNode }) {
     const report = () => {
       const { track, duration, playing, status } = stateRef.current
       if (!isArticleTrack(track)) return
-      postNativeAudio(articleMessage(track!, { current: el.currentTime, duration, playing, loading: playing && status === 'loading' }))
+      postNativeAudio(articleMessage(track!, { current: el.currentTime, duration, playing, loading: playing && status === 'loading', rate: el.playbackRate }))
     }
     const onEnded = () => {
       const { track } = stateRef.current
       if (isArticleTrack(track)) postNativeAudio(endMessage('article', articleIdFromPath(track!.path)))
     }
     el.addEventListener('seeked', report)
+    el.addEventListener('ratechange', report)
     el.addEventListener('ended', onEnded)
     const off = registerNativeAudioCommands('article', {
       toggle: () => { void apiRef.current?.toggle() },
@@ -252,7 +254,7 @@ export function PersistentAudioProvider({ children }: { children: ReactNode }) {
       back: () => apiRef.current?.jump(-15),
       forward: () => apiRef.current?.jump(15),
     })
-    return () => { el.removeEventListener('seeked', report); el.removeEventListener('ended', onEnded); off() }
+    return () => { el.removeEventListener('seeked', report); el.removeEventListener('ratechange', report); el.removeEventListener('ended', onEnded); off() }
   }, [])
 
   const apiRef = useRef<AudioApi | null>(null)

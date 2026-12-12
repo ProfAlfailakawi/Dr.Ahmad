@@ -98,6 +98,7 @@ final class DrPlayer: ObservableObject {
         }
         if let r = resumeAt, r > 0 { p.seek(to: CMTime(seconds: r, preferredTimescale: 600)) }
         p.play(); isPlaying = true
+        DrLive.shared.pauseOthers(whenStarting: .listen)
         setupRemote()
         observeInterruptions()
         pushNowPlaying()
@@ -132,6 +133,8 @@ final class DrPlayer: ObservableObject {
             if failed, let e = current { play(e, kuwaiti: kuwaiti, resumeAt: nil); return }
             if duration > 0, position >= duration - 0.5 { p.seek(to: .zero); position = 0 }
             p.play(); isPlaying = true
+            // One sound at a time: the page's reader and the radio rest when this recording resumes.
+            DrLive.shared.pauseOthers(whenStarting: .listen)
             // The card learns of it when the sound runs (`observeSound`), so it never says «playing» before it is.
             pushNowPlaying()
             return
@@ -367,7 +370,6 @@ struct ListenScreen: View {
                 .buttonStyle(KitPress())
                 .listRowSeparator(.hidden).listRowBackground(Color.clear)
             }
-            DrLiveSettingsRow()
             if query.isEmpty && category == nil && !DrPlatforms.all.isEmpty {
                 PlatformLinks().listRowSeparator(.hidden).listRowBackground(Color.clear)
             }
@@ -397,6 +399,8 @@ struct ListenScreen: View {
                     }
                 }
             }
+            // The one entry to the listening-card settings: at the end of the list, and not while a search or a filter is on.
+            if query.isEmpty && category == nil { DrLiveSettingsRow() }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)

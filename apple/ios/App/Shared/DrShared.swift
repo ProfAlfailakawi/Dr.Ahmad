@@ -345,6 +345,19 @@ struct DrListenState: Codable, Hashable {
     var abandonDate: Date { anchor.addingTimeInterval(Self.abandonedAfter) }
     func isAbandoned(at now: Date = Date()) -> Bool { !ticking && now >= abandonDate }
 
+    /// What the card's number shows. A playing card whose recording has run out with no newer news (the app was force-quit, so
+    /// nothing could end it) is over: it never reads as a frozen «0:00», which looks like a live timer that stopped.
+    enum ClockFace: Equatable {
+        case counting          // the system counts down by itself
+        case over              // the clock ran out and nobody ended the card: a stale-clock mark, no digits
+        case resting(String)   // paused or waiting: the time left, still
+    }
+
+    func clockFace(stale: Bool, now: Date = Date()) -> ClockFace {
+        if ticking { return !stale && endDate > now ? .counting : .over }
+        return .resting(Self.clock(max(0, duration - position)))
+    }
+
     /// `7:05` / `1:02:09`, always with Latin digits.
     static func clock(_ seconds: Double) -> String {
         let t = Int(max(0, seconds.isFinite ? seconds : 0).rounded(.down))

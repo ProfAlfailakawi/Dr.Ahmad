@@ -107,6 +107,17 @@ final class DrLiveStateTests: XCTestCase {
         for word in ["email", "token", "uid", "name", "phone"] { XCTAssertFalse(json.lowercased().contains("\"" + word), word) }
     }
 
+    func testARunOutClockIsNeverAFrozenZero() {
+        let s = state()   // playing, 540 s left at t0
+        XCTAssertEqual(s.clockFace(stale: false, now: t0.addingTimeInterval(10)), .counting)
+        XCTAssertEqual(s.clockFace(stale: true, now: t0.addingTimeInterval(10)), .over, "the system marked it stale: no counting digits")
+        XCTAssertEqual(s.clockFace(stale: false, now: t0.addingTimeInterval(541)), .over, "past the end with no news: over, not «0:00»")
+        XCTAssertEqual(state(playing: false).clockFace(stale: true, now: t0.addingTimeInterval(7200)), .resting("9:00"))
+        var waiting = state(); waiting.loading = true
+        XCTAssertEqual(waiting.clockFace(stale: false, now: t0), .resting("9:00"), "a wait rests on the time left")
+        XCTAssertEqual(state(playing: false, position: 600).clockFace(stale: false, now: t0), .resting("0:00"), "a real paused 0:00 is the honest time left")
+    }
+
     func testButtonsAreTheFourTheCardOffers() {
         XCTAssertEqual(Set(DrLiveCommand.allCases.map(\.rawValue)), ["toggle", "back", "forward", "next"])
         XCTAssertEqual(DrLiveCommand.step, 15)

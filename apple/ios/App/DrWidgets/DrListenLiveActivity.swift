@@ -102,7 +102,7 @@ private struct DrLiveClock: View {
                     .multilineTextAlignment(.trailing)
             case .over:
                 // The recording ran out and no newer news came (the app was force-quit): not a frozen «0:00».
-                Image(systemName: "clock")
+                Image(systemName: "clock.badge.exclamationmark")
             case .resting(let left):
                 Text(left)
             }

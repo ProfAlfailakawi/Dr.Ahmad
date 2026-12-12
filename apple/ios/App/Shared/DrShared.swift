@@ -349,7 +349,7 @@ struct DrListenState: Codable, Hashable {
     /// nothing could end it) is over: it never reads as a frozen «0:00», which looks like a live timer that stopped.
     enum ClockFace: Equatable {
         case counting          // the system counts down by itself
-        case over              // the clock ran out and nobody ended the card: a clock mark, no digits
+        case over              // the clock ran out and nobody ended the card: a stale-clock mark, no digits
         case resting(String)   // paused or waiting: the time left, still
     }
 

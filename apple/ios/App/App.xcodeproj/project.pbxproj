@@ -75,6 +75,12 @@
 		D7A10000000000000D00D022 /* LiveKitPatterns.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A10000000000000D00D012 /* LiveKitPatterns.swift */; };
 		D7A10000000000000D00D023 /* LiveKitPatternViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A10000000000000D00D013 /* LiveKitPatternViews.swift */; };
 		D7A10000000000000D00D024 /* LiveKitControlCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A10000000000000D00D014 /* LiveKitControlCenter.swift */; };
+		D7A10000000000000D00D050 /* LiveKitSeasons.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A10000000000000D00D070 /* LiveKitSeasons.swift */; };
+		D7A10000000000000D00D060 /* LiveKitSeasons.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A10000000000000D00D070 /* LiveKitSeasons.swift */; };
+		D7A10000000000000D00D051 /* LiveKitCelebration.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A10000000000000D00D071 /* LiveKitCelebration.swift */; };
+		D7A10000000000000D00D061 /* LiveKitCelebration.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A10000000000000D00D071 /* LiveKitCelebration.swift */; };
+		D7A10000000000000D00D052 /* LiveKitCelebrationViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A10000000000000D00D072 /* LiveKitCelebrationViews.swift */; };
+		D7A10000000000000D00D062 /* LiveKitCelebrationViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A10000000000000D00D072 /* LiveKitCelebrationViews.swift */; };
 		D7A10000000000000D00D025 /* DrAudioCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A10000000000000D00D015 /* DrAudioCard.swift */; };
 		D7A10000000000000D00D026 /* DrAudioCardViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A10000000000000D00D016 /* DrAudioCardViews.swift */; };
 		D7A10000000000000D00D027 /* DrWebAudioMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A10000000000000D00D017 /* DrWebAudioMessage.swift */; };
@@ -207,6 +213,9 @@
 		D7A10000000000000D00D012 /* LiveKitPatterns.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LiveKitPatterns.swift; sourceTree = "<group>"; };
 		D7A10000000000000D00D013 /* LiveKitPatternViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LiveKitPatternViews.swift; sourceTree = "<group>"; };
 		D7A10000000000000D00D014 /* LiveKitControlCenter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LiveKitControlCenter.swift; sourceTree = "<group>"; };
+		D7A10000000000000D00D070 /* LiveKitSeasons.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LiveKitSeasons.swift; sourceTree = "<group>"; };
+		D7A10000000000000D00D071 /* LiveKitCelebration.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LiveKitCelebration.swift; sourceTree = "<group>"; };
+		D7A10000000000000D00D072 /* LiveKitCelebrationViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LiveKitCelebrationViews.swift; sourceTree = "<group>"; };
 		D7A10000000000000D00D015 /* DrAudioCard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DrAudioCard.swift; sourceTree = "<group>"; };
 		D7A10000000000000D00D016 /* DrAudioCardViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DrAudioCardViews.swift; sourceTree = "<group>"; };
 		D7A10000000000000D00D017 /* DrWebAudioMessage.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DrWebAudioMessage.swift; sourceTree = "<group>"; };
@@ -387,6 +396,9 @@
 				D7A10000000000000D00D012 /* LiveKitPatterns.swift */,
 				D7A10000000000000D00D013 /* LiveKitPatternViews.swift */,
 				D7A10000000000000D00D014 /* LiveKitControlCenter.swift */,
+				D7A10000000000000D00D070 /* LiveKitSeasons.swift */,
+				D7A10000000000000D00D071 /* LiveKitCelebration.swift */,
+				D7A10000000000000D00D072 /* LiveKitCelebrationViews.swift */,
 			);
 			name = LiveActivityKit;
 			path = ../../LiveActivityKit/Sources;
@@ -629,6 +641,9 @@
 				D7A10000000000000D00D022 /* LiveKitPatterns.swift in Sources */,
 				D7A10000000000000D00D023 /* LiveKitPatternViews.swift in Sources */,
 				D7A10000000000000D00D024 /* LiveKitControlCenter.swift in Sources */,
+				D7A10000000000000D00D050 /* LiveKitSeasons.swift in Sources */,
+				D7A10000000000000D00D051 /* LiveKitCelebration.swift in Sources */,
+				D7A10000000000000D00D052 /* LiveKitCelebrationViews.swift in Sources */,
 				D7A10000000000000D00D025 /* DrAudioCard.swift in Sources */,
 				D7A10000000000000D00D026 /* DrAudioCardViews.swift in Sources */,
 				D7A10000000000000D00D027 /* DrWebAudioMessage.swift in Sources */,
@@ -669,6 +684,9 @@
 				D7A10000000000000D00D041 /* LiveKitCalmState.swift in Sources */,
 				D7A10000000000000D00D042 /* LiveKitPatterns.swift in Sources */,
 				D7A10000000000000D00D043 /* LiveKitPatternViews.swift in Sources */,
+				D7A10000000000000D00D060 /* LiveKitSeasons.swift in Sources */,
+				D7A10000000000000D00D061 /* LiveKitCelebration.swift in Sources */,
+				D7A10000000000000D00D062 /* LiveKitCelebrationViews.swift in Sources */,
 				D7A10000000000000D00D044 /* DrAudioCard.swift in Sources */,
 				D7A10000000000000D00D045 /* DrAudioCardViews.swift in Sources */,
 			);

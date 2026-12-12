@@ -16,7 +16,7 @@ enum DrGallery {
     static let article = "لماذا نقرأ؟ تأمل في معنى القراءة"
     static let radio = "حلقة عن الصبر"
 
-    struct Entry { var name: String; var stale = false; var make: (Bool) -> DrListenState }
+    struct Entry { var name: String; var stale = false; var ramadan = false; var make: (Bool) -> DrListenState }
 
     static func state(_ kind: String, title: String = council, playing: Bool = true, position: Double = 420, duration: Double = 1800,
                       loading: Bool = false, chip: Bool = false, next: Bool = false,
@@ -36,6 +36,9 @@ enum DrGallery {
         return [
             Entry(name: "listen-playing", make: state("listen", next: true)),
             Entry(name: "listen-playing-chip", make: state("listen", chip: true, next: true)),
+            // Phase 10: Ramadan's touch (the only season this app draws). The finished card shows it too and stays still: no celebration.
+            Entry(name: "listen-playing-ramadan", ramadan: true, make: state("listen", chip: true, next: true)),
+            Entry(name: "listen-finished-ramadan", ramadan: true, make: state("listen", playing: false, position: 1800) { $0.finishedAt = galleryNow }),
             Entry(name: "listen-paused", make: state("listen", playing: false, next: true)),
             Entry(name: "listen-loading", make: state("listen", loading: true)),
             Entry(name: "listen-chapter", make: state("listen") { $0.chapter = "فكرة الجدية" }),
@@ -58,11 +61,12 @@ enum DrGallery {
         ]
     }
 
-    @MainActor static func card(_ s: DrListenState, surface: LiveSurface, stale: Bool) -> AnyView {
+    @MainActor static func card(_ s: DrListenState, surface: LiveSurface, stale: Bool, ramadan: Bool = false) -> AnyView {
+        let season = ramadan ? LiveSeasonVisual.of(.ramadan) : nil
         let glyph: (LiveAudioControl) -> DrAudioControlGlyph = { DrAudioControlGlyph(control: $0, state: s, stale: stale, dimmed: surface == .alwaysOn) }
         switch surface {
         case .lockScreen, .expanded, .alwaysOn, .stand:
-            return AnyView(DrAudioCardBody(state: s, stale: stale, surface: surface, driven: false, now: galleryNow, spoken: nil, control: glyph).background(DrPalette.deep))
+            return AnyView(DrAudioCardBody(state: s, stale: stale, surface: surface, driven: false, now: galleryNow, spoken: nil, season: season, control: glyph).background(DrPalette.deep))
         case .compact:
             return AnyView(HStack(spacing: 8) {
                 DrAudioCompactLeading(state: s, stale: stale).frame(width: 24, height: 24)
@@ -72,7 +76,7 @@ enum DrGallery {
         case .minimal:
             return AnyView(DrAudioMinimal(state: s, stale: stale, now: galleryNow).frame(width: 24, height: 24).padding(6).background(Circle().fill(Color.black)))
         case .small:
-            return AnyView(DrAudioSmall(state: s, stale: stale, driven: false, now: galleryNow).background(DrPalette.deep))
+            return AnyView(DrAudioSmall(state: s, stale: stale, driven: false, now: galleryNow, season: season).background(DrPalette.deep))
         }
     }
 
@@ -111,7 +115,7 @@ final class DrGalleryTests: XCTestCase {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             html += "<h2>\(entry.name)</h2><table>"
             func write(_ surface: LiveSurface, _ en: Bool, _ scheme: ColorScheme, _ type: DynamicTypeSize, _ name: String) throws {
-                let v = DrGallery.framed(DrGallery.card(entry.make(en), surface: surface, stale: entry.stale), surface: surface, english: en, scheme: scheme, type: type)
+                let v = DrGallery.framed(DrGallery.card(entry.make(en), surface: surface, stale: entry.stale, ramadan: entry.ramadan), surface: surface, english: en, scheme: scheme, type: type)
                 guard let data = DrGallery.png(v) else { throw CocoaError(.fileWriteUnknown) }
                 try data.write(to: folder.appendingPathComponent(name)); count += 1
                 html += "<td><img src=\"dr-\(entry.name)/\(name)\"></td>"
@@ -141,7 +145,7 @@ final class DrGalleryTests: XCTestCase {
         for entry in DrGallery.entries {
             for surface in LiveSurface.allCases {
                 for en in [false, true] {
-                    let v = DrGallery.framed(DrGallery.card(entry.make(en), surface: surface, stale: entry.stale), surface: surface, english: en, scheme: .dark, type: .large)
+                    let v = DrGallery.framed(DrGallery.card(entry.make(en), surface: surface, stale: entry.stale, ramadan: entry.ramadan), surface: surface, english: en, scheme: .dark, type: .large)
                     let data = try XCTUnwrap(DrGallery.png(v), "\(entry.name) \(surface.rawValue) \(en)")
                     XCTAssertGreaterThan(data.count, 400, "\(entry.name) \(surface.rawValue) \(en) is blank")
                 }

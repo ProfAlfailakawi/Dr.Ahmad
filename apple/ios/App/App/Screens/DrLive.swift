@@ -4,34 +4,41 @@ import os
 import ActivityKit
 #endif
 
-// MARK: - Live Activity (Lock Screen and Dynamic Island)
+// MARK: - Live Activity (Lock Screen and Dynamic Island): one card for what is being heard
 
-/// Starts, updates and ends the one Live Activity of the listening player, on the device (no push, no server, no App Group).
-/// It exists only while a recording is loaded and has not ended; it carries the episode's public title, the chapter and the
-/// progress, never speech. The rules of its life (one card per recording, a stale card is still live, a finished card is never
-/// ended twice) come from LiveActivityKit (`LiveReconcile`), shared with the other apps.
+/// Starts, updates and ends the one Live Activity of the app, on the device (no push, no server, no App Group).
+/// Three sources can feed it: a council recording played by the native player, an article read aloud and the radio (both played by the
+/// site's own player, reported through `DrWebAudio`). The calm charter decides (`DrAudioHub`): one card per person
+/// (`LivePriorityEngine`; the others are only the chip «و1 غيرها»), a hidden card stays hidden for that listening session and the
+/// third hide asks once, a finished item shows «انتهى» for a few minutes and goes, nothing shows a frozen number, and the card never
+/// makes a sound. The rules of its life (a stale card is still live, a finished card is never ended twice) come from
+/// LiveActivityKit (`LiveReconcile`).
 ///
-/// Honest limits of an on-device card: while the app is suspended nothing of ours runs, so a paused card is taken down when
-/// the app next runs (a launch, a return to the front, a button on the card) or by the system's own limit; until then it dims
-/// at the stale date instead of showing an old clock as if it were fresh.
+/// Honest limits of an on-device card: while the app is suspended nothing of ours runs, so a paused card is taken down when the
+/// app next runs (a launch, a return to the front, a button on the card) or by the system's own limit; until then it dims at the
+/// stale date instead of showing an old clock as if it were fresh.
 @MainActor
 final class DrLive {
     static let shared = DrLive()
 
     private let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "app", category: "LiveActivity")
-    /// The recording whose card the person swiped away: it stays away until another recording plays.
-    private var hidden: String?
+    private let calm = DrLiveCalm.shared
+    /// What each source says now. At most one per kind; a source that stops is removed.
+    private(set) var snapshots: [DrAudioKind: DrAudioSnapshot] = [:]
     private var watched: Set<String> = []
     private var endedByApp: Set<String> = []
-    private var abandonTimer: Task<Void, Never>?
-    private var lastState: DrListenState?
+    private var wakeTask: Task<Void, Never>?
+    private var sleepTask: Task<Void, Never>?
+    private var sleepChoice: DrSleepChoice = .off
+    private var sleepTimer = LiveSleepTimer()
+    private var lastSent: [String: DrListenState] = [:]
     private var started = false
 
     #if canImport(ActivityKit)
 
     /// Call once from `didFinishLaunching` (the app can also be launched in the background to run a button of the card).
     func start() {
-        DrLiveBridge.handler = { command in DrPlayer.shared.perform(command) }
+        DrLiveBridge.handler = { command in DrLive.shared.perform(command) }
         guard #available(iOS 16.2, *), !started else { return }
         started = true
         reconcile()
@@ -43,61 +50,247 @@ final class DrLive {
         Task { [weak self] in
             for await on in ActivityAuthorizationInfo().activityEnablementUpdates {
                 guard let self else { return }
-                if on { DrPlayer.shared.resyncLive() } else { self.end() }
+                if on { DrPlayer.shared.resyncLive() } else { self.endAllCards() }
             }
         }
         NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.reconcile() }
+            Task { @MainActor in self?.refresh() }
+        }
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+            Task { @MainActor in DrLiveCalm.shared.presentNext() }
         }
     }
 
-    /// Takes down what nobody is playing: a card left by a run that was killed, a duplicate, a paused card nobody came back to.
-    /// A live card of the recording that is playing is never touched. Needs no network.
-    func reconcile() {
-        guard #available(iOS 16.2, *) else { return }
-        if let s = lastState, s.isAbandoned() { end(); return }
-        let plan = LiveReconcile.plan(cards(), desired: DrPlayer.shared.current?.s)
-        for id in plan.end { endCard(id) }
-    }
+    // MARK: What the sources say
 
+    /// The council player's state (kept under the recording's slug, as before).
     func sync(_ state: DrListenState, episode: String) {
         guard #available(iOS 16.2, *) else { return }
-        guard state.isLive(), ActivityAuthorizationInfo().areActivitiesEnabled else { end(); return }
-        lastState = state
-        scheduleAbandon(state)
-        let content = ActivityContent(state: state, staleDate: state.staleDate)
-        // One live card per recording, and a stale one is still live: it is updated in place, never rebuilt.
-        let plan = LiveReconcile.plan(cards(), desired: episode)
-        for id in plan.end { endCard(id) }
-        if let id = plan.keep, let activity = Activity<DrLiveAttributes>.activities.first(where: { $0.id == id }) {
-            Task { await activity.update(content) }
+        guard state.isLive() else { drop(.listen); return }
+        var s = state
+        s.kind = DrAudioKind.listen.rawValue
+        put(.listen, key: DrAudioKind.listen.cardKey(id: episode), state: s)
+    }
+
+    /// A council recording ran to its end: the card says «انتهى» for a few minutes, then goes.
+    func finish(_ state: DrListenState, episode: String) {
+        guard #available(iOS 16.2, *) else { return }
+        var s = state
+        let now = Date()
+        s.kind = DrAudioKind.listen.rawValue
+        s.position = s.duration; s.playing = false; s.loading = false; s.hasNext = false
+        s.finishedAt = now; s.anchor = now
+        put(.listen, key: DrAudioKind.listen.cardKey(id: episode), state: s, now: now)
+    }
+
+    /// A different recording is about to load: the old card goes now, the new one starts when the sound runs.
+    func prepare(for episode: String) {
+        guard #available(iOS 16.2, *) else { return }
+        if let s = snapshots[.listen], s.key != DrAudioKind.listen.cardKey(id: episode) { drop(.listen) }
+    }
+
+    /// The council source is over (failed, closed): its snapshot goes.
+    func end() {
+        guard #available(iOS 16.2, *) else { return }
+        drop(.listen)
+    }
+
+    /// A message from the site's player (an article or the radio).
+    func web(_ event: DrWebAudioEvent, now: Date = Date()) {
+        guard #available(iOS 16.2, *) else { return }
+        let key = event.kind.cardKey(id: event.id)
+        switch event.op {
+        case .close: drop(event.kind)
+        case .end:
+            guard var s = snapshots[event.kind]?.state, snapshots[event.kind]?.key == key else { return }
+            s.position = s.duration; s.playing = false; s.loading = false
+            s.finishedAt = now; s.anchor = now
+            put(event.kind, key: key, state: s, now: now)
+        case .state:
+            // One player at a time: the page starting its sound pauses the native one.
+            if event.playing, !event.loading { pauseOthers(whenStarting: event.kind) }
+            put(event.kind, key: key, state: event.state(english: KitConfig.english, now: now), now: now)
+        }
+    }
+
+    @available(iOS 16.2, *)
+    private func put(_ kind: DrAudioKind, key: String, state: DrListenState, now: Date = Date()) {
+        if state.ticking, !ActivityAuthorizationInfo().areActivitiesEnabled { calm.noteWorthyMoment(activitiesEnabled: false) }
+        snapshots[kind] = DrAudioHub.merge(existing: snapshots[kind], kind: kind, key: key, state: state, now: now)
+        refresh(now: now)
+    }
+
+    private func drop(_ kind: DrAudioKind) {
+        guard snapshots.removeValue(forKey: kind) != nil else { return }
+        refresh()
+    }
+
+    /// Ends every card and forgets every source (the person's switch turned off).
+    func endAllCards() {
+        guard #available(iOS 16.2, *) else { return }
+        wakeTask?.cancel(); wakeTask = nil
+        snapshots.removeAll(); clearSleep()
+        for card in cards() where card.phase.isLive { endCard(card.id) }
+    }
+
+    // MARK: The decision, applied
+
+    /// Takes down what nobody is playing and shows the one card the charter picks. Needs no network.
+    func refresh(now: Date = Date()) {
+        guard #available(iOS 16.2, *) else { return }
+        let decision = DrAudioHub.decide(Array(snapshots.values), hide: calm.hide, settings: calm.settings, sleep: sleepTimer,
+                                         now: now, english: KitConfig.english)
+        for kind in decision.forget { snapshots[kind] = nil }
+        if snapshots.isEmpty { clearSleep() }
+        scheduleWake(now: now)
+        scheduleSleep(now: now)
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else {
+            // Switched off by the person: no card, and nothing in its place (no moment here is decisive, rules 10 and 11).
+            _ = DrAudioCalm.fallback(settings: calm.settings, cardVisible: false, kind: decision.primary?.kind ?? .listen, now: now)
+            for card in cards() where card.phase.isLive { endCard(card.id) }
             return
         }
-        // A pause, a seek or a wait for sound never starts a card by itself: only a recording that is playing does.
-        guard state.ticking else { return }
-        if hidden != nil, hidden != episode { hidden = nil }
-        guard !LiveHide.isHidden(key: episode, stored: hidden) else { return }
+        let plan = LiveReconcile.plan(cards(), desired: decision.primary?.key)
+        for id in plan.end { endCard(id) }
+        guard let primary = decision.primary, let content = decision.content, let life = decision.life else { return }
+        let existing = plan.keep.flatMap { id in Activity<DrLiveAttributes>.activities.first { $0.id == id } }
+        switch life {
+        case .dismissed:
+            if let existing { endCard(existing.id) }
+        case .lingering(let until):
+            // The final state stays a few minutes (never the full length again), then the system takes it away. A finished item never starts a card.
+            if let existing { finalize(existing, content, until: until) }
+        case .live, .stale:
+            let activityContent = ActivityContent(state: content, staleDate: content.staleDate)
+            if let existing {
+                guard lastSent[existing.id] != content else { return }
+                lastSent[existing.id] = content
+                // No alert configuration: an update of this card is always silent (no decisive moment, rule 3).
+                Task { await existing.update(activityContent) }
+                return
+            }
+            // A pause, a seek or a wait for sound never starts a card by itself: only an item that is playing does.
+            guard content.ticking else { return }
+            begin(primary, content, activityContent)
+        }
+    }
+
+    @available(iOS 16.2, *)
+    private func begin(_ primary: DrAudioSnapshot, _ content: DrListenState, _ activityContent: ActivityContent<DrListenState>) {
         do {
-            let activity = try Activity.request(attributes: DrLiveAttributes(episode: episode), content: content, pushType: nil)
+            let activity = try Activity.request(attributes: DrLiveAttributes(episode: primary.key), content: activityContent, pushType: nil)
+            lastSent[activity.id] = content
+            calm.record(.shown, kind: primary.kind)
             watch(activity)
         } catch {
             log.error("Live Activity request failed: \(String(describing: error), privacy: .public)")
         }
     }
 
-    /// A different recording is about to load: the old card goes now, the new one starts when the sound runs.
-    func prepare(for episode: String) {
-        guard #available(iOS 16.2, *) else { return }
-        for id in LiveReconcile.plan(cards(), desired: episode).end { endCard(id) }
+    @available(iOS 16.2, *)
+    private func finalize(_ activity: Activity<DrLiveAttributes>, _ content: DrListenState, until: Date) {
+        guard activity.activityState == .active || activity.activityState == .stale else { return }
+        endedByApp.insert(activity.id)
+        lastSent[activity.id] = nil
+        Task { await activity.end(ActivityContent(state: content, staleDate: nil), dismissalPolicy: .after(until)) }
     }
 
-    /// Ends every live card (a finished recording, a failed one, the person's switch turned off). A card that already ended
-    /// is left alone: it keeps the time it was given.
-    func end() {
-        guard #available(iOS 16.2, *) else { return }
-        abandonTimer?.cancel(); abandonTimer = nil
-        lastState = nil
-        for card in cards() where card.phase.isLive { endCard(card.id) }
+    // MARK: Time: when the card must be looked at again, and the sleep timer
+
+    /// The next moment a card's honesty needs the app: a final state leaves, a resting card is abandoned, a clock runs out.
+    private func scheduleWake(now: Date) {
+        wakeTask?.cancel(); wakeTask = nil
+        guard let at = DrAudioHub.nextWake(Array(snapshots.values), now: now) else { return }
+        wakeTask = Task { [weak self] in
+            do { try await Task.sleep(nanoseconds: UInt64(max(0.5, at.timeIntervalSinceNow) * 1_000_000_000)) } catch { return }
+            self?.refresh()
+        }
+    }
+
+    /// Steps the sleep timer one choice on (the button on the card): 15, 30, 60 minutes, the end of the item, off.
+    func cycleSleep(now: Date = Date()) {
+        // A timer only makes sense while something plays.
+        guard snapshots.values.contains(where: { $0.state.playing }) else { return }
+        sleepChoice = sleepChoice.next
+        sleepTimer = sleepChoice.timer(from: now)
+        refresh(now: now)
+    }
+
+    private func clearSleep() {
+        sleepTask?.cancel(); sleepTask = nil
+        sleepChoice = .off; sleepTimer = LiveSleepTimer()
+    }
+
+    private func scheduleSleep(now: Date) {
+        sleepTask?.cancel(); sleepTask = nil
+        // A timer that came due while the app slept, or that outlived the sound, is over: cleared, never fired on a fresh play.
+        let anyPlaying = snapshots.values.contains { $0.state.playing }
+        switch DrSleepRule.action(sleepTimer, anyPlaying: anyPlaying, now: now) {
+        case .clear: sleepChoice = .off; sleepTimer = LiveSleepTimer(); return
+        case .keep, .fire: break
+        }
+        var fire: Date?
+        switch sleepTimer.mode {
+        case .off: return
+        case .at(let date): fire = date
+        case .endOfItem:
+            // Pauses just before what is playing ends; nothing is scheduled while it rests (the next play schedules it).
+            if let s = DrAudioHub.primary(Array(snapshots.values), hide: calm.hide, settings: calm.settings, now: now), s.state.ticking {
+                fire = s.state.endDate.addingTimeInterval(-0.5)
+            }
+        }
+        guard let fire else { return }
+        sleepTask = Task { [weak self] in
+            do { try await Task.sleep(nanoseconds: UInt64(max(0, fire.timeIntervalSinceNow) * 1_000_000_000)) } catch { return }
+            self?.sleepFired()
+        }
+    }
+
+    /// The timer's time came: whatever is playing is paused (never spoken, never a sound), and the timer is off again.
+    private func sleepFired() {
+        let now = Date()
+        // Checked again at the moment: a timer that is no longer due (cleared, or a late wake) pauses nothing.
+        if case .at = sleepTimer.mode, DrSleepRule.action(sleepTimer, anyPlaying: true, now: now) == .clear { clearSleep(); refresh(); return }
+        for s in snapshots.values where s.state.playing { pause(s.kind) }
+        clearSleep()
+        refresh()
+    }
+
+    // MARK: The buttons
+
+    /// A button on the card: the player that is really playing gets it.
+    func perform(_ command: DrLiveCommand) {
+        guard let s = DrAudioHub.primary(Array(snapshots.values), hide: calm.hide, settings: calm.settings, now: Date()) else {
+            // The app was started only to run the button, or the item is gone: the card has nothing to control.
+            endAllCards(); return
+        }
+        calm.record(.tapped, kind: s.kind)
+        switch command {
+        case .sleep: cycleSleep()
+        case .toggle, .back, .forward, .next:
+            switch s.kind {
+            case .listen: DrPlayer.shared.perform(command)
+            case .article, .radio:
+                switch command {
+                case .toggle: DrWebAudio.shared.send(.toggle, to: s.kind)
+                case .back where s.kind == .article: DrWebAudio.shared.send(.back, to: s.kind)
+                case .forward where s.kind == .article: DrWebAudio.shared.send(.forward, to: s.kind)
+                default: break   // a live broadcast has no back, forward or next
+                }
+            }
+        }
+    }
+
+    /// One sound at a time, in both directions: whichever source starts, every other one rests.
+    func pauseOthers(whenStarting kind: DrAudioKind) {
+        for other in DrAudioExclusion.toPause(whenStarting: kind) { pause(other) }
+    }
+
+    private func pause(_ kind: DrAudioKind) {
+        switch kind {
+        case .listen: DrPlayer.shared.pauseForOtherSource()
+        case .article, .radio: DrWebAudio.shared.send(.pause, to: kind)
+        }
     }
 
     // MARK: Inside
@@ -122,22 +315,11 @@ final class DrLive {
     private func endCard(_ id: String) {
         guard let activity = Activity<DrLiveAttributes>.activities.first(where: { $0.id == id }) else { return }
         endedByApp.insert(id)
+        lastSent[id] = nil
         Task { await activity.end(nil, dismissalPolicy: .immediate) }
     }
 
-    /// A resting card (paused, or waiting for sound) is taken down after an hour if the app is still running then.
-    private func scheduleAbandon(_ state: DrListenState) {
-        abandonTimer?.cancel(); abandonTimer = nil
-        guard !state.ticking else { return }
-        let wait = max(0, state.abandonDate.timeIntervalSinceNow)
-        abandonTimer = Task { [weak self] in
-            do { try await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000)) } catch { return }
-            // The player stays where it was; pressing play on the screen starts a new card.
-            self?.end()
-        }
-    }
-
-    /// Watches one card so a swipe by the person is told from the app's own ending.
+    /// Watches one card so a swipe by the person is told from the app's own ending. A swipe hides that listening session (rule 6).
     @available(iOS 16.2, *)
     private func watch(_ activity: Activity<DrLiveAttributes>) {
         let id = activity.id, key = activity.attributes.episode
@@ -151,18 +333,29 @@ final class DrLive {
                     ended = true
                 case .dismissed:
                     // The system removing a card it had already ended is not a swipe.
-                    if !ended, !self.endedByApp.contains(id) { self.hidden = key }
-                    self.endedByApp.remove(id); self.watched.remove(id)
+                    if !ended, !self.endedByApp.contains(id), let s = self.snapshots.values.first(where: { $0.key == key }) {
+                        self.calm.hidden(eventKey: s.eventKey, kind: s.kind)
+                        self.refresh()
+                    }
+                    self.endedByApp.remove(id); self.watched.remove(id); self.lastSent[id] = nil
                 default: break
                 }
             }
         }
     }
+
+    /// Takes down what nobody is playing (launch, return to the front, a button with nothing behind it).
+    func reconcile() { refresh() }
     #else
     func start() {}
     func reconcile() {}
+    func refresh(now: Date = Date()) {}
     func sync(_ state: DrListenState, episode: String) {}
+    func finish(_ state: DrListenState, episode: String) {}
     func prepare(for episode: String) {}
     func end() {}
+    func endAllCards() {}
+    func web(_ event: DrWebAudioEvent, now: Date = Date()) {}
+    func perform(_ command: DrLiveCommand) {}
     #endif
 }

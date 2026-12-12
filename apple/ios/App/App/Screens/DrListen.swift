@@ -93,11 +93,12 @@ final class DrPlayer: ObservableObject {
                 self.isPlaying = false; self.position = 0
                 if let s = self.source { DrNative.shared.saveAudioPosition(s, seconds: 0) }
                 self.pushNowPlaying()
-                DrLive.shared.end()
+                self.finishLive()
             }
         }
         if let r = resumeAt, r > 0 { p.seek(to: CMTime(seconds: r, preferredTimescale: 600)) }
         p.play(); isPlaying = true
+        DrLive.shared.pauseOthers(whenStarting: .listen)
         setupRemote()
         observeInterruptions()
         pushNowPlaying()
@@ -132,6 +133,8 @@ final class DrPlayer: ObservableObject {
             if failed, let e = current { play(e, kuwaiti: kuwaiti, resumeAt: nil); return }
             if duration > 0, position >= duration - 0.5 { p.seek(to: .zero); position = 0 }
             p.play(); isPlaying = true
+            // One sound at a time: the page's reader and the radio rest when this recording resumes.
+            DrLive.shared.pauseOthers(whenStarting: .listen)
             // The card learns of it when the sound runs (`observeSound`), so it never says «playing» before it is.
             pushNowPlaying()
             return
@@ -182,6 +185,20 @@ final class DrPlayer: ObservableObject {
                                          duration: duration, position: position, playing: isPlaying, english: KitConfig.english,
                                          chapter: liveChapter, loading: isPlaying && !audible, hasNext: next != nil),
                            episode: e.s)
+    }
+
+    /// The recording ran to its end: the card says «انتهى» for a few minutes (never «0:00», never the full length again), then goes.
+    private func finishLive() {
+        guard let e = current, !failed, duration > 0 else { DrLive.shared.end(); return }
+        let state = DrListenState(title: DrListenState.shortTitle(e.q.isEmpty ? e.t : e.q), kuwaiti: kuwaiti, duration: duration,
+                                  position: duration, playing: false, english: KitConfig.english, chapter: "", loading: false, hasNext: false)
+        DrLive.shared.finish(state, episode: e.s)
+    }
+
+    /// Another source (the site's reader or the radio) started its sound, or the sleep timer fired: this player rests.
+    func pauseForOtherSource() {
+        guard isPlaying, let p = player else { return }
+        p.pause(); isPlaying = false; audible = false; saveNow(); pushNowPlaying(); syncLive()
     }
 
     /// The card is drawn again (the person switched Live Activities back on).
@@ -236,6 +253,7 @@ final class DrPlayer: ObservableObject {
         case .toggle: toggle()
         case .back: skip(-DrLiveCommand.step)
         case .forward: skip(DrLiveCommand.step)
+        case .sleep: DrLive.shared.cycleSleep()
         case .next:
             guard let e = current, let next = DrEpisodeQueue.next(after: e.s, in: DrNative.shared.cachedSnapshot.listen, kuwaiti: kuwaiti) else { return }
             UserDefaults.standard.set(next.s, forKey: "dr.listen.last")
@@ -381,6 +399,8 @@ struct ListenScreen: View {
                     }
                 }
             }
+            // The one entry to the listening-card settings: at the end of the list, and not while a search or a filter is on.
+            if query.isEmpty && category == nil { DrLiveSettingsRow() }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)

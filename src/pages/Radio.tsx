@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import schedule from '../data/radio-schedule.json'
+import { closeMessage, nativeAudioAvailable, postNativeAudio, radioMessage, registerNativeAudioCommands } from '../lib/native-audio-card'
 import kuwaitiSchedule from '../data/radio-schedule-kw.json'
 import { versionedAudioUrl } from '../components/extras'
 import { useSeo } from '../components/seo'
@@ -275,6 +276,32 @@ export default function Radio() {
     })
   }, [pos.item.title, variant])
 
+  /* بطاقة الإذاعة في تطبيقي آبل: تُعلَن عند التشغيل والإيقاف وتبدّل الحلقة. البثّ متزامن بالساعة فلا موضع يُرسَل كل ثانية. */
+  const toggleRef = useRef<() => void>(() => {})
+  const playingRef = useRef(false)
+  playingRef.current = playing
+  const radioPosted = useRef(false)
+  useEffect(() => {
+    if (!nativeAudioAvailable()) return
+    // An open page that is not playing says nothing (no paused card on mount).
+    if (!playing && !radioPosted.current) return
+    radioPosted.current = true
+    const nx = items[(pos.idx + 1) % items.length]
+    postNativeAudio(radioMessage(
+      { title: pos.item.title, duration: pos.item.dur, into: pos.into, playing, kuwaiti: variant === 'kuwaiti' },
+      { title: nx.title, inSeconds: Math.max(0, pos.item.dur - pos.into) },
+    ))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing, pos.item.slug, variant])
+  useEffect(() => {
+    if (!nativeAudioAvailable()) return
+    const off = registerNativeAudioCommands('radio', {
+      toggle: () => toggleRef.current(),
+      pause: () => { if (playingRef.current) toggleRef.current() },
+    })
+    return () => { off(); postNativeAudio(closeMessage('radio', 'radio')) }
+  }, [])
+
   const toggle = () => {
     const audio = audioRef.current
     if (!audio) return
@@ -294,6 +321,8 @@ export default function Radio() {
       audio.play().catch(() => { setPlaying(false); setHint('تعذّر التشغيل — جرّب مرة أخرى') })
     }
   }
+
+  toggleRef.current = toggle
 
   const ticks = useMemo(() => utterances.map((u, i) => {
     const height = Math.max(22, Math.min(100, ((u.e - u.s) / 9) * 100))

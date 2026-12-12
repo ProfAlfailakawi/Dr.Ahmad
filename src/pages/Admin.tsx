@@ -529,13 +529,12 @@ async function showAdminInboxNotification(title: string, body: string, tag: stri
 }
 
 async function showIncomingMessageNotification(message: Message) {
-  const body = [message.name, message.topic].filter(Boolean).join(' — ') || 'افتح لوحة التحكم لقراءتها.'
-  await showAdminInboxNotification('رسالة جديدة وصلت إلى الموقع', body, `site-message-${message.id}`)
+  /* خصوصية: كلمات فقط، بلا اسم أو موضوع؛ التفاصيل في الصندوق بعد الفتح. */
+  await showAdminInboxNotification('رسالة جديدة في الموقع', 'افتح لوحة التحكم', `site-message-${message.id}`)
 }
 
 async function showNewSubscriberNotification(subscriber: Subscriber) {
-  const body = subscriber.email ? `${subscriber.email} اشترك في النشرة البريدية.` : 'يوجد مشترك جديد في النشرة البريدية.'
-  await showAdminInboxNotification('مشترك جديد في النشرة', body, `newsletter-subscriber-${subscriber.id}`)
+  await showAdminInboxNotification('مشترك جديد في النشرة', 'افتح لوحة التحكم', `newsletter-subscriber-${subscriber.id}`)
 }
 
 function useAdminInboxNotifications() {

@@ -37,3 +37,15 @@
 - أي شاشةٍ جديدة تُسجَّل مرةً واحدة في `admin-navigation.ts` ثم تُضاف إلى خريطة
   العرض في `Admin.tsx`.
 - القياس لا يعطّل العمل أبداً: فشل التسجيل يُبتلع صامتاً.
+
+## Notification privacy
+
+Pushes to the owner's phone and browser (APNs, FCM data messages shown by `public/sw.js`, and the in-panel local notification in `src/pages/Admin.tsx`) carry words only. No sender name, topic, message text or email appears in any push; the full detail stays in the admin inbox behind login. Sources: `src/server/admin-communications.mjs` (`SITE_MESSAGE_PUSH`, `NEW_SUBSCRIBER_PUSH`). Test: `npm run test:admin-push-privacy`.
+
+| Event | Title | Body | Route / tag (unchanged) |
+|---|---|---|---|
+| New site message | رسالة جديدة في الموقع | افتح لوحة التحكم | `/admin?tab=inbox`, `site-message-<id>` |
+| New newsletter subscriber | مشترك جديد في النشرة | افتح لوحة التحكم | `/admin?tab=inbox`, `newsletter-subscriber-<hash>` |
+| Test push (PUT /api/admin/push) | اختبار الإشعارات ✓ | fixed text, no data | `admin-push-test` |
+
+Owner emails (Resend) are not push and were not changed.

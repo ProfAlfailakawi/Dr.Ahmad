@@ -204,7 +204,10 @@ public final class AudioMediaService extends Service {
             sleepStop = () -> dispatch("pause", source);
             handler.postDelayed(sleepStop, delay);
         }
-        NotificationManagerCompat.from(this).notify(NOTIFICATION_ID, buildNotification());
+        if (Build.VERSION.SDK_INT < 33 || checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            NotificationManagerCompat.from(this).notify(NOTIFICATION_ID, buildNotification());
+        }
     }
 
     private String sleepLabel() {

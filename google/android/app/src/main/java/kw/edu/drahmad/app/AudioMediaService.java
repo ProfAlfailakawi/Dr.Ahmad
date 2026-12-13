@@ -153,7 +153,11 @@ public final class AudioMediaService extends Service {
     }
 
     private Notification buildNotification() {
-        Notification.Builder builder = new Notification.Builder(this, CHANNEL)
+        Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
+        Notification.Builder publicVersion = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
+        builder
                 .setSmallIcon(R.drawable.ic_stat_audio)
                 .setContentTitle(english ? "Audio playback" : "تشغيل الصوت")
                 .setContentText(sleepLabel())
@@ -162,7 +166,7 @@ public final class AudioMediaService extends Service {
                 .setOngoing(playing)
                 .setOnlyAlertOnce(true)
                 .setShowWhen(false)
-                .setPublicVersion(new Notification.Builder(this, CHANNEL)
+                .setPublicVersion(publicVersion
                         .setSmallIcon(R.drawable.ic_stat_audio)
                         .setContentTitle(english ? "You have an update" : "لديك تحديث")
                         .setContentText(english ? "Audio playback" : "تشغيل الصوت")

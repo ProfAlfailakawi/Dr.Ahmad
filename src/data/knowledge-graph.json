@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "builtAt": "2026-12-06T08:53:15.874Z",
+  "builtAt": "2026-12-13T14:27:40.404Z",
   "nodes": [
     {
       "id": "article:success-that-does-not-bring-joy-to-its-ownerarabic",
@@ -22991,8 +22991,8 @@
         "وتدريب",
         "الدكتور",
         "احمد",
-        "احسين",
-        "الفليتشاول",
+        "حسين",
+        "الفيلكاوي",
         "الله",
         "بالخير",
         "حياك",
@@ -23125,7 +23125,8 @@
         "اليوم",
         "الدكتور",
         "احمد",
-        "الفلكاوي",
+        "حسين",
+        "الفيلكاوي",
         "التربيه",
         "الاساسيه",
         "وايضا",
@@ -23249,8 +23250,7 @@
         "بينهم",
         "حتي",
         "امريكا",
-        "يقولوا",
-        "لنا"
+        "يقولوا"
       ]
     },
     {
@@ -23435,7 +23435,8 @@
         "نلتقي",
         "الدكتور",
         "احمد",
-        "الفيلشاوي",
+        "حسين",
+        "الفيلكاوي",
         "استاذ",
         "بكليه",
         "التربيه",
@@ -23551,8 +23552,7 @@
         "اربع",
         "ركعات",
         "حفظها",
-        "مره",
-        "ثانيه"
+        "مره"
       ]
     },
     {
@@ -24023,7 +24023,8 @@
         "وياكم",
         "الدكتور",
         "احمد",
-        "الفيشاوي",
+        "حسين",
+        "الفيلكاوي",
         "استاذ",
         "تكنولوجيا",
         "التعليم",
@@ -24155,8 +24156,7 @@
         "كنا",
         "نتلانقش",
         "وهو",
-        "كان",
-        "جنسيته"
+        "كان"
       ]
     },
     {
@@ -24640,7 +24640,8 @@
         "دوره",
         "دكتور",
         "احمد",
-        "الفيلتشاوي",
+        "حسين",
+        "الفيلكاوي",
         "يليت",
         "شيء",
         "الاغلب",
@@ -24759,8 +24760,7 @@
         "داعات",
         "كليه",
         "التربيه",
-        "البدايه",
-        "اشكر"
+        "البدايه"
       ]
     },
     {
@@ -25645,7 +25645,7 @@
         "باستضافه",
         "احمد",
         "حسين",
-        "الفيليتشاوي",
+        "الفيلكاوي",
         "عضوها",
         "التدريس",
         "كليه",
@@ -25683,8 +25683,6 @@
         "ونشرب",
         "طال",
         "عمرك",
-        "احسين",
-        "رجاوي",
         "مثل",
         "تعرف",
         "الان",
@@ -25763,7 +25761,9 @@
         "الاولاين",
         "اصبح",
         "شيء",
-        "ابسط"
+        "ابسط",
+        "مما",
+        "يتصورون"
       ]
     },
     {
@@ -25780,7 +25780,7 @@
         "دكتور",
         "احمد",
         "حسين",
-        "فلشاوي",
+        "الفيلكاوي",
         "استاد",
         "تكنولوجيا",
         "التعليم",
@@ -83116,6 +83116,15 @@
       ]
     },
     {
+      "from": "media:media-MdMDpX9jwTU",
+      "to": "media:media-x_nNolE8DuM",
+      "score": 124,
+      "reasons": [
+        "تقاطع مباشر في العنوان",
+        "محور معرفي مشترك"
+      ]
+    },
+    {
       "from": "audio:the-homeland-is-not-a-point-of-view-in-times-of-crisisarabic:fahed",
       "to": "audio:the-homeland-is-not-a-point-of-view-in-times-of-crisisarabic:dialogue",
       "score": 124,
@@ -83578,15 +83587,6 @@
       "from": "audio:qabas-201611-003:files",
       "to": "audio:qabas-201611-003:dialogue",
       "score": 124,
-      "reasons": [
-        "تقاطع مباشر في العنوان",
-        "محور معرفي مشترك"
-      ]
-    },
-    {
-      "from": "media:media-MdMDpX9jwTU",
-      "to": "media:media-x_nNolE8DuM",
-      "score": 122,
       "reasons": [
         "تقاطع مباشر في العنوان",
         "محور معرفي مشترك"
@@ -108894,6 +108894,15 @@
       ]
     },
     {
+      "from": "media:media-MdMDpX9jwTU",
+      "to": "media:media-ydhZ9IcGaVc",
+      "score": 82,
+      "reasons": [
+        "تقاطع مباشر في العنوان",
+        "محور معرفي مشترك"
+      ]
+    },
+    {
       "from": "audio:laughing-while-burning-2:fahed",
       "to": "audio:laughing-while-burning-2:noura",
       "score": 82,
@@ -110415,6 +110424,24 @@
       ]
     },
     {
+      "from": "media:radio-tarbawyah-14",
+      "to": "media:radio-idaa",
+      "score": 79,
+      "reasons": [
+        "تقاطع مباشر في العنوان",
+        "محور معرفي مشترك"
+      ]
+    },
+    {
+      "from": "media:radio-idaa",
+      "to": "media:radio-tarbawyah-14",
+      "score": 79,
+      "reasons": [
+        "تقاطع مباشر في العنوان",
+        "محور معرفي مشترك"
+      ]
+    },
+    {
       "from": "book:digital-education",
       "to": "book:kids-tech",
       "score": 78,
@@ -110849,24 +110876,6 @@
       "from": "audio:qabas-201807-001:files",
       "to": "audio:qabas-201807-001:dialogue",
       "score": 78,
-      "reasons": [
-        "تقاطع مباشر في العنوان",
-        "محور معرفي مشترك"
-      ]
-    },
-    {
-      "from": "media:radio-tarbawyah-14",
-      "to": "media:radio-idaa",
-      "score": 77,
-      "reasons": [
-        "تقاطع مباشر في العنوان",
-        "محور معرفي مشترك"
-      ]
-    },
-    {
-      "from": "media:radio-idaa",
-      "to": "media:radio-tarbawyah-14",
-      "score": 77,
       "reasons": [
         "تقاطع مباشر في العنوان",
         "محور معرفي مشترك"
@@ -114187,6 +114196,24 @@
       ]
     },
     {
+      "from": "media:media-ydhZ9IcGaVc",
+      "to": "media:media-x_nNolE8DuM",
+      "score": 68,
+      "reasons": [
+        "تقاطع مباشر في العنوان",
+        "محور معرفي مشترك"
+      ]
+    },
+    {
+      "from": "media:media-x_nNolE8DuM",
+      "to": "media:media-ydhZ9IcGaVc",
+      "score": 68,
+      "reasons": [
+        "تقاطع مباشر في العنوان",
+        "محور معرفي مشترك"
+      ]
+    },
+    {
       "from": "paper:faculty-members-degree-of-awareness-of-augmented-reality-concept-in-the-college-of-basic-education-public-authority-for-applied-education-and-training-in-kuwait-2",
       "to": "paper:multimedia-higher-education",
       "score": 68,
@@ -114688,6 +114715,15 @@
       ]
     },
     {
+      "from": "media:media-ydhZ9IcGaVc",
+      "to": "media:radio-tarbawyah-14",
+      "score": 67,
+      "reasons": [
+        "تقاطع مباشر في العنوان",
+        "محور معرفي مشترك"
+      ]
+    },
+    {
       "from": "podcast:qabas-201709-002",
       "to": "article:qabas-201709-002",
       "score": 67,
@@ -115134,8 +115170,8 @@
       ]
     },
     {
-      "from": "media:media-ydhZ9IcGaVc",
-      "to": "media:radio-tarbawyah-14",
+      "from": "media:radio-tarbawyah-14",
+      "to": "media:media-ydhZ9IcGaVc",
       "score": 66,
       "reasons": [
         "تقاطع مباشر في العنوان",
@@ -115950,15 +115986,6 @@
       ]
     },
     {
-      "from": "media:radio-tarbawyah-14",
-      "to": "media:media-ydhZ9IcGaVc",
-      "score": 65,
-      "reasons": [
-        "تقاطع مباشر في العنوان",
-        "محور معرفي مشترك"
-      ]
-    },
-    {
       "from": "podcast:qabas-201806-001",
       "to": "audio:the-teacher-what-do-you-know-about-the-teacher:fahed",
       "score": 65,
@@ -116051,24 +116078,6 @@
         "تقاطع مباشر في العنوان",
         "محور معرفي مشترك",
         "امتداد بين نوعين من المحتوى"
-      ]
-    },
-    {
-      "from": "media:media-ydhZ9IcGaVc",
-      "to": "media:media-x_nNolE8DuM",
-      "score": 64,
-      "reasons": [
-        "تقاطع مباشر في العنوان",
-        "محور معرفي مشترك"
-      ]
-    },
-    {
-      "from": "media:media-x_nNolE8DuM",
-      "to": "media:media-ydhZ9IcGaVc",
-      "score": 64,
-      "reasons": [
-        "تقاطع مباشر في العنوان",
-        "محور معرفي مشترك"
       ]
     },
     {
@@ -117442,6 +117451,14 @@
       ]
     },
     {
+      "from": "media:archive-dns9bbg-yd4",
+      "to": "media:radio-tarbawyah-14",
+      "score": 60,
+      "reasons": [
+        "محور معرفي مشترك"
+      ]
+    },
+    {
       "from": "media:archive-ruazvrh7elm",
       "to": "media:archive-z-zrwzwcrg4",
       "score": 60,
@@ -118523,14 +118540,6 @@
       ]
     },
     {
-      "from": "media:archive-dns9bbg-yd4",
-      "to": "media:radio-tarbawyah-14",
-      "score": 56,
-      "reasons": [
-        "محور معرفي مشترك"
-      ]
-    },
-    {
       "from": "podcast:qabas-201612-002",
       "to": "audio:qabas-201612-002:fahed",
       "score": 56,
@@ -119353,6 +119362,14 @@
       ]
     },
     {
+      "from": "media:archive-dns9bbg-yd4",
+      "to": "media:radio-idaa",
+      "score": 54,
+      "reasons": [
+        "محور معرفي مشترك"
+      ]
+    },
+    {
       "from": "media:archive-z-zrwzwcrg4",
       "to": "media:archive-thcsmalrpju",
       "score": 54,
@@ -119367,6 +119384,14 @@
       "score": 54,
       "reasons": [
         "تقاطع مباشر في العنوان",
+        "محور معرفي مشترك"
+      ]
+    },
+    {
+      "from": "media:radio-idaa",
+      "to": "media:archive-hajw1amlnjs",
+      "score": 54,
+      "reasons": [
         "محور معرفي مشترك"
       ]
     },
@@ -121263,22 +121288,6 @@
       "score": 50,
       "reasons": [
         "تقاطع مباشر في العنوان",
-        "محور معرفي مشترك"
-      ]
-    },
-    {
-      "from": "media:archive-dns9bbg-yd4",
-      "to": "media:radio-idaa",
-      "score": 50,
-      "reasons": [
-        "محور معرفي مشترك"
-      ]
-    },
-    {
-      "from": "media:radio-idaa",
-      "to": "media:archive-hajw1amlnjs",
-      "score": 50,
-      "reasons": [
         "محور معرفي مشترك"
       ]
     },
@@ -129125,19 +129134,21 @@
       ]
     },
     {
+      "from": "concept:book-disabled-technology",
+      "to": "book:handy-tech",
+      "score": 39,
+      "reasons": [
+        "تقاطع مباشر في العنوان",
+        "صلة بمفهوم من قاموس د. أحمد",
+        "محور معرفي مشترك",
+        "امتداد بين نوعين من المحتوى"
+      ]
+    },
+    {
       "from": "article:excellent-in-grades-lost-in-decision",
       "to": "article:dr-jasem-malik-the-lesson-that-never-ends-2",
       "score": 38,
       "reasons": [
-        "محور معرفي مشترك"
-      ]
-    },
-    {
-      "from": "article:a-certificate-of-excellence-for-a-lifeless-doll-2",
-      "to": "article:coming-soon-a-certificate-without-a-mind-2",
-      "score": 38,
-      "reasons": [
-        "تقاطع مباشر في العنوان",
         "محور معرفي مشترك"
       ]
     },
@@ -129195,6 +129206,14 @@
       ]
     },
     {
+      "from": "media:media-x_nNolE8DuM",
+      "to": "media:radio-idaa",
+      "score": 38,
+      "reasons": [
+        "محور معرفي مشترك"
+      ]
+    },
+    {
       "from": "media:media--6BvLvZqTik",
       "to": "media:media-ydhZ9IcGaVc",
       "score": 38,
@@ -129236,11 +129255,27 @@
       ]
     },
     {
+      "from": "media:archive-hajw1amlnjs",
+      "to": "media:radio-tarbawyah-14",
+      "score": 38,
+      "reasons": [
+        "محور معرفي مشترك"
+      ]
+    },
+    {
       "from": "media:archive-z27vfv1mzo4",
       "to": "media:archive-c0z4t1mwyac",
       "score": 38,
       "reasons": [
         "تقاطع مباشر في العنوان",
+        "محور معرفي مشترك"
+      ]
+    },
+    {
+      "from": "media:radio-idaa",
+      "to": "media:media-x_nNolE8DuM",
+      "score": 38,
+      "reasons": [
         "محور معرفي مشترك"
       ]
     },
@@ -131114,17 +131149,6 @@
         "تقاطع مباشر في العنوان",
         "صلة بمفهوم من قاموس د. أحمد",
         "محور معرفي مشترك"
-      ]
-    },
-    {
-      "from": "concept:book-disabled-technology",
-      "to": "book:handy-tech",
-      "score": 37,
-      "reasons": [
-        "تقاطع مباشر في العنوان",
-        "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك",
-        "امتداد بين نوعين من المحتوى"
       ]
     },
     {
@@ -133940,26 +133964,6 @@
       ]
     },
     {
-      "from": "concept:book-educational-technology-encyclopedia",
-      "to": "concept:book-disabled-technology",
-      "score": 35,
-      "reasons": [
-        "تقاطع مباشر في العنوان",
-        "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك"
-      ]
-    },
-    {
-      "from": "concept:book-educational-technology-encyclopedia",
-      "to": "concept:book-teaching-technology",
-      "score": 35,
-      "reasons": [
-        "تقاطع مباشر في العنوان",
-        "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك"
-      ]
-    },
-    {
       "from": "concept:book-disabled-technology",
       "to": "concept:book-educational-technology-encyclopedia",
       "score": 35,
@@ -134139,30 +134143,6 @@
       "score": 34,
       "reasons": [
         "تقاطع مباشر في العنوان",
-        "محور معرفي مشترك"
-      ]
-    },
-    {
-      "from": "media:media-x_nNolE8DuM",
-      "to": "media:radio-idaa",
-      "score": 34,
-      "reasons": [
-        "محور معرفي مشترك"
-      ]
-    },
-    {
-      "from": "media:archive-hajw1amlnjs",
-      "to": "media:radio-tarbawyah-14",
-      "score": 34,
-      "reasons": [
-        "محور معرفي مشترك"
-      ]
-    },
-    {
-      "from": "media:radio-idaa",
-      "to": "media:media-x_nNolE8DuM",
-      "score": 34,
-      "reasons": [
         "محور معرفي مشترك"
       ]
     },
@@ -135354,6 +135334,26 @@
     {
       "from": "concept:digital-footprint",
       "to": "concept:digital-identity",
+      "score": 34,
+      "reasons": [
+        "تقاطع مباشر في العنوان",
+        "صلة بمفهوم من قاموس د. أحمد",
+        "محور معرفي مشترك"
+      ]
+    },
+    {
+      "from": "concept:book-educational-technology-encyclopedia",
+      "to": "concept:book-disabled-technology",
+      "score": 34,
+      "reasons": [
+        "تقاطع مباشر في العنوان",
+        "صلة بمفهوم من قاموس د. أحمد",
+        "محور معرفي مشترك"
+      ]
+    },
+    {
+      "from": "concept:book-educational-technology-encyclopedia",
+      "to": "concept:book-teaching-technology",
       "score": 34,
       "reasons": [
         "تقاطع مباشر في العنوان",
@@ -138858,16 +138858,6 @@
       ]
     },
     {
-      "from": "concept:book-educational-technology-encyclopedia",
-      "to": "concept:book-child-technology",
-      "score": 32,
-      "reasons": [
-        "تقاطع مباشر في العنوان",
-        "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك"
-      ]
-    },
-    {
       "from": "concept:book-century-learning",
       "to": "book:digital-education",
       "score": 32,
@@ -138883,6 +138873,16 @@
       "to": "concept:book-gaming-world",
       "score": 32,
       "reasons": [
+        "صلة بمفهوم من قاموس د. أحمد",
+        "محور معرفي مشترك"
+      ]
+    },
+    {
+      "from": "concept:book-disabled-technology",
+      "to": "concept:assistive-technology",
+      "score": 32,
+      "reasons": [
+        "تقاطع مباشر في العنوان",
         "صلة بمفهوم من قاموس د. أحمد",
         "محور معرفي مشترك"
       ]
@@ -141081,13 +141081,12 @@
     },
     {
       "from": "concept:book-educational-technology-encyclopedia",
-      "to": "media:media-UsO9ju--z2M",
+      "to": "concept:book-child-technology",
       "score": 31,
       "reasons": [
         "تقاطع مباشر في العنوان",
         "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك",
-        "امتداد بين نوعين من المحتوى"
+        "محور معرفي مشترك"
       ]
     },
     {
@@ -141095,16 +141094,6 @@
       "to": "concept:book-century-learning",
       "score": 31,
       "reasons": [
-        "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك"
-      ]
-    },
-    {
-      "from": "concept:book-disabled-technology",
-      "to": "concept:assistive-technology",
-      "score": 31,
-      "reasons": [
-        "تقاطع مباشر في العنوان",
         "صلة بمفهوم من قاموس د. أحمد",
         "محور معرفي مشترك"
       ]
@@ -143230,8 +143219,30 @@
       ]
     },
     {
+      "from": "concept:book-smart-schools",
+      "to": "book:smart-school",
+      "score": 30,
+      "reasons": [
+        "تقاطع مباشر في العنوان",
+        "صلة بمفهوم من قاموس د. أحمد",
+        "محور معرفي مشترك",
+        "امتداد بين نوعين من المحتوى"
+      ]
+    },
+    {
       "from": "concept:book-teaching-technology",
       "to": "book:handy-tech",
+      "score": 30,
+      "reasons": [
+        "تقاطع مباشر في العنوان",
+        "صلة بمفهوم من قاموس د. أحمد",
+        "محور معرفي مشترك",
+        "امتداد بين نوعين من المحتوى"
+      ]
+    },
+    {
+      "from": "concept:e-attendance-project",
+      "to": "media:media-ydhZ9IcGaVc",
       "score": 30,
       "reasons": [
         "تقاطع مباشر في العنوان",
@@ -145139,17 +145150,6 @@
       ]
     },
     {
-      "from": "concept:book-smart-schools",
-      "to": "book:smart-school",
-      "score": 29,
-      "reasons": [
-        "تقاطع مباشر في العنوان",
-        "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك",
-        "امتداد بين نوعين من المحتوى"
-      ]
-    },
-    {
       "from": "concept:book-virtual-world",
       "to": "concept:book-century-learning",
       "score": 29,
@@ -146985,6 +146985,17 @@
         "تقاطع مباشر في العنوان",
         "صلة بمفهوم من قاموس د. أحمد",
         "محور معرفي مشترك"
+      ]
+    },
+    {
+      "from": "concept:book-educational-technology-encyclopedia",
+      "to": "media:media-ydhZ9IcGaVc",
+      "score": 28,
+      "reasons": [
+        "تقاطع مباشر في العنوان",
+        "صلة بمفهوم من قاموس د. أحمد",
+        "محور معرفي مشترك",
+        "امتداد بين نوعين من المحتوى"
       ]
     },
     {
@@ -151338,6 +151349,17 @@
       ]
     },
     {
+      "from": "concept:book-educational-technology-encyclopedia",
+      "to": "book:handy-tech",
+      "score": 26,
+      "reasons": [
+        "تقاطع مباشر في العنوان",
+        "صلة بمفهوم من قاموس د. أحمد",
+        "محور معرفي مشترك",
+        "امتداد بين نوعين من المحتوى"
+      ]
+    },
+    {
       "from": "concept:book-gaming-world",
       "to": "book:gamification",
       "score": 26,
@@ -151406,6 +151428,17 @@
     {
       "from": "concept:e-attendance-project",
       "to": "media:media-UsO9ju--z2M",
+      "score": 26,
+      "reasons": [
+        "تقاطع مباشر في العنوان",
+        "صلة بمفهوم من قاموس د. أحمد",
+        "محور معرفي مشترك",
+        "امتداد بين نوعين من المحتوى"
+      ]
+    },
+    {
+      "from": "concept:e-attendance-project",
+      "to": "media:media-x_nNolE8DuM",
       "score": 26,
       "reasons": [
         "تقاطع مباشر في العنوان",
@@ -154144,17 +154177,6 @@
       ]
     },
     {
-      "from": "concept:book-educational-technology-encyclopedia",
-      "to": "book:handy-tech",
-      "score": 25,
-      "reasons": [
-        "تقاطع مباشر في العنوان",
-        "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك",
-        "امتداد بين نوعين من المحتوى"
-      ]
-    },
-    {
       "from": "concept:book-century-learning",
       "to": "concept:future-schools-2030",
       "score": 25,
@@ -154624,6 +154646,14 @@
     {
       "from": "article:qabas-201612-003",
       "to": "article:qabas-201808-001",
+      "score": 24,
+      "reasons": [
+        "محور معرفي مشترك"
+      ]
+    },
+    {
+      "from": "media:media-MdMDpX9jwTU",
+      "to": "media:archive-z27vfv1mzo4",
       "score": 24,
       "reasons": [
         "محور معرفي مشترك"
@@ -156800,6 +156830,36 @@
         "تقاطع مباشر في العنوان",
         "صلة بمفهوم من قاموس د. أحمد",
         "محور معرفي مشترك"
+      ]
+    },
+    {
+      "from": "concept:dr-ahmad-profile",
+      "to": "media:media-ydhZ9IcGaVc",
+      "score": 24,
+      "reasons": [
+        "صلة بمفهوم من قاموس د. أحمد",
+        "محور معرفي مشترك",
+        "امتداد بين نوعين من المحتوى"
+      ]
+    },
+    {
+      "from": "concept:dr-ahmad-profile",
+      "to": "media:media-x_nNolE8DuM",
+      "score": 24,
+      "reasons": [
+        "صلة بمفهوم من قاموس د. أحمد",
+        "محور معرفي مشترك",
+        "امتداد بين نوعين من المحتوى"
+      ]
+    },
+    {
+      "from": "concept:dr-ahmad-profile",
+      "to": "media:archive-dns9bbg-yd4",
+      "score": 24,
+      "reasons": [
+        "صلة بمفهوم من قاموس د. أحمد",
+        "محور معرفي مشترك",
+        "امتداد بين نوعين من المحتوى"
       ]
     },
     {
@@ -159891,51 +159951,6 @@
       ]
     },
     {
-      "from": "concept:book-educational-technology-encyclopedia",
-      "to": "concept:book-century-learning",
-      "score": 23,
-      "reasons": [
-        "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك"
-      ]
-    },
-    {
-      "from": "concept:book-educational-technology-encyclopedia",
-      "to": "concept:book-gaming-world",
-      "score": 23,
-      "reasons": [
-        "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك"
-      ]
-    },
-    {
-      "from": "concept:book-educational-technology-encyclopedia",
-      "to": "concept:book-ai-big-data",
-      "score": 23,
-      "reasons": [
-        "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك"
-      ]
-    },
-    {
-      "from": "concept:book-educational-technology-encyclopedia",
-      "to": "concept:book-smart-schools",
-      "score": 23,
-      "reasons": [
-        "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك"
-      ]
-    },
-    {
-      "from": "concept:book-educational-technology-encyclopedia",
-      "to": "concept:book-virtual-world",
-      "score": 23,
-      "reasons": [
-        "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك"
-      ]
-    },
-    {
       "from": "concept:book-disabled-technology",
       "to": "concept:book-century-learning",
       "score": 23,
@@ -162798,6 +162813,61 @@
       ]
     },
     {
+      "from": "concept:book-educational-technology-encyclopedia",
+      "to": "book:teaching",
+      "score": 22,
+      "reasons": [
+        "تقاطع مباشر في العنوان",
+        "صلة بمفهوم من قاموس د. أحمد",
+        "امتداد بين نوعين من المحتوى"
+      ]
+    },
+    {
+      "from": "concept:book-educational-technology-encyclopedia",
+      "to": "concept:book-century-learning",
+      "score": 22,
+      "reasons": [
+        "صلة بمفهوم من قاموس د. أحمد",
+        "محور معرفي مشترك"
+      ]
+    },
+    {
+      "from": "concept:book-educational-technology-encyclopedia",
+      "to": "concept:book-gaming-world",
+      "score": 22,
+      "reasons": [
+        "صلة بمفهوم من قاموس د. أحمد",
+        "محور معرفي مشترك"
+      ]
+    },
+    {
+      "from": "concept:book-educational-technology-encyclopedia",
+      "to": "concept:book-ai-big-data",
+      "score": 22,
+      "reasons": [
+        "صلة بمفهوم من قاموس د. أحمد",
+        "محور معرفي مشترك"
+      ]
+    },
+    {
+      "from": "concept:book-educational-technology-encyclopedia",
+      "to": "concept:book-smart-schools",
+      "score": 22,
+      "reasons": [
+        "صلة بمفهوم من قاموس د. أحمد",
+        "محور معرفي مشترك"
+      ]
+    },
+    {
+      "from": "concept:book-educational-technology-encyclopedia",
+      "to": "concept:book-virtual-world",
+      "score": 22,
+      "reasons": [
+        "صلة بمفهوم من قاموس د. أحمد",
+        "محور معرفي مشترك"
+      ]
+    },
+    {
       "from": "concept:book-century-learning",
       "to": "concept:book-educational-technology-encyclopedia",
       "score": 22,
@@ -162858,17 +162928,6 @@
       "reasons": [
         "صلة بمفهوم من قاموس د. أحمد",
         "محور معرفي مشترك"
-      ]
-    },
-    {
-      "from": "concept:e-attendance-project",
-      "to": "media:media-ydhZ9IcGaVc",
-      "score": 22,
-      "reasons": [
-        "تقاطع مباشر في العنوان",
-        "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك",
-        "امتداد بين نوعين من المحتوى"
       ]
     },
     {
@@ -164653,6 +164712,26 @@
         "تقاطع مباشر في العنوان",
         "صلة بمفهوم من قاموس د. أحمد",
         "محور معرفي مشترك"
+      ]
+    },
+    {
+      "from": "concept:dr-ahmad-profile",
+      "to": "media:radio-tarbawyah-14",
+      "score": 21,
+      "reasons": [
+        "صلة بمفهوم من قاموس د. أحمد",
+        "محور معرفي مشترك",
+        "امتداد بين نوعين من المحتوى"
+      ]
+    },
+    {
+      "from": "concept:dr-ahmad-profile",
+      "to": "media:radio-idaa",
+      "score": 21,
+      "reasons": [
+        "صلة بمفهوم من قاموس د. أحمد",
+        "محور معرفي مشترك",
+        "امتداد بين نوعين من المحتوى"
       ]
     },
     {
@@ -167460,6 +167539,16 @@
       ]
     },
     {
+      "from": "concept:dr-ahmad-profile",
+      "to": "media:media-MdMDpX9jwTU",
+      "score": 20,
+      "reasons": [
+        "صلة بمفهوم من قاموس د. أحمد",
+        "محور معرفي مشترك",
+        "امتداد بين نوعين من المحتوى"
+      ]
+    },
+    {
       "from": "concept:microsoft-teams-office365",
       "to": "paper:the-importance-of-adopting-learning-management-systems-lms-to-enhance-the-quality-of-teaching-among-university-professors-in-kuwait-2",
       "score": 20,
@@ -167799,59 +167888,13 @@
       ]
     },
     {
-      "from": "concept:book-educational-technology-encyclopedia",
-      "to": "concept:reach-network",
+      "from": "concept:e-attendance-project",
+      "to": "media:radio-tarbawyah-14",
       "score": 20,
       "reasons": [
-        "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك"
-      ]
-    },
-    {
-      "from": "concept:book-disabled-technology",
-      "to": "media:media-UsO9ju--z2M",
-      "score": 20,
-      "reasons": [
-        "تقاطع مباشر في العنوان",
         "صلة بمفهوم من قاموس د. أحمد",
         "محور معرفي مشترك",
         "امتداد بين نوعين من المحتوى"
-      ]
-    },
-    {
-      "from": "concept:book-disabled-technology",
-      "to": "concept:dr-alfailakawi-website",
-      "score": 20,
-      "reasons": [
-        "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك"
-      ]
-    },
-    {
-      "from": "concept:book-disabled-technology",
-      "to": "concept:reach-network",
-      "score": 20,
-      "reasons": [
-        "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك"
-      ]
-    },
-    {
-      "from": "concept:book-smart-schools",
-      "to": "concept:dr-alfailakawi-website",
-      "score": 20,
-      "reasons": [
-        "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك"
-      ]
-    },
-    {
-      "from": "concept:book-smart-schools",
-      "to": "concept:reach-network",
-      "score": 20,
-      "reasons": [
-        "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك"
       ]
     },
     {
@@ -168143,6 +168186,16 @@
       "to": "article:when-truth-died-and-the-narrative-survivedarabic",
       "score": 19,
       "reasons": [
+        "محور معرفي مشترك",
+        "امتداد بين نوعين من المحتوى"
+      ]
+    },
+    {
+      "from": "media:radio-tarbawyah-14",
+      "to": "concept:schedule-portal-project",
+      "score": 19,
+      "reasons": [
+        "صلة بمفهوم من قاموس د. أحمد",
         "محور معرفي مشترك",
         "امتداد بين نوعين من المحتوى"
       ]
@@ -170910,25 +170963,7 @@
     },
     {
       "from": "concept:book-educational-technology-encyclopedia",
-      "to": "concept:e-attendance-project",
-      "score": 19,
-      "reasons": [
-        "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك"
-      ]
-    },
-    {
-      "from": "concept:book-educational-technology-encyclopedia",
-      "to": "concept:schedule-portal-project",
-      "score": 19,
-      "reasons": [
-        "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك"
-      ]
-    },
-    {
-      "from": "concept:book-educational-technology-encyclopedia",
-      "to": "concept:national-fruitful-program",
+      "to": "concept:reach-network",
       "score": 19,
       "reasons": [
         "صلة بمفهوم من قاموس د. أحمد",
@@ -170954,8 +170989,35 @@
       ]
     },
     {
+      "from": "concept:book-disabled-technology",
+      "to": "concept:dr-alfailakawi-website",
+      "score": 19,
+      "reasons": [
+        "صلة بمفهوم من قاموس د. أحمد",
+        "محور معرفي مشترك"
+      ]
+    },
+    {
+      "from": "concept:book-disabled-technology",
+      "to": "concept:reach-network",
+      "score": 19,
+      "reasons": [
+        "صلة بمفهوم من قاموس د. أحمد",
+        "محور معرفي مشترك"
+      ]
+    },
+    {
       "from": "concept:book-smart-schools",
-      "to": "concept:e-attendance-project",
+      "to": "concept:dr-alfailakawi-website",
+      "score": 19,
+      "reasons": [
+        "صلة بمفهوم من قاموس د. أحمد",
+        "محور معرفي مشترك"
+      ]
+    },
+    {
+      "from": "concept:book-smart-schools",
+      "to": "concept:reach-network",
       "score": 19,
       "reasons": [
         "صلة بمفهوم من قاموس د. أحمد",
@@ -170969,6 +171031,26 @@
       "reasons": [
         "صلة بمفهوم من قاموس د. أحمد",
         "محور معرفي مشترك"
+      ]
+    },
+    {
+      "from": "concept:schedule-portal-project",
+      "to": "media:radio-tarbawyah-14",
+      "score": 19,
+      "reasons": [
+        "صلة بمفهوم من قاموس د. أحمد",
+        "محور معرفي مشترك",
+        "امتداد بين نوعين من المحتوى"
+      ]
+    },
+    {
+      "from": "concept:national-fruitful-program",
+      "to": "media:radio-tarbawyah-14",
+      "score": 19,
+      "reasons": [
+        "صلة بمفهوم من قاموس د. أحمد",
+        "محور معرفي مشترك",
+        "امتداد بين نوعين من المحتوى"
       ]
     },
     {
@@ -174696,7 +174778,25 @@
     },
     {
       "from": "concept:book-educational-technology-encyclopedia",
-      "to": "concept:dr-ahmad-profile",
+      "to": "concept:e-attendance-project",
+      "score": 18,
+      "reasons": [
+        "صلة بمفهوم من قاموس د. أحمد",
+        "محور معرفي مشترك"
+      ]
+    },
+    {
+      "from": "concept:book-educational-technology-encyclopedia",
+      "to": "concept:schedule-portal-project",
+      "score": 18,
+      "reasons": [
+        "صلة بمفهوم من قاموس د. أحمد",
+        "محور معرفي مشترك"
+      ]
+    },
+    {
+      "from": "concept:book-educational-technology-encyclopedia",
+      "to": "concept:national-fruitful-program",
       "score": 18,
       "reasons": [
         "صلة بمفهوم من قاموس د. أحمد",
@@ -174718,6 +174818,15 @@
       "score": 18,
       "reasons": [
         "تقاطع مباشر في العنوان",
+        "صلة بمفهوم من قاموس د. أحمد",
+        "محور معرفي مشترك"
+      ]
+    },
+    {
+      "from": "concept:book-smart-schools",
+      "to": "concept:e-attendance-project",
+      "score": 18,
+      "reasons": [
         "صلة بمفهوم من قاموس د. أحمد",
         "محور معرفي مشترك"
       ]
@@ -176582,26 +176691,6 @@
     },
     {
       "from": "concept:dr-ahmad-profile",
-      "to": "media:radio-tarbawyah-14",
-      "score": 17,
-      "reasons": [
-        "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك",
-        "امتداد بين نوعين من المحتوى"
-      ]
-    },
-    {
-      "from": "concept:dr-ahmad-profile",
-      "to": "media:radio-idaa",
-      "score": 17,
-      "reasons": [
-        "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك",
-        "امتداد بين نوعين من المحتوى"
-      ]
-    },
-    {
-      "from": "concept:dr-ahmad-profile",
       "to": "concept:book-ai-big-data",
       "score": 17,
       "reasons": [
@@ -177042,30 +177131,23 @@
       ]
     },
     {
-      "from": "concept:book-disabled-technology",
-      "to": "concept:e-attendance-project",
+      "from": "concept:e-attendance-project",
+      "to": "media:media-MdMDpX9jwTU",
       "score": 17,
       "reasons": [
         "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك"
+        "محور معرفي مشترك",
+        "امتداد بين نوعين من المحتوى"
       ]
     },
     {
-      "from": "concept:book-disabled-technology",
-      "to": "concept:schedule-portal-project",
+      "from": "concept:e-attendance-project",
+      "to": "media:archive-dns9bbg-yd4",
       "score": 17,
       "reasons": [
         "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك"
-      ]
-    },
-    {
-      "from": "concept:book-disabled-technology",
-      "to": "concept:national-fruitful-program",
-      "score": 17,
-      "reasons": [
-        "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك"
+        "محور معرفي مشترك",
+        "امتداد بين نوعين من المحتوى"
       ]
     },
     {
@@ -177116,24 +177198,6 @@
     {
       "from": "concept:e-attendance-project",
       "to": "concept:book-teaching-technology",
-      "score": 17,
-      "reasons": [
-        "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك"
-      ]
-    },
-    {
-      "from": "concept:e-attendance-project",
-      "to": "concept:book-virtual-world",
-      "score": 17,
-      "reasons": [
-        "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك"
-      ]
-    },
-    {
-      "from": "concept:e-attendance-project",
-      "to": "concept:reach-network",
       "score": 17,
       "reasons": [
         "صلة بمفهوم من قاموس د. أحمد",
@@ -178016,16 +178080,6 @@
       "score": 16,
       "reasons": [
         "محور معرفي مشترك"
-      ]
-    },
-    {
-      "from": "media:radio-tarbawyah-14",
-      "to": "concept:schedule-portal-project",
-      "score": 16,
-      "reasons": [
-        "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك",
-        "امتداد بين نوعين من المحتوى"
       ]
     },
     {
@@ -179334,36 +179388,6 @@
     {
       "from": "concept:future-schools-2030",
       "to": "article:when-a-student-wishes-for-death-before-the-first-bell-2",
-      "score": 16,
-      "reasons": [
-        "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك",
-        "امتداد بين نوعين من المحتوى"
-      ]
-    },
-    {
-      "from": "concept:dr-ahmad-profile",
-      "to": "media:media-ydhZ9IcGaVc",
-      "score": 16,
-      "reasons": [
-        "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك",
-        "امتداد بين نوعين من المحتوى"
-      ]
-    },
-    {
-      "from": "concept:dr-ahmad-profile",
-      "to": "media:media-x_nNolE8DuM",
-      "score": 16,
-      "reasons": [
-        "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك",
-        "امتداد بين نوعين من المحتوى"
-      ]
-    },
-    {
-      "from": "concept:dr-ahmad-profile",
-      "to": "media:archive-dns9bbg-yd4",
       "score": 16,
       "reasons": [
         "صلة بمفهوم من قاموس د. أحمد",
@@ -181263,6 +181287,56 @@
       ]
     },
     {
+      "from": "concept:book-disabled-technology",
+      "to": "book:encyclopedia",
+      "score": 16,
+      "reasons": [
+        "تقاطع مباشر في العنوان",
+        "صلة بمفهوم من قاموس د. أحمد",
+        "امتداد بين نوعين من المحتوى"
+      ]
+    },
+    {
+      "from": "concept:book-disabled-technology",
+      "to": "audio:qabas-201704-004:fahed",
+      "score": 16,
+      "reasons": [
+        "صلة بمفهوم من قاموس د. أحمد",
+        "محور معرفي مشترك",
+        "امتداد بين نوعين من المحتوى"
+      ]
+    },
+    {
+      "from": "concept:book-disabled-technology",
+      "to": "audio:qabas-201704-004:noura",
+      "score": 16,
+      "reasons": [
+        "صلة بمفهوم من قاموس د. أحمد",
+        "محور معرفي مشترك",
+        "امتداد بين نوعين من المحتوى"
+      ]
+    },
+    {
+      "from": "concept:book-disabled-technology",
+      "to": "audio:qabas-201704-004:dialogue",
+      "score": 16,
+      "reasons": [
+        "صلة بمفهوم من قاموس د. أحمد",
+        "محور معرفي مشترك",
+        "امتداد بين نوعين من المحتوى"
+      ]
+    },
+    {
+      "from": "concept:book-disabled-technology",
+      "to": "audio:qabas-201704-004:durations",
+      "score": 16,
+      "reasons": [
+        "صلة بمفهوم من قاموس د. أحمد",
+        "محور معرفي مشترك",
+        "امتداد بين نوعين من المحتوى"
+      ]
+    },
+    {
       "from": "concept:book-ai-big-data",
       "to": "paper:web-navigation-learning-skills",
       "score": 16,
@@ -181273,50 +181347,12 @@
       ]
     },
     {
-      "from": "concept:book-smart-schools",
-      "to": "concept:schedule-portal-project",
-      "score": 16,
-      "reasons": [
-        "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك"
-      ]
-    },
-    {
-      "from": "concept:book-smart-schools",
-      "to": "concept:national-fruitful-program",
-      "score": 16,
-      "reasons": [
-        "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك"
-      ]
-    },
-    {
       "from": "concept:book-teaching-technology",
       "to": "article:qabas-201612-002",
       "score": 16,
       "reasons": [
         "تقاطع مباشر في العنوان",
         "صلة بمفهوم من قاموس د. أحمد",
-        "امتداد بين نوعين من المحتوى"
-      ]
-    },
-    {
-      "from": "concept:e-attendance-project",
-      "to": "media:radio-tarbawyah-14",
-      "score": 16,
-      "reasons": [
-        "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك",
-        "امتداد بين نوعين من المحتوى"
-      ]
-    },
-    {
-      "from": "concept:schedule-portal-project",
-      "to": "media:radio-tarbawyah-14",
-      "score": 16,
-      "reasons": [
-        "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك",
         "امتداد بين نوعين من المحتوى"
       ]
     },
@@ -181332,7 +181368,7 @@
     },
     {
       "from": "concept:national-fruitful-program",
-      "to": "media:radio-tarbawyah-14",
+      "to": "media:radio-idaa",
       "score": 16,
       "reasons": [
         "صلة بمفهوم من قاموس د. أحمد",
@@ -183481,6 +183517,16 @@
       "reasons": [
         "تقاطع مباشر في العنوان",
         "صلة بمفهوم من قاموس د. أحمد"
+      ]
+    },
+    {
+      "from": "concept:dr-ahmad-profile",
+      "to": "media:archive-hajw1amlnjs",
+      "score": 15,
+      "reasons": [
+        "صلة بمفهوم من قاموس د. أحمد",
+        "محور معرفي مشترك",
+        "امتداد بين نوعين من المحتوى"
       ]
     },
     {
@@ -186909,6 +186955,24 @@
       ]
     },
     {
+      "from": "concept:book-smart-schools",
+      "to": "concept:schedule-portal-project",
+      "score": 15,
+      "reasons": [
+        "صلة بمفهوم من قاموس د. أحمد",
+        "محور معرفي مشترك"
+      ]
+    },
+    {
+      "from": "concept:book-smart-schools",
+      "to": "concept:national-fruitful-program",
+      "score": 15,
+      "reasons": [
+        "صلة بمفهوم من قاموس د. أحمد",
+        "محور معرفي مشترك"
+      ]
+    },
+    {
       "from": "concept:book-virtual-world",
       "to": "concept:e-attendance-project",
       "score": 15,
@@ -189016,15 +189080,6 @@
       ]
     },
     {
-      "from": "concept:book-disabled-technology",
-      "to": "concept:accessibility-special-education",
-      "score": 14,
-      "reasons": [
-        "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك"
-      ]
-    },
-    {
       "from": "concept:book-teaching-technology",
       "to": "curated:5cadd8345e56",
       "score": 14,
@@ -189120,6 +189175,15 @@
     {
       "from": "article:coming-soon-a-certificate-without-a-mind-2",
       "to": "media:archive-z27vfv1mzo4",
+      "score": 13,
+      "reasons": [
+        "محور معرفي مشترك",
+        "امتداد بين نوعين من المحتوى"
+      ]
+    },
+    {
+      "from": "article:a-certificate-of-excellence-for-a-lifeless-doll-2",
+      "to": "media:archive-z-zrwzwcrg4",
       "score": 13,
       "reasons": [
         "محور معرفي مشترك",
@@ -189366,6 +189430,15 @@
     },
     {
       "from": "media:media-ydhZ9IcGaVc",
+      "to": "article:when-i-evaluate-my-daughters-school-before-it-evaluates-the-2m",
+      "score": 13,
+      "reasons": [
+        "محور معرفي مشترك",
+        "امتداد بين نوعين من المحتوى"
+      ]
+    },
+    {
+      "from": "media:media-ydhZ9IcGaVc",
       "to": "article:qabas-201708-002",
       "score": 13,
       "reasons": [
@@ -189406,6 +189479,15 @@
       "score": 13,
       "reasons": [
         "صلة بمفهوم من قاموس د. أحمد",
+        "محور معرفي مشترك",
+        "امتداد بين نوعين من المحتوى"
+      ]
+    },
+    {
+      "from": "media:archive-z-zrwzwcrg4",
+      "to": "article:a-certificate-of-excellence-for-a-lifeless-doll-2",
+      "score": 13,
+      "reasons": [
         "محور معرفي مشترك",
         "امتداد بين نوعين من المحتوى"
       ]
@@ -191777,24 +191859,6 @@
       ]
     },
     {
-      "from": "concept:dr-ahmad-profile",
-      "to": "concept:book-teaching-technology",
-      "score": 13,
-      "reasons": [
-        "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك"
-      ]
-    },
-    {
-      "from": "concept:dr-ahmad-profile",
-      "to": "concept:e-attendance-project",
-      "score": 13,
-      "reasons": [
-        "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك"
-      ]
-    },
-    {
       "from": "concept:ai-chatbots",
       "to": "concept:robotics-ebots",
       "score": 13,
@@ -193656,16 +193720,6 @@
       ]
     },
     {
-      "from": "concept:e-attendance-project",
-      "to": "article:i-earned-more-than-harvard-but-it-doesnt-teach-brains",
-      "score": 13,
-      "reasons": [
-        "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك",
-        "امتداد بين نوعين من المحتوى"
-      ]
-    },
-    {
       "from": "concept:national-fruitful-program",
       "to": "media:media-cOlGZibqDiw",
       "score": 13,
@@ -193688,16 +193742,6 @@
     {
       "from": "concept:national-fruitful-program",
       "to": "media:archive-k7aauedyzxq",
-      "score": 13,
-      "reasons": [
-        "صلة بمفهوم من قاموس د. أحمد",
-        "محور معرفي مشترك",
-        "امتداد بين نوعين من المحتوى"
-      ]
-    },
-    {
-      "from": "concept:national-fruitful-program",
-      "to": "media:radio-idaa",
       "score": 13,
       "reasons": [
         "صلة بمفهوم من قاموس د. أحمد",
@@ -206609,51 +206653,6 @@
     {
       "from": "audio:when-the-teacher-knows-why-he-teachesarabic:files",
       "to": "article:qabas-201706-001",
-      "score": 9,
-      "reasons": [
-        "محور معرفي مشترك",
-        "امتداد بين نوعين من المحتوى"
-      ]
-    },
-    {
-      "from": "audio:a-new-kind-of-fatigue-in-old-expressionsarabic:fahed",
-      "to": "media:media-MdMDpX9jwTU",
-      "score": 9,
-      "reasons": [
-        "محور معرفي مشترك",
-        "امتداد بين نوعين من المحتوى"
-      ]
-    },
-    {
-      "from": "audio:a-new-kind-of-fatigue-in-old-expressionsarabic:noura",
-      "to": "media:media-MdMDpX9jwTU",
-      "score": 9,
-      "reasons": [
-        "محور معرفي مشترك",
-        "امتداد بين نوعين من المحتوى"
-      ]
-    },
-    {
-      "from": "audio:a-new-kind-of-fatigue-in-old-expressionsarabic:dialogue",
-      "to": "media:media-MdMDpX9jwTU",
-      "score": 9,
-      "reasons": [
-        "محور معرفي مشترك",
-        "امتداد بين نوعين من المحتوى"
-      ]
-    },
-    {
-      "from": "audio:a-new-kind-of-fatigue-in-old-expressionsarabic:durations",
-      "to": "media:media-MdMDpX9jwTU",
-      "score": 9,
-      "reasons": [
-        "محور معرفي مشترك",
-        "امتداد بين نوعين من المحتوى"
-      ]
-    },
-    {
-      "from": "audio:a-new-kind-of-fatigue-in-old-expressionsarabic:files",
-      "to": "media:media-MdMDpX9jwTU",
       "score": 9,
       "reasons": [
         "محور معرفي مشترك",
@@ -221123,7 +221122,7 @@
   ],
   "stats": {
     "nodes": 1364,
-    "directedEdges": 15936,
+    "directedEdges": 15935,
     "kinds": {
       "article": 143,
       "audio": 715,

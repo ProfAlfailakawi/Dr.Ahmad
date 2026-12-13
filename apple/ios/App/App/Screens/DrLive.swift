@@ -166,6 +166,8 @@ final class DrLive {
     /// Takes down what nobody is playing and shows the one card the charter picks. Needs no network.
     func refresh(now: Date = Date()) {
         guard #available(iOS 16.2, *) else { return }
+        // The watch follows the same moment (debounced there; nothing is sent when nothing changed).
+        defer { DrWatchLink.shared.audioChanged() }
         let decision = DrAudioHub.decide(Array(snapshots.values), hide: calm.hide, settings: calm.settings, sleep: sleepTimer,
                                          now: now, english: KitConfig.english)
         for kind in decision.forget { snapshots[kind] = nil }
@@ -293,20 +295,44 @@ final class DrLive {
             endAllCards(); return
         }
         calm.record(.tapped, kind: s.kind)
+        route(command, to: s.kind)
+    }
+
+    /// The one place a button reaches a player: the native one for the council, the page's own for an article or the radio.
+    private func route(_ command: DrLiveCommand, to kind: DrAudioKind) {
         switch command {
         case .sleep: cycleSleep()
         case .toggle, .back, .forward, .next:
-            switch s.kind {
+            switch kind {
             case .listen: DrPlayer.shared.perform(command)
             case .article, .radio:
                 switch command {
-                case .toggle: DrWebAudio.shared.send(.toggle, to: s.kind)
-                case .back where s.kind == .article: DrWebAudio.shared.send(.back, to: s.kind)
-                case .forward where s.kind == .article: DrWebAudio.shared.send(.forward, to: s.kind)
+                case .toggle: DrWebAudio.shared.send(.toggle, to: kind)
+                case .back where kind == .article: DrWebAudio.shared.send(.back, to: kind)
+                case .forward where kind == .article: DrWebAudio.shared.send(.forward, to: kind)
                 default: break   // a live broadcast has no back, forward or next
                 }
             }
         }
+    }
+
+    // MARK: The Apple Watch (a remote for this same player)
+
+    /// What the watch shows and controls: the same one moment the card would show, with the sleep timer. It does not depend on
+    /// the card being allowed or hidden (the watch is not the Lock Screen), so the person's hide and switches are not applied.
+    func wristMoment(now: Date = Date()) -> (kind: DrAudioKind, state: DrListenState, others: Int)? {
+        guard #available(iOS 16.2, *) else { return nil }
+        let all = Array(snapshots.values)
+        let d = DrAudioHub.decide(all, hide: LiveHideMemory(), settings: LiveCalmSettings(), sleep: sleepTimer, now: now, english: KitConfig.english)
+        guard let p = d.primary, let content = d.content else { return nil }
+        let others = all.filter { $0.kind != p.kind && DrAudioHub.life($0, now: now) != .dismissed }.count
+        return (p.kind, content, others)
+    }
+
+    /// A button from the watch. With nothing playing it does nothing (it never takes the card down, unlike a stale card button).
+    func performFromWatch(_ command: DrLiveCommand) {
+        guard let m = wristMoment() else { return }
+        route(command, to: m.kind)
     }
 
     /// One sound at a time, in both directions: whichever source starts, every other one rests.
@@ -386,5 +412,7 @@ final class DrLive {
     func endAllCards() {}
     func web(_ event: DrWebAudioEvent, now: Date = Date()) {}
     func perform(_ command: DrLiveCommand) {}
+    func wristMoment(now: Date = Date()) -> (kind: DrAudioKind, state: DrListenState, others: Int)? { nil }
+    func performFromWatch(_ command: DrLiveCommand) {}
     #endif
 }

@@ -92,6 +92,48 @@
 		D7A10000000000000D00D043 /* LiveKitPatternViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A10000000000000D00D013 /* LiveKitPatternViews.swift */; };
 		D7A10000000000000D00D044 /* DrAudioCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A10000000000000D00D015 /* DrAudioCard.swift */; };
 		D7A10000000000000D00D045 /* DrAudioCardViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A10000000000000D00D016 /* DrAudioCardViews.swift */; };
+		D4A7C0000000000000000021 /* WatchKitSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A7C0000000000000000001 /* WatchKitSnapshot.swift */; };
+		D4A7C0000000000000000022 /* WatchKitStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A7C0000000000000000002 /* WatchKitStore.swift */; };
+		D4A7C0000000000000000023 /* WatchKitWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A7C0000000000000000003 /* WatchKitWords.swift */; };
+		D4A7C0000000000000000024 /* WatchKitFreshness.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A7C0000000000000000004 /* WatchKitFreshness.swift */; };
+		D4A7C0000000000000000025 /* WatchKitHaptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A7C0000000000000000005 /* WatchKitHaptics.swift */; };
+		D4A7C0000000000000000026 /* WatchKitHapticPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A7C0000000000000000006 /* WatchKitHapticPlayer.swift */; };
+		D4A7C0000000000000000027 /* WatchKitLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A7C0000000000000000007 /* WatchKitLink.swift */; };
+		D4A7C0000000000000000028 /* WatchKitPatterns.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A7C0000000000000000008 /* WatchKitPatterns.swift */; };
+		D4A7C0000000000000000029 /* WatchKitTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A7C0000000000000000009 /* WatchKitTheme.swift */; };
+		D4A7C000000000000000002A /* WatchKitStateCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A7C000000000000000000A /* WatchKitStateCard.swift */; };
+		D4A7C000000000000000002B /* WatchKitPatternViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A7C000000000000000000B /* WatchKitPatternViews.swift */; };
+		D4A7C000000000000000002C /* DrWrist.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A7C000000000000000000C /* DrWrist.swift */; };
+		D4A7C000000000000000002D /* DrWristText.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A7C000000000000000000D /* DrWristText.swift */; };
+		D4A7C000000000000000002E /* DrWristStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A7C000000000000000000E /* DrWristStyle.swift */; };
+		D4A7C000000000000000002F /* DrWristSample.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A7C000000000000000000F /* DrWristSample.swift */; };
+		D4A7C0000000000000000030 /* DrWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A7C0000000000000000010 /* DrWatchApp.swift */; };
+		D4A7C0000000000000000031 /* DrWristInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A7C0000000000000000011 /* DrWristInbox.swift */; };
+		D4A7C0000000000000000032 /* DrWristIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A7C0000000000000000012 /* DrWristIntent.swift */; };
+		D4A7C0000000000000000033 /* DrWristViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A7C0000000000000000013 /* DrWristViews.swift */; };
+		D4A7C0000000000000000034 /* WatchKitHaptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A7C0000000000000000005 /* WatchKitHaptics.swift */; };
+		D4A7C0000000000000000035 /* WatchKitSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A7C0000000000000000001 /* WatchKitSnapshot.swift */; };
+		D4A7C0000000000000000036 /* WatchKitStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A7C0000000000000000002 /* WatchKitStore.swift */; };
+		D4A7C0000000000000000037 /* WatchKitWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A7C0000000000000000003 /* WatchKitWords.swift */; };
+		D4A7C0000000000000000038 /* WatchKitFreshness.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A7C0000000000000000004 /* WatchKitFreshness.swift */; };
+		D4A7C0000000000000000039 /* WatchKitPatterns.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A7C0000000000000000008 /* WatchKitPatterns.swift */; };
+		D4A7C000000000000000003A /* WatchKitTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A7C0000000000000000009 /* WatchKitTheme.swift */; };
+		D4A7C000000000000000003B /* DrWrist.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A7C000000000000000000C /* DrWrist.swift */; };
+		D4A7C000000000000000003C /* DrWristText.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A7C000000000000000000D /* DrWristText.swift */; };
+		D4A7C000000000000000003D /* DrWristStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A7C000000000000000000E /* DrWristStyle.swift */; };
+		D4A7C000000000000000003E /* DrWristSample.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A7C000000000000000000F /* DrWristSample.swift */; };
+		D4A7C000000000000000003F /* DrWatchWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A7C0000000000000000014 /* DrWatchWidgets.swift */; };
+		D4A7C0000000000000000040 /* WatchKitSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A7C0000000000000000001 /* WatchKitSnapshot.swift */; };
+		D4A7C0000000000000000041 /* WatchKitWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A7C0000000000000000003 /* WatchKitWords.swift */; };
+		D4A7C0000000000000000042 /* WatchKitFreshness.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A7C0000000000000000004 /* WatchKitFreshness.swift */; };
+		D4A7C0000000000000000043 /* WatchKitLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A7C0000000000000000007 /* WatchKitLink.swift */; };
+		D4A7C0000000000000000044 /* DrWrist.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A7C000000000000000000C /* DrWrist.swift */; };
+		D4A7C0000000000000000045 /* DrWatchLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4A7C0000000000000000015 /* DrWatchLink.swift */; };
+		D4A7C0000000000000000046 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D4A7C0000000000000000016 /* Assets.xcassets */; };
+		D4A7C0000000000000000047 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = D4A7C0000000000000000020 /* InfoPlist.strings */; };
+		D4A7C0000000000000000048 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = D4A7C0000000000000000020 /* InfoPlist.strings */; };
+		D4A7C0000000000000000049 /* DrWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = D4A7C000000000000000001E /* DrWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		D4A7C000000000000000004A /* DrWatchWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = D4A7C000000000000000001F /* DrWatchWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -116,6 +158,20 @@
 			remoteGlobalIDString = 0A92341BE9416E66B07E6E2A;
 			remoteInfo = DrShare;
 		};
+		D4A7C0000000000000000055 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D4A7C0000000000000000053;
+			remoteInfo = DrWatch;
+		};
+		D4A7C0000000000000000057 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D4A7C0000000000000000054;
+			remoteInfo = DrWatchWidgets;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -138,6 +194,28 @@
 			files = (
 				9703A7ECBE829F86598F9F9B /* DrWidgets.appex in Embed Foundation Extensions */,
 				248CD9148F8752FBB5E2490B /* DrShare.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D4A7C0000000000000000051 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				D4A7C0000000000000000049 /* DrWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D4A7C0000000000000000052 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				D4A7C000000000000000004A /* DrWatchWidgets.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -221,6 +299,37 @@
 		D7A10000000000000D00D017 /* DrWebAudioMessage.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DrWebAudioMessage.swift; sourceTree = "<group>"; };
 		D7A10000000000000D00D018 /* DrLiveCalm.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DrLiveCalm.swift; sourceTree = "<group>"; };
 		D7A10000000000000D00D019 /* DrWebAudio.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DrWebAudio.swift; sourceTree = "<group>"; };
+		D4A7C0000000000000000001 /* WatchKitSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchKitSnapshot.swift; sourceTree = "<group>"; };
+		D4A7C0000000000000000002 /* WatchKitStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchKitStore.swift; sourceTree = "<group>"; };
+		D4A7C0000000000000000003 /* WatchKitWords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchKitWords.swift; sourceTree = "<group>"; };
+		D4A7C0000000000000000004 /* WatchKitFreshness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchKitFreshness.swift; sourceTree = "<group>"; };
+		D4A7C0000000000000000005 /* WatchKitHaptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchKitHaptics.swift; sourceTree = "<group>"; };
+		D4A7C0000000000000000006 /* WatchKitHapticPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchKitHapticPlayer.swift; sourceTree = "<group>"; };
+		D4A7C0000000000000000007 /* WatchKitLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchKitLink.swift; sourceTree = "<group>"; };
+		D4A7C0000000000000000008 /* WatchKitPatterns.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchKitPatterns.swift; sourceTree = "<group>"; };
+		D4A7C0000000000000000009 /* WatchKitTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchKitTheme.swift; sourceTree = "<group>"; };
+		D4A7C000000000000000000A /* WatchKitStateCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchKitStateCard.swift; sourceTree = "<group>"; };
+		D4A7C000000000000000000B /* WatchKitPatternViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchKitPatternViews.swift; sourceTree = "<group>"; };
+		D4A7C000000000000000000C /* DrWrist.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrWrist.swift; sourceTree = "<group>"; };
+		D4A7C000000000000000000D /* DrWristText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrWristText.swift; sourceTree = "<group>"; };
+		D4A7C000000000000000000E /* DrWristStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrWristStyle.swift; sourceTree = "<group>"; };
+		D4A7C000000000000000000F /* DrWristSample.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrWristSample.swift; sourceTree = "<group>"; };
+		D4A7C0000000000000000010 /* DrWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrWatchApp.swift; sourceTree = "<group>"; };
+		D4A7C0000000000000000011 /* DrWristInbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrWristInbox.swift; sourceTree = "<group>"; };
+		D4A7C0000000000000000012 /* DrWristIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrWristIntent.swift; sourceTree = "<group>"; };
+		D4A7C0000000000000000013 /* DrWristViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrWristViews.swift; sourceTree = "<group>"; };
+		D4A7C0000000000000000014 /* DrWatchWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrWatchWidgets.swift; sourceTree = "<group>"; };
+		D4A7C0000000000000000015 /* DrWatchLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrWatchLink.swift; sourceTree = "<group>"; };
+		D4A7C0000000000000000016 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		D4A7C0000000000000000017 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		D4A7C0000000000000000018 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		D4A7C0000000000000000019 /* DrWatch.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = DrWatch.entitlements; sourceTree = "<group>"; };
+		D4A7C000000000000000001A /* DrWatchWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = DrWatchWidgets.entitlements; sourceTree = "<group>"; };
+		D4A7C000000000000000001B /* ar */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ar; path = ar.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		D4A7C000000000000000001C /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		D4A7C000000000000000001D /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
+		D4A7C000000000000000001E /* DrWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DrWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		D4A7C000000000000000001F /* DrWatchWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = DrWatchWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -255,6 +364,20 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		D4A7C000000000000000004D /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D4A7C000000000000000004E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -271,6 +394,8 @@
 				D7A10000000000000D00D005 /* LiveActivityKit */,
 				D7A10000000000000D00D01A /* LiveAudio */,
 				D83727396E5E53480E733A1D /* DrShare */,
+				D4A7C0000000000000000066 /* Watch */,
+				D4A7C0000000000000000061 /* WatchKit */,
 			);
 			sourceTree = "<group>";
 		};
@@ -281,6 +406,8 @@
 				23FD6AAF56A67C942DC6A5A3 /* Clip.app */,
 				33489F52B71380A004D99559 /* DrWidgets.appex */,
 				F5EF8944DF66F3D4C6A4DEDB /* DrShare.appex */,
+				D4A7C000000000000000001E /* DrWatch.app */,
+				D4A7C000000000000000001F /* DrWatchWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -311,6 +438,7 @@
 				E07217ADEE763D2937961006 /* ShellContinuity.swift */,
 				8D2D5942D552F31CDA78B35C /* ShellNotifications.swift */,
 				9D333768C58B2AFE8F3FACBB /* Screens */,
+				D4A7C0000000000000000015 /* DrWatchLink.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -449,6 +577,99 @@
 			path = LiveAudio;
 			sourceTree = "<group>";
 		};
+		D4A7C000000000000000005F /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				D4A7C0000000000000000001 /* WatchKitSnapshot.swift */,
+				D4A7C0000000000000000002 /* WatchKitStore.swift */,
+				D4A7C0000000000000000003 /* WatchKitWords.swift */,
+				D4A7C0000000000000000004 /* WatchKitFreshness.swift */,
+				D4A7C0000000000000000005 /* WatchKitHaptics.swift */,
+				D4A7C0000000000000000006 /* WatchKitHapticPlayer.swift */,
+				D4A7C0000000000000000007 /* WatchKitLink.swift */,
+				D4A7C0000000000000000008 /* WatchKitPatterns.swift */,
+			);
+			path = Core;
+			sourceTree = "<group>";
+		};
+		D4A7C0000000000000000060 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				D4A7C0000000000000000009 /* WatchKitTheme.swift */,
+				D4A7C000000000000000000A /* WatchKitStateCard.swift */,
+				D4A7C000000000000000000B /* WatchKitPatternViews.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		D4A7C0000000000000000061 /* WatchKit */ = {
+			isa = PBXGroup;
+			children = (
+				D4A7C000000000000000005F /* Core */,
+				D4A7C0000000000000000060 /* Views */,
+			);
+			name = WatchKit;
+			path = ../../WatchKit/Sources;
+			sourceTree = "<group>";
+		};
+		D4A7C0000000000000000062 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				D4A7C000000000000000000C /* DrWrist.swift */,
+				D4A7C000000000000000000D /* DrWristText.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		D4A7C0000000000000000063 /* Common */ = {
+			isa = PBXGroup;
+			children = (
+				D4A7C000000000000000000E /* DrWristStyle.swift */,
+				D4A7C000000000000000000F /* DrWristSample.swift */,
+			);
+			path = Common;
+			sourceTree = "<group>";
+		};
+		D4A7C0000000000000000064 /* Watch App */ = {
+			isa = PBXGroup;
+			children = (
+				D4A7C0000000000000000010 /* DrWatchApp.swift */,
+				D4A7C0000000000000000011 /* DrWristInbox.swift */,
+				D4A7C0000000000000000012 /* DrWristIntent.swift */,
+				D4A7C0000000000000000013 /* DrWristViews.swift */,
+				D4A7C0000000000000000016 /* Assets.xcassets */,
+				D4A7C0000000000000000020 /* InfoPlist.strings */,
+				D4A7C0000000000000000017 /* Info.plist */,
+				D4A7C0000000000000000019 /* DrWatch.entitlements */,
+			);
+			name = "Watch App";
+			path = App;
+			sourceTree = "<group>";
+		};
+		D4A7C0000000000000000065 /* Watch Widgets */ = {
+			isa = PBXGroup;
+			children = (
+				D4A7C0000000000000000014 /* DrWatchWidgets.swift */,
+				D4A7C0000000000000000018 /* Info.plist */,
+				D4A7C000000000000000001A /* DrWatchWidgets.entitlements */,
+			);
+			name = "Watch Widgets";
+			path = Widgets;
+			sourceTree = "<group>";
+		};
+		D4A7C0000000000000000066 /* Watch */ = {
+			isa = PBXGroup;
+			children = (
+				D4A7C000000000000000001D /* README.md */,
+				D4A7C0000000000000000062 /* Shared */,
+				D4A7C0000000000000000063 /* Common */,
+				D4A7C0000000000000000064 /* Watch App */,
+				D4A7C0000000000000000065 /* Watch Widgets */,
+			);
+			name = Watch;
+			path = ../../watch;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -461,6 +682,7 @@
 				504EC3021FED79650016851F /* Resources */,
 				D9AA9DB06A9571A119932829 /* Embed App Clips */,
 				BB93B5499FF62DC46B169BEB /* Embed Foundation Extensions */,
+				D4A7C0000000000000000051 /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
@@ -468,6 +690,7 @@
 				FA22D8C8DE17ADD5C39A6E50 /* PBXTargetDependency */,
 				3195C5AAE114B784471236AF /* PBXTargetDependency */,
 				FEA9F155F5C5B242DEAC57EA /* PBXTargetDependency */,
+				D4A7C0000000000000000056 /* PBXTargetDependency */,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -527,6 +750,42 @@
 			productReference = F5EF8944DF66F3D4C6A4DEDB /* DrShare.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		D4A7C0000000000000000053 /* DrWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D4A7C000000000000000005B /* Build configuration list for PBXNativeTarget "DrWatch" */;
+			buildPhases = (
+				D4A7C000000000000000004B /* Sources */,
+				D4A7C000000000000000004D /* Frameworks */,
+				D4A7C000000000000000004F /* Resources */,
+				D4A7C0000000000000000052 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				D4A7C0000000000000000058 /* PBXTargetDependency */,
+			);
+			name = DrWatch;
+			productName = DrWatch;
+			productReference = D4A7C000000000000000001E /* DrWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
+		D4A7C0000000000000000054 /* DrWatchWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D4A7C000000000000000005E /* Build configuration list for PBXNativeTarget "DrWatchWidgets" */;
+			buildPhases = (
+				D4A7C000000000000000004C /* Sources */,
+				D4A7C000000000000000004E /* Frameworks */,
+				D4A7C0000000000000000050 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = DrWatchWidgets;
+			productName = DrWatchWidgets;
+			productReference = D4A7C000000000000000001F /* DrWatchWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -567,6 +826,8 @@
 				73EA34E4EBC55704C1A27778 /* Clip */,
 				2CD9ED53FDEB46BB0ADD7ED1 /* DrWidgets */,
 				0A92341BE9416E66B07E6E2A /* DrShare */,
+				D4A7C0000000000000000053 /* DrWatch */,
+				D4A7C0000000000000000054 /* DrWatchWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -600,6 +861,23 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D4A7C000000000000000004F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D4A7C0000000000000000046 /* Assets.xcassets in Resources */,
+				D4A7C0000000000000000047 /* InfoPlist.strings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D4A7C0000000000000000050 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D4A7C0000000000000000048 /* InfoPlist.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -657,6 +935,12 @@
 				E14C69B1912B44BBAF0EE593 /* DrShared.swift in Sources */,
 				61C005A742D00CD464200580 /* DrShareLogic.swift in Sources */,
 				AB4CA776B74CA56C7F2BEEB6 /* DrReadLater.swift in Sources */,
+				D4A7C0000000000000000040 /* WatchKitSnapshot.swift in Sources */,
+				D4A7C0000000000000000041 /* WatchKitWords.swift in Sources */,
+				D4A7C0000000000000000042 /* WatchKitFreshness.swift in Sources */,
+				D4A7C0000000000000000043 /* WatchKitLink.swift in Sources */,
+				D4A7C0000000000000000044 /* DrWrist.swift in Sources */,
+				D4A7C0000000000000000045 /* DrWatchLink.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -703,6 +987,51 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		D4A7C000000000000000004B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D4A7C0000000000000000021 /* WatchKitSnapshot.swift in Sources */,
+				D4A7C0000000000000000022 /* WatchKitStore.swift in Sources */,
+				D4A7C0000000000000000023 /* WatchKitWords.swift in Sources */,
+				D4A7C0000000000000000024 /* WatchKitFreshness.swift in Sources */,
+				D4A7C0000000000000000025 /* WatchKitHaptics.swift in Sources */,
+				D4A7C0000000000000000026 /* WatchKitHapticPlayer.swift in Sources */,
+				D4A7C0000000000000000027 /* WatchKitLink.swift in Sources */,
+				D4A7C0000000000000000028 /* WatchKitPatterns.swift in Sources */,
+				D4A7C0000000000000000029 /* WatchKitTheme.swift in Sources */,
+				D4A7C000000000000000002A /* WatchKitStateCard.swift in Sources */,
+				D4A7C000000000000000002B /* WatchKitPatternViews.swift in Sources */,
+				D4A7C000000000000000002C /* DrWrist.swift in Sources */,
+				D4A7C000000000000000002D /* DrWristText.swift in Sources */,
+				D4A7C000000000000000002E /* DrWristStyle.swift in Sources */,
+				D4A7C000000000000000002F /* DrWristSample.swift in Sources */,
+				D4A7C0000000000000000030 /* DrWatchApp.swift in Sources */,
+				D4A7C0000000000000000031 /* DrWristInbox.swift in Sources */,
+				D4A7C0000000000000000032 /* DrWristIntent.swift in Sources */,
+				D4A7C0000000000000000033 /* DrWristViews.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D4A7C000000000000000004C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D4A7C0000000000000000034 /* WatchKitHaptics.swift in Sources */,
+				D4A7C0000000000000000035 /* WatchKitSnapshot.swift in Sources */,
+				D4A7C0000000000000000036 /* WatchKitStore.swift in Sources */,
+				D4A7C0000000000000000037 /* WatchKitWords.swift in Sources */,
+				D4A7C0000000000000000038 /* WatchKitFreshness.swift in Sources */,
+				D4A7C0000000000000000039 /* WatchKitPatterns.swift in Sources */,
+				D4A7C000000000000000003A /* WatchKitTheme.swift in Sources */,
+				D4A7C000000000000000003B /* DrWrist.swift in Sources */,
+				D4A7C000000000000000003C /* DrWristText.swift in Sources */,
+				D4A7C000000000000000003D /* DrWristStyle.swift in Sources */,
+				D4A7C000000000000000003E /* DrWristSample.swift in Sources */,
+				D4A7C000000000000000003F /* DrWatchWidgets.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -723,6 +1052,16 @@
 			name = DrShare;
 			target = 0A92341BE9416E66B07E6E2A /* DrShare */;
 			targetProxy = 8746F54A6D8FB63838350D3B /* PBXContainerItemProxy */;
+		};
+		D4A7C0000000000000000056 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = D4A7C0000000000000000053 /* DrWatch */;
+			targetProxy = D4A7C0000000000000000055 /* PBXContainerItemProxy */;
+		};
+		D4A7C0000000000000000058 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = D4A7C0000000000000000054 /* DrWatchWidgets */;
+			targetProxy = D4A7C0000000000000000057 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -749,6 +1088,15 @@
 				5A1A0E0A5C0000000000A002 /* ar */,
 			);
 			name = AppShortcuts.strings;
+			sourceTree = "<group>";
+		};
+		D4A7C0000000000000000020 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				D4A7C000000000000000001B /* ar */,
+				D4A7C000000000000000001C /* en */,
+			);
+			name = InfoPlist.strings;
 			sourceTree = "<group>";
 		};
 /* End PBXVariantGroup section */
@@ -1088,6 +1436,114 @@
 			};
 			name = Release;
 		};
+		D4A7C0000000000000000059 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = ../../watch/App/DrWatch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 16;
+				DEVELOPMENT_TEAM = 55V8UB9X3H;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ../../watch/App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.8;
+				PRODUCT_BUNDLE_IDENTIFIER = com.dralfailakawi.library.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Debug;
+		};
+		D4A7C000000000000000005A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = ../../watch/App/DrWatch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 16;
+				DEVELOPMENT_TEAM = 55V8UB9X3H;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ../../watch/App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.8;
+				PRODUCT_BUNDLE_IDENTIFIER = com.dralfailakawi.library.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				VALIDATE_PRODUCT = YES;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Release;
+		};
+		D4A7C000000000000000005C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				CODE_SIGN_ENTITLEMENTS = ../../watch/Widgets/DrWatchWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 16;
+				DEVELOPMENT_TEAM = 55V8UB9X3H;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ../../watch/Widgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.8;
+				PRODUCT_BUNDLE_IDENTIFIER = com.dralfailakawi.library.watchkitapp.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Debug;
+		};
+		D4A7C000000000000000005D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				CODE_SIGN_ENTITLEMENTS = ../../watch/Widgets/DrWatchWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 16;
+				DEVELOPMENT_TEAM = 55V8UB9X3H;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ../../watch/Widgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.8;
+				PRODUCT_BUNDLE_IDENTIFIER = com.dralfailakawi.library.watchkitapp.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				VALIDATE_PRODUCT = YES;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1132,6 +1588,24 @@
 			buildConfigurations = (
 				C492B6FDCEC1D8C55D51FB9F /* Release */,
 				2D4C61F00345072C2248F4DB /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D4A7C000000000000000005B /* Build configuration list for PBXNativeTarget "DrWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D4A7C0000000000000000059 /* Debug */,
+				D4A7C000000000000000005A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D4A7C000000000000000005E /* Build configuration list for PBXNativeTarget "DrWatchWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D4A7C000000000000000005C /* Debug */,
+				D4A7C000000000000000005D /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

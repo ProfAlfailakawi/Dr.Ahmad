@@ -43,6 +43,8 @@ final class DrCompanion {
             indexSpotlight(s)
             // The «افتح/اقرأ …» phrases name the library's pieces: Siri learns the new set.
             DrShortcuts.updateAppShortcutParameters()
+            // The watch's newest episode and today's article follow the same reading.
+            DrWatchLink.shared.readingChanged()
         }
     }
 
@@ -122,6 +124,8 @@ final class DrCompanion {
 
     /// A Spotlight result for one article, book, paper or episode, or a piece continued from the person's other device.
     func handle(activity: NSUserActivity) -> Bool {
+        // «افتح على الهاتف» from the Apple Watch: one of three fixed places, never an address the watch sends.
+        if DrWatchLink.shared.open(activity: activity) { return true }
         if activity.activityType == DrHandoff.activityType {
             _ = DrNative.shared   // the site's address is set before the reading is checked
             guard let r = DrHandoff.reading(userInfo: activity.userInfo, url: activity.webpageURL, base: DrConfig.baseURL) else { return false }

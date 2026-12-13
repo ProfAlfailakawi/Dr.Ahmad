@@ -15,6 +15,9 @@ let package = Package(
         // module (the kit's types are internal), so the tests run the code that ships.
         .target(name: "DrLiveAudio", path: "Sources/DrLiveAudio"),
         .testTarget(name: "DrLiveAudioTests", dependencies: ["DrLiveAudio"], path: "Tests/DrLiveAudioTests"),
+        // What the iPhone hands the Apple Watch and what the watch makes of it (apple/WatchKit/Sources/Core with apple/watch/Shared).
+        .target(name: "WatchLogic", path: "Sources/WatchLogic"),
+        .testTarget(name: "DrWatchTests", dependencies: ["WatchLogic"], path: "Tests/DrWatchTests"),
         .testTarget(name: "NativeCoreTests", dependencies: ["NativeKit", "DrLogic", "DrShared"], path: "Tests/NativeCoreTests"),
     ]
 )

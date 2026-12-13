@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import schedule from '../data/radio-schedule.json'
-import { closeMessage, nativeAudioAvailable, postNativeAudio, radioMessage, registerNativeAudioCommands } from '../lib/native-audio-card'
+import { closeMessage, nativeAudioAvailable, postNativeAudio, prepareAndroidAudioNotifications, radioMessage, registerNativeAudioCommands } from '../lib/native-audio-card'
 import kuwaitiSchedule from '../data/radio-schedule-kw.json'
 import { versionedAudioUrl } from '../components/extras'
 import { useSeo } from '../components/seo'
@@ -310,6 +310,7 @@ export default function Radio() {
       setPlaying(false)
       setHint('')
     } else {
+      prepareAndroidAudioNotifications()
       setPlaying(true)
       setHint('')
       /* التشغيل من إيماءة المستخدم مباشرةً — شرط المتصفحات */

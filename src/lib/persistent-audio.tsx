@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import {
   articleIdFromPath, articleMessage, closeMessage, endMessage, isArticleTrack, nativeAudioAvailable,
-  postNativeAudio, registerNativeAudioCommands,
+  postNativeAudio, prepareAndroidAudioNotifications, registerNativeAudioCommands,
 } from './native-audio-card'
 import type { ReactNode } from 'react'
 import { useLocation } from 'react-router'
@@ -239,7 +239,7 @@ export function PersistentAudioProvider({ children }: { children: ReactNode }) {
     const report = () => {
       const { track, duration, playing, status } = stateRef.current
       if (!isArticleTrack(track)) return
-      postNativeAudio(articleMessage(track!, { current: el.currentTime, duration, playing, loading: playing && status === 'loading', rate: el.playbackRate }))
+      postNativeAudio(articleMessage({ ...track!, nextTitle: track!.next?.title }, { current: el.currentTime, duration, playing, loading: playing && status === 'loading', rate: el.playbackRate }))
     }
     const onEnded = () => {
       const { track } = stateRef.current
@@ -253,6 +253,7 @@ export function PersistentAudioProvider({ children }: { children: ReactNode }) {
       pause: () => { audioRef.current?.pause() },
       back: () => apiRef.current?.jump(-15),
       forward: () => apiRef.current?.jump(15),
+      next: () => { const next = stateRef.current.track?.next; if (next) void apiRef.current?.playTrack(next) },
     })
     return () => { el.removeEventListener('seeked', report); el.removeEventListener('ratechange', report); el.removeEventListener('ended', onEnded); off() }
   }, [])
@@ -262,6 +263,7 @@ export function PersistentAudioProvider({ children }: { children: ReactNode }) {
     const playTrack = async (track: PersistentTrack) => {
       const el = audioRef.current
       if (!el) return
+      prepareAndroidAudioNotifications()
       const same = state.track?.src === track.src
       milestones.current = same ? milestones.current : new Set()
       trackRef.current = track
@@ -286,6 +288,7 @@ export function PersistentAudioProvider({ children }: { children: ReactNode }) {
       const el = audioRef.current
       if (!el || !state.track) return
       if (!el.paused) { el.pause(); return }
+      prepareAndroidAudioNotifications()
       try { await el.play() } catch {
         setState((prev) => ({ ...prev, playing: false, status: 'error', error: 'منع المتصفح التشغيل. حاول مرة أخرى.' }))
       }

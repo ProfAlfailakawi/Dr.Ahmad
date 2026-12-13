@@ -7,7 +7,7 @@
  */
 
 export type NativeAudioSource = 'article' | 'radio'
-export type NativeAudioCommand = 'toggle' | 'pause' | 'back' | 'forward'
+export type NativeAudioCommand = 'toggle' | 'pause' | 'back' | 'forward' | 'next'
 
 export type NativeAudioMessage = {
   v: 1
@@ -23,6 +23,7 @@ export type NativeAudioMessage = {
   rate?: number
   nextTitle?: string
   nextInSeconds?: number
+  supportsNext?: boolean
 }
 
 export const ARTICLE_READING_LABEL = 'قراءة المقال'
@@ -32,13 +33,30 @@ const MAX_ITEM_SECONDS = 6 * 3600
 
 type NativeWindow = {
   webkit?: { messageHandlers?: { nativeAudio?: { postMessage: (message: unknown) => void } } }
+  NativeAudioAndroid?: {
+    publish: (message: string) => void
+    notificationsEnabled: () => boolean
+    shouldAskNotificationPermission: () => boolean
+    requestNotifications: () => void
+  }
   __nativeAudio?: { command: (name: string, source?: string) => void }
 }
 
 const host = (): NativeWindow | null => (typeof window === 'undefined' ? null : (window as unknown as NativeWindow))
 
 export function nativeAudioAvailable(): boolean {
-  return Boolean(host()?.webkit?.messageHandlers?.nativeAudio)
+  return Boolean(host()?.webkit?.messageHandlers?.nativeAudio || host()?.NativeAudioAndroid)
+}
+
+/* Android asks only when a person starts audio, never on application launch. */
+export function prepareAndroidAudioNotifications(): void {
+  const bridge = host()?.NativeAudioAndroid
+  if (!bridge || bridge.notificationsEnabled() || !bridge.shouldAskNotificationPermission()) return
+  const english = document.documentElement.lang.toLowerCase().startsWith('en')
+  const question = english
+    ? 'Allow notifications so audio controls stay available when you leave the app?'
+    : 'تسمح بالإشعارات حتى تبقى أزرار الصوت متاحة عند مغادرة التطبيق؟'
+  if (window.confirm(question)) bridge.requestNotifications()
 }
 
 /* معرّف المقال من مساره: حروف وأرقام و - _ . % فقط، ولا يتجاوز الحدّ. */
@@ -59,7 +77,7 @@ const cleanTitle = (value: string) => value.replace(/\s+/g, ' ').trim().slice(0,
 const seconds = (value: number) => (Number.isFinite(value) && value >= 0 ? Math.round(value * 10) / 10 : 0)
 
 export function articleMessage(
-  track: { path: string; title: string },
+  track: { path: string; title: string; nextTitle?: string },
   clock: { current: number; duration: number; playing: boolean; loading: boolean; rate?: number },
 ): NativeAudioMessage | null {
   const id = articleIdFromPath(track.path)
@@ -70,6 +88,7 @@ export function articleMessage(
     v: 1, source: 'article', op: 'state', id, title,
     duration: seconds(clock.duration), position: Math.min(seconds(clock.current), seconds(clock.duration)),
     playing: clock.playing, loading: clock.loading, rate: playbackRate(clock.rate),
+    ...(track.nextTitle ? { nextTitle: cleanTitle(track.nextTitle), supportsNext: true } : {}),
   }
 }
 
@@ -97,12 +116,23 @@ export const closeMessage = (source: NativeAudioSource, id: string): NativeAudio
 
 export function postNativeAudio(message: NativeAudioMessage | null): void {
   if (!message) return
-  try { host()?.webkit?.messageHandlers?.nativeAudio?.postMessage(message) } catch { /* لا يعطّل الصفحة شيءٌ هنا */ }
+  try {
+    const w = host()
+    if (w?.webkit?.messageHandlers?.nativeAudio) w.webkit.messageHandlers.nativeAudio.postMessage(message)
+    else if (w?.NativeAudioAndroid) {
+      /* Android receives only controls and timing; no item title, id or next-item text. */
+      w.NativeAudioAndroid.publish(JSON.stringify({
+        v: message.v, source: message.source, op: message.op, id: message.id, duration: message.duration,
+        position: message.position, playing: message.playing, supportsNext: message.supportsNext,
+        english: document.documentElement.lang.toLowerCase().startsWith('en'),
+      }))
+    }
+  } catch { /* لا يعطّل الصفحة شيءٌ هنا */ }
 }
 
 type Handlers = Partial<Record<NativeAudioCommand, () => void>>
 const registry: Partial<Record<NativeAudioSource, Handlers>> = {}
-const COMMANDS: NativeAudioCommand[] = ['toggle', 'pause', 'back', 'forward']
+const COMMANDS: NativeAudioCommand[] = ['toggle', 'pause', 'back', 'forward', 'next']
 
 /* يُرجع دالة إلغاء. الأمر يصل بكلمةٍ ثابتة من التطبيق ولا يحمل بياناتٍ. */
 export function registerNativeAudioCommands(source: NativeAudioSource, handlers: Handlers): () => void {

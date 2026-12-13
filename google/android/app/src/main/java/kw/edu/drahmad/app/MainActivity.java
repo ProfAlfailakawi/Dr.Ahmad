@@ -15,6 +15,11 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        WebView webView = getBridge() == null ? null : getBridge().getWebView();
+        if (webView != null) {
+            AudioMediaService.attachWebView(webView);
+            webView.addJavascriptInterface(new AudioJavascriptBridge(this, webView), "NativeAudioAndroid");
+        }
         if (savedInstanceState == null) openAppLink(getIntent());
     }
 

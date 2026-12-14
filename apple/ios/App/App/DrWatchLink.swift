@@ -28,6 +28,10 @@ final class DrWatchLink {
     func activate() {
         #if canImport(WatchConnectivity)
         WatchKitPhoneLink.shared.source = { now in DrWatchLink.shared.snapshot(at: now) }
+        WatchKitPhoneLink.shared.onCommand = { message in
+            guard let command = DrWristCommand.from(message, now: Date()) else { return }
+            DrWatchLink.shared.perform(command)
+        }
         WatchKitPhoneLink.shared.activate()
         #endif
     }
@@ -186,14 +190,3 @@ final class DrWatchLink {
         return true
     }
 }
-
-#if canImport(WatchConnectivity)
-/// The watch's buttons arrive as messages with no reply asked (the kit's own handler answers only requests for the day).
-extension WatchKitPhoneLink {
-    @objc(session:didReceiveMessage:)
-    nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
-        guard let command = DrWristCommand.from(message, now: Date()) else { return }
-        Task { @MainActor in DrWatchLink.shared.perform(command) }
-    }
-}
-#endif

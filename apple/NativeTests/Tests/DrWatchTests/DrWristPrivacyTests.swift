@@ -38,6 +38,14 @@ final class DrWristPrivacyTests: XCTestCase {
         }
     }
 
+    func testMainPlayerPageOffersQuietHoursSettings() throws {
+        let code = try String(contentsOf: apple.appendingPathComponent("watch/App/DrWristViews.swift"), encoding: .utf8)
+        let playerStart = try XCTUnwrap(code.range(of: "private struct PlayerPage: View"))
+        let listStart = try XCTUnwrap(code.range(of: "// MARK: Page 2: the short list", range: playerStart.upperBound..<code.endIndex))
+        let playerPage = code[playerStart.lowerBound..<listStart.lowerBound]
+        XCTAssertTrue(playerPage.contains("WatchKitQuietHoursButton(arabic: text.kit.arabic)"))
+    }
+
     /// The kit's scan: no money, no grades or rank, no speech or played sound, no loud effect, no network, no other haptic engine.
     func testNoMoneyScoresSoundOrNetworkOnTheWrist() throws {
         XCTAssertEqual(try WatchGuard.violations(under: wrist), [])

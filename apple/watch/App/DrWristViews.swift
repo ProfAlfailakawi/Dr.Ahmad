@@ -70,6 +70,7 @@ private struct PlayerPage: View {
                 if let s = snapshot {
                     WatchKitUpdatedLine(readAt: s.readAt, now: now, zone: s.timeZone, words: text.kit)
                 }
+                WatchKitQuietHoursButton(arabic: text.kit.arabic)
             }
             .padding(.horizontal, 2)
         }

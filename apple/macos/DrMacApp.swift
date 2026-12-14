@@ -17,7 +17,7 @@ struct DrMacApp: App {
     @NSApplicationDelegateAdaptor(DrMacAppDelegate.self) private var delegate
     @StateObject private var model = DrMacModel()
     @AppStorage("dr.mac.theme") private var theme = DrMacThemeChoice.auto.rawValue
-    @AppStorage(DrMacApp.menuBarKey) private var showsMenuBar = true
+    @State private var showsMenuBar = UserDefaults.standard.object(forKey: DrMacApp.menuBarKey) as? Bool ?? true
     static let menuBarKey = "dr.mac.menuBarReading"
 
     var body: some Scene {
@@ -37,7 +37,7 @@ struct DrMacApp: App {
         .commands { DrMacCommands(model: model, theme: $theme) }
 
         Settings {
-            DrMacSettings(model: model, theme: $theme)
+            DrMacSettings(model: model, theme: $theme, showsMenuBar: $showsMenuBar)
                 .environment(\.layoutDirection, .rightToLeft)
                 .environment(\.locale, Locale(identifier: "ar-u-nu-latn"))
         }
@@ -92,7 +92,7 @@ struct DrMacCommands: Commands {
 struct DrMacSettings: View {
     @ObservedObject var model: DrMacModel
     @Binding var theme: String
-    @AppStorage(DrMacApp.menuBarKey) private var showsMenuBar = true
+    @Binding var showsMenuBar: Bool
 
     var body: some View {
         Form {
@@ -122,6 +122,9 @@ struct DrMacSettings: View {
         .formStyle(.grouped)
         .frame(width: 460)
         .fixedSize(horizontal: false, vertical: true)
+        .onChange(of: showsMenuBar) { value in
+            UserDefaults.standard.set(value, forKey: DrMacApp.menuBarKey)
+        }
     }
 }
 

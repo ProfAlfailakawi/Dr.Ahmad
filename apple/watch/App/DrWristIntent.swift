@@ -8,7 +8,7 @@ import SwiftUI
 
 struct DrToggleListeningIntent: AppIntent {
     static let title: LocalizedStringResource = "تشغيل أو إيقاف"
-    static let description = IntentDescription("Plays or pauses what Dr. Ahmad's app is playing on the iPhone.")
+    static let description = IntentDescription("Plays or pauses the audio from Dr. Ahmad's companion app.")
     static let openAppWhenRun = true
 
     @MainActor

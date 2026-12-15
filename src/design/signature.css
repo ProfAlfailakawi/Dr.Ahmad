@@ -15,3 +15,268 @@ html[data-native-shell].has-tabbar body{padding-bottom:env(safe-area-inset-botto
 
 /* «صدى الفكرة»: النقطة صغيرة عمداً (23px)، لكن مساحة اللمس حولها 35px دون تحريك النص. */
 .concept-echo-dot::before{content:"";position:absolute;inset:-6px;border-radius:50%}
+
+/* ══ اللغة البصرية المعتمدة للموقع — طبقة عرض فقط ═══════════════════════════
+   ضوء علوي ناعم، ظلال من لون الهوية، وزجاجٌ للتنقّل والأسطح العائمة وحدها.
+   يبقى المحتوى والبطاقات مقروءة على سطحٍ مصمت، مع إبقاء روابط التنقّل الأصلية. */
+:root {
+  --visual-glass: rgb(var(--c-canvas) / .82);
+  --visual-glass-strong: rgb(var(--c-canvas) / .92);
+  --visual-glass-line: rgb(255 255 255 / .72);
+  --visual-glass-edge: rgb(var(--c-accent) / .12);
+  --visual-glass-shadow: 0 20px 46px -30px rgb(var(--c-accent) / .38), 0 1px 0 rgb(255 255 255 / .68) inset;
+  --visual-card-shadow: 0 1px 0 rgb(255 255 255 / .68) inset, 0 18px 40px -30px rgb(var(--c-accent) / .24);
+  --visual-card-shadow-hover: 0 1px 0 rgb(255 255 255 / .74) inset, 0 24px 48px -30px rgb(var(--c-accent) / .34);
+  --visual-lens: linear-gradient(180deg, color-mix(in srgb, rgb(var(--c-accent)) 16%, rgb(var(--c-canvas))), color-mix(in srgb, rgb(var(--c-accent)) 9%, rgb(var(--c-canvas))));
+  --visual-glass-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .38 0 0 0 0 .43 0 0 0 0 .55 0 0 0 .035 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --ui-float-shadow: 0 1px 0 rgb(255 255 255 / .68) inset, 0 18px 40px -30px rgb(var(--c-accent) / .24);
+  --ui-hover-shadow: 0 1px 0 rgb(255 255 255 / .74) inset, 0 24px 48px -30px rgb(var(--c-accent) / .34);
+}
+html.dark {
+  --visual-glass: rgb(var(--c-canvas) / .78);
+  --visual-glass-strong: rgb(var(--c-canvas) / .9);
+  --visual-glass-line: rgb(255 255 255 / .13);
+  --visual-glass-edge: rgb(var(--c-accent) / .2);
+  --visual-glass-shadow: 0 24px 54px -32px rgb(var(--c-accent) / .26), 0 1px 0 rgb(255 255 255 / .08) inset;
+  --visual-card-shadow: 0 1px 0 rgb(255 255 255 / .05) inset, 0 20px 44px -32px rgb(var(--c-accent) / .2);
+  --visual-card-shadow-hover: 0 1px 0 rgb(255 255 255 / .08) inset, 0 26px 52px -32px rgb(var(--c-accent) / .29);
+  --visual-lens: linear-gradient(180deg, color-mix(in srgb, rgb(var(--c-accent)) 28%, rgb(var(--c-canvas))), color-mix(in srgb, rgb(var(--c-accent)) 18%, rgb(var(--c-canvas))));
+  --ui-float-shadow: 0 1px 0 rgb(255 255 255 / .05) inset, 0 20px 44px -32px rgb(var(--c-accent) / .2);
+  --ui-hover-shadow: 0 1px 0 rgb(255 255 255 / .08) inset, 0 26px 52px -32px rgb(var(--c-accent) / .29);
+}
+
+/* حبيبات خافتة تحت الزجاج، مع ضوء واحد من أعلى المشهد. */
+body::before {
+  background-image:
+    var(--visual-glass-grain),
+    radial-gradient(82% 48% at 50% -6%, rgb(var(--c-accent) / .055), transparent 74%);
+  background-size: 160px 160px, auto;
+  opacity: .7;
+}
+html.dark body::before {
+  background-image:
+    var(--visual-glass-grain),
+    radial-gradient(82% 48% at 50% -6%, rgb(var(--c-accent) / .11), transparent 74%);
+  background-size: 160px 160px, auto;
+  opacity: .74;
+}
+
+/* واجهة الموقع تحتفظ بترويساتها وقائمتها الحالية، وتكتسبان مظهر الزجاج العائم. */
+.site-nav {
+  inset-inline: max(12px, calc((100vw - 1200px) / 2)) !important;
+  top: 12px !important;
+  box-sizing: border-box;
+  border: 1px solid var(--visual-glass-line) !important;
+  border-radius: var(--ui-radius-panel);
+  background: var(--visual-glass) !important;
+  background-image: var(--visual-glass-grain) !important;
+  background-size: 160px 160px !important;
+  -webkit-backdrop-filter: blur(24px) saturate(1.45) !important;
+  backdrop-filter: blur(24px) saturate(1.45) !important;
+  box-shadow: var(--visual-glass-shadow), 0 0 0 .5px var(--visual-glass-edge) !important;
+}
+.site-nav.is-solid {
+  border-color: var(--visual-glass-line) !important;
+  background: var(--visual-glass) !important;
+  background-image: var(--visual-glass-grain) !important;
+  background-size: 160px 160px !important;
+  -webkit-backdrop-filter: blur(24px) saturate(1.45) !important;
+  backdrop-filter: blur(24px) saturate(1.45) !important;
+  box-shadow: var(--visual-glass-shadow), 0 0 0 .5px var(--visual-glass-edge) !important;
+}
+.site-menu-overlay {
+  background:
+    radial-gradient(54% 52% at 84% 10%, rgb(var(--c-accent) / .08), transparent 72%),
+    var(--visual-glass-strong) !important;
+  background-image:
+    var(--visual-glass-grain),
+    radial-gradient(54% 52% at 84% 10%, rgb(var(--c-accent) / .08), transparent 72%) !important;
+  background-size: 160px 160px, auto !important;
+  -webkit-backdrop-filter: blur(24px) saturate(1.25) !important;
+  backdrop-filter: blur(24px) saturate(1.25) !important;
+}
+.my-space-overlay {
+  background: rgb(var(--c-accent) / .14) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(1.1) !important;
+  backdrop-filter: blur(14px) saturate(1.1) !important;
+}
+.my-space-panel {
+  border: 1px solid var(--visual-glass-line) !important;
+  background: var(--visual-glass-strong) !important;
+  background-image: var(--visual-glass-grain) !important;
+  background-size: 160px 160px !important;
+  -webkit-backdrop-filter: blur(28px) saturate(1.28) !important;
+  backdrop-filter: blur(28px) saturate(1.28) !important;
+  box-shadow: var(--visual-glass-shadow), 0 0 0 .5px var(--visual-glass-edge) !important;
+}
+[role="dialog"][aria-label="مركز البحث الذكي"] {
+  background: rgb(var(--c-accent) / .16) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(1.1) !important;
+  backdrop-filter: blur(14px) saturate(1.1) !important;
+}
+[role="dialog"][aria-label="مركز البحث الذكي"] > div {
+  border: 1px solid var(--visual-glass-line) !important;
+  background: var(--visual-glass-strong) !important;
+  background-image: var(--visual-glass-grain) !important;
+  background-size: 160px 160px !important;
+  -webkit-backdrop-filter: blur(28px) saturate(1.28) !important;
+  backdrop-filter: blur(28px) saturate(1.28) !important;
+  box-shadow: var(--visual-glass-shadow), 0 0 0 .5px var(--visual-glass-edge) !important;
+}
+
+/* الشريط كبسولة مستقلة عن الحافة، والعدسة الحالية تحمل لون الهوية. */
+.bottom-tabs .lg-tab-bar[data-icons] {
+  --lg-tab-selection: color-mix(in srgb, rgb(var(--c-accent)) 22%, rgb(var(--c-canvas)));
+  --lg-tab-selected: rgb(var(--c-accent-deep));
+  --lg-lens: var(--visual-lens);
+  --lg-lens-drop: rgb(var(--c-accent) / .32);
+}
+html.dark .bottom-tabs .lg-tab-bar[data-icons] { --lg-tab-selected: rgb(var(--c-accent)); }
+.bottom-tabs .lg-tab-bar[data-icons] .lg-tab-labels { z-index: 3; }
+.bottom-tabs .lg-tab-bar[data-icons]:not([data-away]) .lg-tab[aria-current="page"] > .lg-tab-face {
+  color: var(--lg-tab-selected) !important;
+}
+.bottom-tabs .lg-tab-bar[data-icons] .lg-tab[aria-current="page"] .lg-tab-label {
+  color: var(--lg-tab-selected) !important;
+}
+.bottom-tabs .lg-tab-bar[data-icons] > .lg-tab-bar-glass.lg-glass {
+  background-color: var(--visual-glass-strong) !important;
+  background-image: var(--lg-rim, none), var(--visual-glass-grain);
+  background-size: 100% 100%, 160px 160px;
+  border: 1px solid var(--visual-glass-line);
+  box-shadow: var(--visual-glass-shadow), 0 0 0 .5px var(--visual-glass-edge);
+}
+.bottom-tabs .lg-tab-bar[data-icons] .lg-tab-lens.lg-glass {
+  border: 1px solid rgb(var(--c-accent) / .26);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .55), 0 8px 20px -12px rgb(var(--c-accent) / .64);
+}
+html.dark .bottom-tabs .lg-tab-bar[data-icons] .lg-tab-lens.lg-glass {
+  border-color: rgb(var(--c-accent) / .36);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), 0 8px 20px -12px rgb(var(--c-accent) / .56);
+}
+
+/* قشرة لوحة التحكم مستقلة عن تبويبات الموقع؛ تبقى مجموعاتها الأربع في مكانها. */
+[aria-label="تنقل مجالات لوحة التحكم"] {
+  border: 1px solid var(--visual-glass-line) !important;
+  border-radius: 999px !important;
+  background-color: var(--visual-glass-strong) !important;
+  background-image: var(--visual-glass-grain) !important;
+  background-size: 160px 160px !important;
+  -webkit-backdrop-filter: blur(24px) saturate(1.35) !important;
+  backdrop-filter: blur(24px) saturate(1.35) !important;
+  box-shadow: var(--visual-glass-shadow), 0 0 0 .5px var(--visual-glass-edge) !important;
+}
+.admin-dock-grid > button {
+  min-height: 48px !important;
+  border-radius: 999px !important;
+  transition: flex-basis .24s cubic-bezier(.22,1,.36,1), background-color .2s ease, color .2s ease, box-shadow .2s ease !important;
+}
+[aria-label="تنقل مجالات لوحة التحكم"] .admin-dock-grid > button:not([class*="bg-accent"]) {
+  font-size: 0 !important;
+  background: transparent !important;
+  border-color: transparent !important;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+}
+[aria-label="تنقل مجالات لوحة التحكم"] .admin-dock-grid > button:not([class*="bg-accent"])::before {
+  content: "";
+  display: block;
+  width: 18px;
+  height: 18px;
+  margin-inline: auto;
+  background-color: rgb(var(--c-soft));
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+.admin-dock-grid > button:nth-child(1)::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3v2m0 14v2M3 12h2m14 0h2M5.64 5.64l1.42 1.42m9.88 9.88 1.42 1.42m0-12.72-1.42 1.42m-9.88 9.88-1.42 1.42' fill='none' stroke='black' stroke-width='1.8'/%3E%3Ccircle cx='12' cy='12' r='5' fill='none' stroke='black' stroke-width='1.8'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3v2m0 14v2M3 12h2m14 0h2M5.64 5.64l1.42 1.42m9.88 9.88 1.42 1.42m0-12.72-1.42 1.42m-9.88 9.88-1.42 1.42' fill='none' stroke='black' stroke-width='1.8'/%3E%3Ccircle cx='12' cy='12' r='5' fill='none' stroke='black' stroke-width='1.8'/%3E%3C/svg%3E");
+}
+.admin-dock-grid > button:nth-child(2)::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 11 21 3l-8 18-2-8-8-2Z' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round'/%3E%3Cpath d='m11 13 5-5' fill='none' stroke='black' stroke-width='1.8'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 11 21 3l-8 18-2-8-8-2Z' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round'/%3E%3Cpath d='m11 13 5-5' fill='none' stroke='black' stroke-width='1.8'/%3E%3C/svg%3E");
+}
+.admin-dock-grid > button:nth-child(3)::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 4h14v16H5zM8 8h8M8 12h8M8 16h5' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 4h14v16H5zM8 8h8M8 12h8M8 16h5' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+.admin-dock-grid > button:nth-child(4)::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='9' cy='8' r='3' fill='none' stroke='black' stroke-width='1.8'/%3E%3Ccircle cx='17' cy='9' r='2.5' fill='none' stroke='black' stroke-width='1.8'/%3E%3Cpath d='M3 20v-1a6 6 0 0 1 12 0v1M15 15a5 5 0 0 1 6 5' fill='none' stroke='black' stroke-width='1.8'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='9' cy='8' r='3' fill='none' stroke='black' stroke-width='1.8'/%3E%3Ccircle cx='17' cy='9' r='2.5' fill='none' stroke='black' stroke-width='1.8'/%3E%3Cpath d='M3 20v-1a6 6 0 0 1 12 0v1M15 15a5 5 0 0 1 6 5' fill='none' stroke='black' stroke-width='1.8'/%3E%3C/svg%3E");
+}
+.admin-dock-grid > button[class*="bg-accent"] {
+  min-width: 0;
+  padding-inline: 3px;
+  font-size: 11px !important;
+  line-height: 1.15 !important;
+  white-space: normal;
+  color: rgb(var(--c-canvas)) !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .2), 0 8px 20px -14px rgb(var(--c-accent) / .66) !important;
+}
+.admin-dock-grid > button:focus-visible { outline: 2px solid rgb(var(--c-accent)) !important; outline-offset: 2px !important; }
+
+/* الخطّ الهادئ للواجهة والعناوين؛ El Messiri يبقى لعنوان المقدمة وحده. */
+:is(
+  .font-display, h1, h2, h3, h4, h5, h6,
+  [class*="title"], [class*="Title"], [class*="label"], [class*="Label"],
+  [class*="count"], [class*="Count"], [class*="stat"], [class*="Stat"], time,
+  .luxe-name, .card-live__name, .archive-editorial-mark, .media-year-mark,
+  .radio-root
+) {
+  font-family: "Tajawal", system-ui, sans-serif !important;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  font-synthesis: none;
+}
+.tho-path-node text { font-family: "Tajawal", system-ui, sans-serif !important; font-synthesis: none; }
+.article-body p.dropcap::first-letter { font-family: "Tajawal", system-ui, sans-serif !important; font-synthesis: none; }
+.hc2__title.font-display { font-family: "El Messiri", "Tajawal", serif !important; }
+
+/* ظلال البطاقات تبقى خافتة، لكن تستمد لونها من هوية الموقع. */
+.signature-page:not(.admin-dashboard) .spatial-card.rounded-2xl {
+  background-color: rgb(var(--c-canvas)) !important;
+  box-shadow: var(--visual-card-shadow) !important;
+}
+@media (hover: hover) and (pointer: fine) {
+  .signature-page:not(.admin-dashboard) .spatial-card.rounded-2xl:hover {
+    box-shadow: var(--visual-card-shadow-hover) !important;
+  }
+}
+
+/* حلقة تركيز واضحة لعناصر القشرة الزجاجية. */
+.site-nav :is(a, button):focus-visible,
+.site-menu-overlay :is(a, button):focus-visible,
+.my-space-panel :is(a, button, input, textarea, select):focus-visible,
+.bottom-tabs .lg-tab:focus-visible {
+  outline: 2px solid rgb(var(--c-accent)) !important;
+  outline-offset: 3px !important;
+}
+
+@media (max-width: 767.98px) {
+  .site-nav { inset-inline: 8px !important; top: 8px !important; border-radius: 20px; }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .site-nav,
+  .site-nav.is-solid,
+  .site-menu-overlay,
+  .my-space-panel,
+  [role="dialog"][aria-label="مركز البحث الذكي"] > div,
+  [aria-label="تنقل مجالات لوحة التحكم"],
+  .bottom-tabs .lg-tab-bar[data-icons] > .lg-tab-bar-glass.lg-glass {
+    background: rgb(var(--c-canvas)) !important;
+    background-image: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .site-nav { box-shadow: 0 0 0 1px var(--c-hair) !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bottom-tabs .lg-tab-bar[data-icons] :is(.lg-tab, .lg-tab-lens, .lg-tab-label) { animation: none !important; transition: none !important; }
+  .admin-dock-grid > button { transition: none !important; }
+}

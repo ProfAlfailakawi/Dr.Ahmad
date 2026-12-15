@@ -118,32 +118,49 @@ main h3 { text-wrap: balance; }
 .journey__note { opacity: .92; }
 
 /* ---------- شريط التبويب السفلي (جوال) ----------
-   الوجهات الخمس على قطعة زجاج واحدة (glisse TabBar، BottomTabs.tsx). الزجاج ومظهره الليلي وبدائل
-   تقليل الشفافية والحركة من المكتبة؛ هنا الموضع وألوان الموقع فقط. */
+   الوجهات الخمس على قطعة زجاج واحدة (glisse TabBar، BottomTabs.tsx). */
 .bottom-tabs {
   position: fixed; inset-inline: 0; bottom: 0; z-index: 220;
   display: flex; justify-content: center;
-  padding: 0 max(12px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  padding: 0 max(12px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   pointer-events: none; /* الزجاج وحده يستقبل اللمس؛ الصفحة تظهر وتُمرَّر بجانبه */
 }
-/* الشريط معتم فعليا: سطور المقال لا تُقرأ من خلفه، ولا من الفراغ تحته. */
-.bottom-tabs { background: linear-gradient(to top, rgb(var(--c-canvas)) calc(36px + env(safe-area-inset-bottom)), rgb(var(--c-canvas) / 0)); }
-.bottom-tabs .lg-tab-bar[data-icons] > .lg-tab-bar-glass.lg-glass { background-color: rgb(var(--c-canvas) / .97); }
 .bottom-tabs .lg-tab-bar[data-icons] {
   pointer-events: auto;
   --lg-fill: rgb(var(--c-accent));
   --lg-foreground: rgb(var(--c-ink));
-  --lg-tab-width: min(72px, calc((100vw - 32px) / 5)); /* خمسة تبويبات تتّسع لشاشة 320px */
+  --lg-tab-width: min(60px, max(44px, calc((100vw - 64px) / 5)));
 }
-/* glisse يرسم التسميات بـ10px؛ أرضية العائلة 12px. */
+/* تبقى أسماء الوجهات في شجرة الوصول؛ يظهر اسم الوجهة النشطة وحده بصرياً. */
 .bottom-tabs .lg-tab-bar[data-icons] :is(.lg-tab, .lg-tab-copy) { font-size: 12px; }
+.bottom-tabs .lg-tab-bar[data-icons] .lg-tab:not([aria-current="page"]) .lg-tab-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.bottom-tabs .lg-tab-bar[data-icons] .lg-tab[aria-current="page"] .lg-tab-label {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  overflow: visible;
+  clip-path: none;
+}
 .bottom-tabs .lg-tab:focus-visible { outline: 2px solid rgb(var(--c-accent)); outline-offset: 2px; }
 /* القائمة الكاملة نافذة مشروطة: لا يغطي الشريط أسفلها (حجز موعد و«المظهر» وروابط التواصل). */
 html:has(#site-menu-dialog) .bottom-tabs { display: none; }
+/* حين يأخذ حقل التركيز مساحة لوحة المفاتيح على الهاتف، ينزاح الشريط من مجال الكتابة. */
+@media (max-width: 767.98px) {
+  html.has-tabbar:has(input:focus, textarea:focus, select:focus) .bottom-tabs { display: none; }
+}
 /* الشريط للجوال وحده. `md:hidden` على العنصر لا يكفي: قاعدة `.bottom-tabs` أعلاه تُحمَّل بعد أدوات Tailwind فتغلبها. */
 @media (min-width: 768px) { .bottom-tabs { display: none; } }
 @media (max-width: 767.98px) {
-  html.has-tabbar body { padding-bottom: calc(76px + env(safe-area-inset-bottom)); } /* الشريط 60px + فجوة 8px + نَفَس */
+  html.has-tabbar body { padding-bottom: calc(92px + env(safe-area-inset-bottom)); } /* ارتفاع الكبسولة + فراغها السفلي + حافة تنفّس */
   /* الأزرار العائمة والمشغّل ترتفع فوق الشريط ولا تغطّي المحتوى ولا بعضها */
   html.has-tabbar .floating-actions,
   html.has-tabbar .reader-resume-prompt,

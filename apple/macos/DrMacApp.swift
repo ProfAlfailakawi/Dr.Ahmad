@@ -262,9 +262,11 @@ struct DrMacWindow: View {
                     Button { model.printCurrent() } label: { Label("طباعة", systemImage: "printer") }.help("طباعة الصفحة (⌘P)")
                 }
             }
-            ToolbarItem(placement: .primaryAction) {
-                Button { model.refresh() } label: { Label("تحديث", systemImage: "arrow.clockwise") }
-                    .help(model.showsWeb ? "تحديث الصفحة (⌘R)" : "تحديث المحتوى (⌘R)")
+            if !model.showsWeb || !model.webFailed {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { model.refresh() } label: { Label("تحديث", systemImage: "arrow.clockwise") }
+                        .help(model.showsWeb ? "تحديث الصفحة (⌘R)" : "تحديث المحتوى (⌘R)")
+                }
             }
         }
     }

@@ -601,7 +601,7 @@ struct DrNav<Content: View>: View {
     }
 }
 
-/// «افتح في الويب» and refresh in every native screen's navigation bar.
+/// Refresh and app-specific actions in every native screen's navigation bar.
 struct DrToolbar: ToolbarContent {
     var openWeb: () -> Void
     var refresh: (() -> Void)?
@@ -612,7 +612,6 @@ struct DrToolbar: ToolbarContent {
     private var menu: some View {
         Menu {
             if let refresh { Button { refresh() } label: { Label("تحديث", systemImage: "arrow.clockwise") }.keyboardShortcut("r", modifiers: .command) }
-            Button { openWeb() } label: { Label("افتح هذه الشاشة في الويب", systemImage: "safari") }
             if shell.duoSideRail, let extra { extra }
             if shell.offersSiteMenu {
                 Button {

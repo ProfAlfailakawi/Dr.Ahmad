@@ -8,6 +8,8 @@ from pathlib import PurePosixPath
 DOCS = {".md", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".icns", ".pdf"}
 # Only these reviewed files are exclusively involved in the radio Live Activity.
 ACTIVITYKIT_FILES = {
+    "apple/LiveActivityKit/Sources/LiveKitPatterns.swift",
+    "apple/LiveActivityKit/Tests/LiveActivityKitTests/LiveKitPatternsTests.swift",
     "apple/ios/App/LiveAudio/DrAudioCard.swift",
     "apple/ios/App/LiveAudio/DrAudioCardViews.swift",
     "apple/ios/App/Shared/DrShared.swift",

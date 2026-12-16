@@ -5,6 +5,17 @@ import XCTest
 final class DrLiveStateTests: XCTestCase {
     private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
 
+    func testRadioPreviewExpiresAtItsScheduledStart() {
+        var s = DrListenState(title: "الإذاعة", kuwaiti: false, duration: 600, position: 0, playing: true, anchor: t0)
+        s.kind = "radio"
+        s.nextTitle = "المجلس التالي"
+        s.nextAt = t0.addingTimeInterval(60)
+        XCTAssertEqual(s.upcomingRadioTitle(now: t0, stale: false), "المجلس التالي")
+        XCTAssertNil(s.upcomingRadioTitle(now: t0, stale: true))
+        XCTAssertNil(s.upcomingRadioTitle(now: t0.addingTimeInterval(60), stale: false))
+        XCTAssertFalse(s.spokenParts(now: t0.addingTimeInterval(61)).contains("بعدها: المجلس التالي"))
+    }
+
     private func state(playing: Bool = true, position: Double = 60, duration: Double = 600) -> DrListenState {
         DrListenState(title: "هل الامتحان هو الهدف؟", kuwaiti: false, duration: duration, position: position, playing: playing, anchor: t0)
     }

@@ -169,9 +169,9 @@ struct DrAudioFootnote: View {
                 if driven { Text(timerInterval: now...at, pauseTime: nil, countsDown: true, showsHours: false).monospacedDigit() }
                 else { Text(verbatim: DrListenState.clock(at.timeIntervalSince(now))).monospacedDigit() }
             })
-        } else if state.kind == "radio", !state.nextTitle.isEmpty, let at = state.nextAt, at.timeIntervalSince(now) > -60, !stale {
+        } else if let title = state.upcomingRadioTitle(now: now, stale: stale), let at = state.nextAt {
             line("forward.end", HStack(spacing: 4) {
-                Text(verbatim: (state.english ? "Next: " : "بعدها: ") + state.nextTitle).lineLimit(1)
+                Text(verbatim: (state.english ? "Next: " : "بعدها: ") + title).lineLimit(1)
                 if driven { Text(at, style: .time).monospacedDigit() }
                 else { Text(verbatim: DrAudioFootnote.still(at, english: state.english)).monospacedDigit() }
             })

@@ -285,7 +285,9 @@ enum DrAudioCard {
         out.stateWord = s.statusWord
         out.chip = s.chip.isEmpty ? nil : s.chip
         if stale { out.isOld = true; out.tone = .muted }
-        if s.kind == "radio", !s.nextTitle.isEmpty, out.footnote == nil { out.footnote = (s.english ? "Next: " : "بعدها: ") + s.nextTitle }
+        if let title = s.upcomingRadioTitle(now: now, stale: stale), out.footnote == nil {
+            out.footnote = (s.english ? "Next: " : "بعدها: ") + title
+        }
         if s.loading { out.compactValue = ""; out.compactGlyph = "hourglass" }
         return out
     }

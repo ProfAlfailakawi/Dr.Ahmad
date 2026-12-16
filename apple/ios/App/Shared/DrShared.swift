@@ -430,18 +430,25 @@ struct DrListenState: Codable, Hashable {
 
     /// The words VoiceOver reads for the whole card, in the language the card was written in. A running clock is not in it
     /// (it would be old by the time it is spoken); a resting one is.
-    func spokenParts(stale: Bool = false) -> [String] {
+    func spokenParts(stale: Bool = false, now: Date = Date()) -> [String] {
         var parts: [String] = []
         parts.append(statusWord)
         parts.append(title)
         if !chapter.isEmpty { parts.append((english ? "Chapter: " : "المحور: ") + chapter) }
         if !ticking, !isFinished, duration - position >= 1 { parts.append((english ? "Remaining " : "المتبقي ") + Self.clock(max(0, duration - position))) }
-        if kind == "radio", !nextTitle.isEmpty { parts.append((english ? "Next: " : "بعدها: ") + nextTitle) }
+        if let title = upcomingRadioTitle(now: now, stale: stale) { parts.append((english ? "Next: " : "بعدها: ") + title) }
         if sleepAtEnd { parts.append(english ? "Sleep at the end" : "نوم عند النهاية") }
         else if sleepAt != nil { parts.append(english ? "Sleep timer on" : "مؤقت النوم يعمل") }
         if !chip.isEmpty { parts.append(chip) }
         if stale { parts.append(english ? "May be out of date" : "قد لا تكون الحالة محدّثة") }
         return parts
+    }
+
+    /// A scheduled next programme is only a preview until its start. Wait for the player
+    /// to confirm the new programme instead of continuing to announce it as upcoming.
+    func upcomingRadioTitle(now: Date, stale: Bool) -> String? {
+        guard kind == "radio", !stale, !nextTitle.isEmpty, let nextAt, nextAt > now else { return nil }
+        return nextTitle
     }
 }
 

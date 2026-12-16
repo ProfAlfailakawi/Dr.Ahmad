@@ -14,6 +14,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(NavShortcutsPlugin.class);
         super.onCreate(savedInstanceState);
         WebView webView = getBridge() == null ? null : getBridge().getWebView();
         if (webView != null) {

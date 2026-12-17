@@ -23,12 +23,37 @@ GUARD_FILES = {
 }
 
 
+# Home Screen widgets have no Windows counterpart. Exactly the files of this widget change, with a written reason.
+WIDGET_FILES = {
+    ".gitignore",
+    "apple/NativeTests/Sources/DrLiveAudio/DrWidgetFeed.swift",
+    "apple/NativeTests/Tests/NativeCoreTests/DrWidgetTests.swift",
+    "apple/ios/App/App.xcodeproj/project.pbxproj",
+    "apple/ios/App/App/DrWatchLink.swift",
+    "apple/ios/App/App/Screens/DrCompanion.swift",
+    "apple/ios/App/App/Screens/DrListen.swift",
+    "apple/ios/App/DrWidgets/DrWidgets.swift",
+    "apple/ios/App/Shared/DrPageViews.swift",
+    "apple/ios/App/Shared/DrShared.swift",
+    "apple/ios/App/Shared/DrWidgetFeed.swift",
+    "firebase.json",
+    "package.json",
+    "scripts/build-listen-index.mjs",
+    "scripts/lib/widget-feed.mjs",
+    "scripts/test-widget-feed.mjs",
+}
+
+
 def allowed(changed, body):
     native = [p for p in changed if p.startswith(("apple/", "android/", "google/", "play/"))
               and PurePosixPath(p).suffix.lower() not in DOCS and ".xcassets/" not in p]
     windows = [p for p in changed if p.startswith("windows/")
                and PurePosixPath(p).suffix.lower() not in DOCS]
     if not native or windows:
+        return True
+    exception = re.search(r"(?im)^##\s+Windows exception\s*$([\s\S]*?)(?=^#{1,6}\s|\Z)", body)
+    if (exception is not None and "WidgetKit-only" in exception.group(1) and len(exception.group(1).strip()) >= 60
+            and all(p in WIDGET_FILES | GUARD_FILES or PurePosixPath(p).suffix.lower() in DOCS for p in changed)):
         return True
     section = re.search(r"(?im)^##\s+Windows\s*$([\s\S]*?)(?=^#{1,6}\s|\Z)", body)
     return (set(native) <= ACTIVITYKIT_FILES

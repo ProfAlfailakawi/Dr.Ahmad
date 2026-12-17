@@ -56,13 +56,17 @@
 		D7A11B0C5E3F4A6B9C2D1E01 /* DrLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A11B0C5E3F4A6B9C2D1E02 /* DrLibrary.swift */; };
 		C03B52B3F85908F125876FFD /* DrWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = D46CF8922165F94B5728A65B /* DrWidgets.swift */; };
 		8E1F596B273C4678E38A2FCB /* DrShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 316F107FD9D3C1144F86AAD5 /* DrShared.swift */; };
+		8B15AC3E5D8B02611F74C429 /* DrPageViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F6A4F678E0830403BFE296D /* DrPageViews.swift */; };
+		D86A22F1005C6393B9A4644E /* DrWidgetFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A4D2E926649AD000A498C49 /* DrWidgetFeed.swift */; };
 		E14C69B1912B44BBAF0EE593 /* DrShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 316F107FD9D3C1144F86AAD5 /* DrShared.swift */; };
+		DB152A8D7382989C3D23E082 /* DrWidgetFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A4D2E926649AD000A498C49 /* DrWidgetFeed.swift */; };
 		9703A7ECBE829F86598F9F9B /* DrWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 33489F52B71380A004D99559 /* DrWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		D52B3DE3D660CD77E8A3D3D8 /* KitContinuity.swift in Sources */ = {isa = PBXBuildFile; fileRef = D349E8164F6B83BC524E7817 /* KitContinuity.swift */; };
 		0DB4ED3BCBB48C42ECAC2446 /* ShellContinuity.swift in Sources */ = {isa = PBXBuildFile; fileRef = E07217ADEE763D2937961006 /* ShellContinuity.swift */; };
 		3F9707C327D7A8A12A59F665 /* ShellNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D2D5942D552F31CDA78B35C /* ShellNotifications.swift */; };
 		5A1A0E0A5C0000000000A001 /* AppShortcuts.strings in Resources */ = {isa = PBXBuildFile; fileRef = 5A1A0E0A5C0000000000A003 /* AppShortcuts.strings */; };
 		1A44053B80BAE88620852FF8 /* DrShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 316F107FD9D3C1144F86AAD5 /* DrShared.swift */; };
+		5E54B3F60FB9B2A3E9DE7DF2 /* DrWidgetFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A4D2E926649AD000A498C49 /* DrWidgetFeed.swift */; };
 		248CD9148F8752FBB5E2490B /* DrShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = F5EF8944DF66F3D4C6A4DEDB /* DrShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		61C005A742D00CD464200580 /* DrShareLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = D566DFE03AA6156A8B6ED270 /* DrShareLogic.swift */; };
 		66E55387F48E710B32B15F4D /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 12F5FF64FEDC8DDA91A9F105 /* Foundation.framework */; };
@@ -272,6 +276,8 @@
 		D46CF8922165F94B5728A65B /* DrWidgets.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DrWidgets.swift; sourceTree = "<group>"; };
 		EBC32BD8CDB39002DE8DC03B /* DrReadLaterControl.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DrReadLaterControl.swift; sourceTree = "<group>"; };
 		316F107FD9D3C1144F86AAD5 /* DrShared.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DrShared.swift; sourceTree = "<group>"; };
+		8F6A4F678E0830403BFE296D /* DrPageViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DrPageViews.swift; sourceTree = "<group>"; };
+		0A4D2E926649AD000A498C49 /* DrWidgetFeed.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DrWidgetFeed.swift; sourceTree = "<group>"; };
 		E16BD776E58FF0348A5AF191 /* DrControls.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DrControls.swift; sourceTree = "<group>"; };
 		A42F1073B96C0906F83F5460 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		BF6B75901242A88E4F968545 /* DrWidgets.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = DrWidgets.entitlements; sourceTree = "<group>"; };
@@ -549,6 +555,8 @@
 			isa = PBXGroup;
 			children = (
 				316F107FD9D3C1144F86AAD5 /* DrShared.swift */,
+				8F6A4F678E0830403BFE296D /* DrPageViews.swift */,
+				0A4D2E926649AD000A498C49 /* DrWidgetFeed.swift */,
 				E16BD776E58FF0348A5AF191 /* DrControls.swift */,
 				D7A10000000000000D00D002 /* DrLiveIntents.swift */,
 			);
@@ -933,6 +941,7 @@
 				E90E15FE5CCA89CDA554EF4B /* DrLogic.swift in Sources */,
 				D7A11B0C5E3F4A6B9C2D1E01 /* DrLibrary.swift in Sources */,
 				E14C69B1912B44BBAF0EE593 /* DrShared.swift in Sources */,
+				DB152A8D7382989C3D23E082 /* DrWidgetFeed.swift in Sources */,
 				61C005A742D00CD464200580 /* DrShareLogic.swift in Sources */,
 				AB4CA776B74CA56C7F2BEEB6 /* DrReadLater.swift in Sources */,
 				D4A7C0000000000000000040 /* WatchKitSnapshot.swift in Sources */,
@@ -960,6 +969,8 @@
 				3BD804EA324733794AB1A080 /* DrReadLaterControl.swift in Sources */,
 				38132303520747F3DF7E65EA /* DrControls.swift in Sources */,
 				8E1F596B273C4678E38A2FCB /* DrShared.swift in Sources */,
+				8B15AC3E5D8B02611F74C429 /* DrPageViews.swift in Sources */,
+				D86A22F1005C6393B9A4644E /* DrWidgetFeed.swift in Sources */,
 				D7A10000000000000D00D00D /* DrListenLiveActivity.swift in Sources */,
 				D7A10000000000000D00D008 /* LiveKitCore.swift in Sources */,
 				D7A10000000000000D00D009 /* LiveKitViews.swift in Sources */,
@@ -982,6 +993,7 @@
 			files = (
 				78BC0AFD6C9CC66B730EA25D /* ShareViewController.swift in Sources */,
 				1A44053B80BAE88620852FF8 /* DrShared.swift in Sources */,
+				5E54B3F60FB9B2A3E9DE7DF2 /* DrWidgetFeed.swift in Sources */,
 				F3DADEF2F5F71610CD4EEB0B /* DrLogic.swift in Sources */,
 				9EBE6F8BE905998A30A2C5B0 /* DrShareLogic.swift in Sources */,
 			);

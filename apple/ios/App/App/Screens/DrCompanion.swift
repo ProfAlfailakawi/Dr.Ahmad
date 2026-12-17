@@ -88,6 +88,13 @@ final class DrCompanion {
             ShellModel.shared.whenSignedIn { ShellModel.shared.open("/contact") }
         case .search(let words):
             search(String(words.prefix(200)))
+        case .resume:
+            ShellModel.shared.whenSignedIn {
+                ShellModel.shared.open("/listen")
+                DrWatchLink.shared.perform(.resume)
+            }
+        case .episode(let slug):
+            if DrHandoff.isSlug(slug) { open(kind: .episode, slug: slug) }
         case .later:
             ShellModel.shared.whenSignedIn {
                 ShellModel.shared.open("/articles")

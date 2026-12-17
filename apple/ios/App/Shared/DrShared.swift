@@ -176,6 +176,14 @@ enum DrShared {
         writeData(data, account: account)
     }
 
+    static func readListenMark() -> DrListenMark? {
+        readData(account: DrListenMark.account).flatMap { try? JSONDecoder().decode(DrListenMark.self, from: $0) }
+    }
+
+    static func writeListenMark(_ mark: DrListenMark) {
+        if let data = try? JSONEncoder().encode(mark) { writeData(data, account: DrListenMark.account) }
+    }
+
     static func clear() { SecItemDelete(query() as CFDictionary) }
 
     // MARK: Links
@@ -193,6 +201,8 @@ enum DrShared {
         case contact(String)     // words for the contact form's message (the person sends it himself)
         case search(String)      // words for the articles' search field
         case later               // the «للقراءة لاحقاً» list
+        case resume              // carry on the recording where the person stopped (the widget's «أكمل»)
+        case episode(String)     // one episode, waiting for the person to press play
     }
 
     /// The longest text a link may carry into the contact form or the search field (the form's own limit).
@@ -220,6 +230,8 @@ enum DrShared {
         case "contact": return words("m").map(Link.contact)
         case "search": return words("q").map(Link.search)
         case "later": return .later
+        case "resume": return .resume
+        case "episode": return slug().map(Link.episode)
         default: return nil
         }
     }
@@ -234,6 +246,12 @@ enum DrShared {
 
     static func url(contact message: String) -> URL { url(host: "contact", name: "m", value: message) }
     static func url(search query: String) -> URL { url(host: "search", name: "q", value: query) }
+    static var resumeURL: URL { URL(string: "\(scheme)://resume")! }
+    static func url(episode slug: String) -> URL {
+        var c = URLComponents(); c.scheme = scheme; c.host = "episode"
+        c.percentEncodedPath = "/" + (slug.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? slug)
+        return c.url ?? url(screen: "listen")
+    }
     static var laterURL: URL { URL(string: "\(scheme)://later")! }
 
     private static func url(host: String, name: String, value: String) -> URL {

@@ -8,44 +8,116 @@ import ActivityKit
 @main
 struct DrWidgetsBundle: WidgetBundle {
     var body: some Widget {
-        if #available(iOS 17.0, *) { DrQuickAccessWidget() }
         DrTodayWidget()
+        if #available(iOS 17.0, *) {
+            DrQuickAccessWidget()
+            DrCategoryWidget()
+        }
         if #available(iOS 16.2, *) { DrListenLiveActivity() }
         if #available(iOS 18.0, *) { DrReadLaterControl() }
     }
 }
 
-// MARK: - Timeline
+// MARK: - The public file
+
+/// Fetches `/widget/feed.json` and keeps the last good copy in the extension's own defaults. A failure keeps what
+/// is there. Nothing about the person is sent: a plain GET of a static file.
+enum DrShelfSource {
+    private static let dataKey = "dr.widget.feed", dateKey = "dr.widget.feed.at"
+
+    /// What is on hand without the network: the same merge the timeline shows.
+    static func cached() -> DrShelf {
+        let d = UserDefaults.standard
+        return DrShelf.merge(app: DrShared.readBriefing(), feed: d.data(forKey: dataKey).flatMap(DrWidgetFeed.decode),
+                             fetchedAt: d.object(forKey: dateKey) as? Date)
+    }
+
+    static func load() async -> DrShelf {
+        let d = UserDefaults.standard
+        var at = d.object(forKey: dateKey) as? Date
+        var feed = d.data(forKey: dataKey).flatMap(DrWidgetFeed.decode)
+        // The widgets share the copy: one request in six hours, however many are on the screen.
+        if feed == nil || at.map({ Date().timeIntervalSince($0) > 6 * 3600 }) ?? true, let url = URL(string: DrWidgetFeed.path) {
+            var request = URLRequest(url: url, timeoutInterval: 10)
+            request.httpShouldHandleCookies = false
+            if let (data, response) = try? await URLSession.shared.data(for: request),
+               (response as? HTTPURLResponse)?.statusCode == 200, let fresh = DrWidgetFeed.decode(data) {
+                feed = fresh; at = Date()
+                d.set(data, forKey: dataKey); d.set(at, forKey: dateKey)
+            }
+        }
+        return DrShelf.merge(app: DrShared.readBriefing(), feed: feed, fetchedAt: at)
+    }
+
+    static let sample = DrShelf(briefing: .sample, feed: DrWidgetFeed(v: 1,
+        articles: DrBriefing.sample.pool.map { .init(s: $0.id, t: $0.title, c: $0.category, dt: $0.date) },
+        episodes: [.init(s: "sample-1", t: "النجاح الذي لا يفرح صاحبه", c: "التعليم", dur: 219)]))
+}
+
+/// Now and the next Kuwait midnights, so the day's piece moves on by itself even with no network.
+private func dayStarts(_ now: Date) -> [Date] {
+    var dates = [now]
+    var t = now
+    for _ in 0..<6 { t = DrBriefing.nextMidnight(after: t); dates.append(t.addingTimeInterval(1)) }
+    return dates
+}
+
+/// Ask again shortly after Kuwait midnight (spread over twenty minutes); with no file fetched yet, in 30 to 60 minutes.
+private func nextAsk(_ shelf: DrShelf, _ now: Date) -> Date {
+    if shelf.feed == nil { return now.addingTimeInterval(.random(in: 1800...3600)) }
+    return DrBriefing.nextMidnight(after: now).addingTimeInterval(.random(in: 120...1320))
+}
+
+// MARK: - «مقال اليوم»
 
 struct DrEntry: TimelineEntry {
     let date: Date
-    let briefing: DrBriefing?
+    let shelf: DrShelf
     /// Places past the day's article the person moved with «مقال آخر» (0 on a new day).
     var step: Int = 0
 
-    var item: DrBriefing.Item? { briefing?.featured(now: date, step: step) }
+    var item: DrBriefing.Item? { shelf.briefing?.featured(now: date, step: step) }
 }
 
 struct DrProvider: TimelineProvider {
-    func placeholder(in context: Context) -> DrEntry { DrEntry(date: Date(), briefing: .sample) }
+    func placeholder(in context: Context) -> DrEntry { DrEntry(date: Date(), shelf: DrShelfSource.sample) }
     func getSnapshot(in context: Context, completion: @escaping (DrEntry) -> Void) {
         let now = Date()
-        completion(DrEntry(date: now, briefing: DrShared.readBriefing() ?? (context.isPreview ? .sample : nil),
-                           step: DrWidgetBrowse.step(DrWidgetBrowse.load(), now: now)))
+        let stored = DrShelfSource.cached()
+        let shelf = stored.briefing == nil && context.isPreview ? DrShelfSource.sample : stored
+        completion(DrEntry(date: now, shelf: shelf, step: DrWidgetBrowse.step(DrWidgetBrowse.load(), now: now)))
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<DrEntry>) -> Void) {
-        let now = Date()
-        let stored = DrShared.readBriefing()
-        let browse = DrWidgetBrowse.load()
-        // One entry now and one at each of the next Kuwait midnights, so «مقال اليوم» moves on by itself.
-        var dates = [now]
-        var t = now
-        for _ in 0..<6 { t = DrBriefing.nextMidnight(after: t); dates.append(t.addingTimeInterval(1)) }
-        completion(Timeline(entries: dates.map { DrEntry(date: $0, briefing: stored, step: DrWidgetBrowse.step(browse, now: $0)) }, policy: .after(dates.last ?? now.addingTimeInterval(86_400))))
+        Task {
+            let shelf = await DrShelfSource.load()
+            let now = Date()
+            let browse = DrWidgetBrowse.load()
+            completion(Timeline(entries: dayStarts(now).map { DrEntry(date: $0, shelf: shelf, step: DrWidgetBrowse.step(browse, now: $0)) },
+                                policy: .after(nextAsk(shelf, now))))
+        }
     }
 }
 
-// MARK: - Widget
+private extension View {
+    /// The paper is the widget's background (so the tinted and clear looks can take it away); Lock Screen sizes stay bare.
+    @ViewBuilder func page(_ family: WidgetFamily) -> some View {
+        let isAccessory = family == .accessoryRectangular || family == .accessoryInline || family == .accessoryCircular
+        if #available(iOS 17.0, *) {
+            self.containerBackground(for: .widget) { if isAccessory { Color.clear } else { DrPaper() } }
+        } else {
+            if isAccessory { self } else { self.background(DrPaper()) }
+        }
+    }
+}
+
+private struct DrPaper: View {
+    @Environment(\.colorScheme) private var scheme
+    var body: some View { DrInk.of(scheme).paper }
+}
+
+private func pageSize(_ family: WidgetFamily) -> DrPageSize {
+    family == .systemSmall ? .small : family == .systemMedium ? .medium : .large
+}
 
 struct DrTodayWidget: Widget {
     var body: some WidgetConfiguration {
@@ -54,22 +126,9 @@ struct DrTodayWidget: Widget {
                 .widgetURL(entry.item.map { DrShared.url(article: $0.id) } ?? DrShared.url(screen: "articles"))
         }
         .configurationDisplayName("مقال اليوم")
-        .description("مقال من مقالات د. أحمد الفيلكاوي، يتجدد كل يوم. «مقال آخر» يعرض غيره من أحدث المقالات.")
-        .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])
-    }
-}
-
-private extension View {
-    /// iOS 17+: خلفية الودجت عبر containerBackground (المطلوبة وإلا تظهر «Please adopt containerBackground API»).
-    /// أحجام شاشة القفل تأخذ خلفية شفافة (النظام يرسم الخلفية). iOS 16: خلفية عادية للأحجام الرئيسية فقط.
-    @ViewBuilder func fieldBackground(_ family: WidgetFamily) -> some View {
-        let isAccessory = family == .accessoryRectangular || family == .accessoryInline || family == .accessoryCircular
-        if #available(iOS 17.0, *) {
-            if isAccessory { self.containerBackground(for: .widget) { Color.clear } }
-            else { self.containerBackground(for: .widget) { DrPalette.field } }
-        } else {
-            if isAccessory { self } else { self.background(DrPalette.field) }
-        }
+        .description("ماذا أقرأ اليوم؟ مقال من مقالات د. أحمد الفيلكاوي، يتجدد كل يوم.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryInline])
+        .contentMarginsDisabled()
     }
 }
 
@@ -88,59 +147,32 @@ struct DrTodayView: View {
                     Text("مقال اليوم").font(.caption2).widgetAccentable()
                     Text(item?.title ?? "افتح التطبيق لتحميل المقالات").font(.headline).lineLimit(3)
                 }.frame(maxWidth: .infinity, alignment: .leading)
-            case .systemMedium:
-                HStack(alignment: .top, spacing: 14) {
-                    today(item).frame(maxWidth: .infinity, alignment: .leading)
-                    if let more = entry.briefing?.latest.filter({ $0.id != item?.id }).prefix(2), !more.isEmpty {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("الأحدث").font(.caption2.weight(.semibold)).foregroundStyle(DrPalette.sky)
-                            ForEach(Array(more)) { m in
-                                Link(destination: DrShared.url(article: m.id)) {
-                                    Text(m.title).font(.footnote).foregroundStyle(.white.opacity(0.92)).lineLimit(2).multilineTextAlignment(.leading)
-                                }
-                            }
-                        }.frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                }
             default:
-                today(item)
+                DrArticlePage(head: "مقال اليوم", item: item,
+                              more: Array((entry.shelf.briefing?.pool ?? []).filter { $0.id != item?.id }.prefix(4)),
+                              size: pageSize(family)) {
+                    if (entry.shelf.briefing?.pool.count ?? 0) > 1 { DrNextButton() }
+                }
             }
         }
         .environment(\.layoutDirection, .rightToLeft)
-        .fieldBackground(family)
-    }
-
-    private func today(_ item: DrBriefing.Item?) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("مقال اليوم").font(.caption.weight(.semibold)).foregroundStyle(DrPalette.sky)
-            if let item {
-                Text(item.title).font(.headline).foregroundStyle(.white).lineLimit(family == .systemSmall ? 4 : 3).multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
-                HStack(spacing: 6) {
-                    if !item.category.isEmpty { Text(item.category).font(.caption2.weight(.semibold)).foregroundStyle(DrPalette.sky).lineLimit(1) }
-                    if !item.date.isEmpty && family != .systemSmall { Text(item.date).font(.caption2).foregroundStyle(.white.opacity(0.7)).lineLimit(1) }
-                    Spacer(minLength: 0)
-                    if (entry.briefing?.pool.count ?? 0) > 1 { DrNextButton() }
-                }
-            } else {
-                Text("افتح التطبيق لتحميل المقالات").font(.subheadline).foregroundStyle(.white.opacity(0.85))
-                Spacer(minLength: 0)
-            }
-        }
+        .page(family)
     }
 }
 
 /// «مقال آخر»: moves the widget to another of the newest articles, right on the Home Screen (iOS 17+).
 /// It only changes which title this widget shows; the app is not opened and nothing is fetched.
 private struct DrNextButton: View {
+    @Environment(\.colorScheme) private var scheme
+    private var ink: DrInk { DrInk.of(scheme) }
     var body: some View {
         if #available(iOS 17.0, *) {
             Button(intent: DrWidgetNextIntent()) {
                 Image(systemName: "chevron.forward")
                     .font(.caption.weight(.bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(ink.accent)
                     .frame(width: 26, height: 26)
-                    .background(Circle().fill(Color.white.opacity(0.18)))
+                    .overlay(Circle().strokeBorder(ink.hair, lineWidth: 1))
             }
             .buttonStyle(.plain)
             .accessibilityLabel("مقال آخر")
@@ -156,133 +188,180 @@ struct DrWidgetNextIntent: AppIntent {
     static var isDiscoverable = false
 
     func perform() async throws -> some IntentResult {
-        let count = DrShared.readBriefing()?.pool.count ?? 0
+        let count = DrShelfSource.cached().briefing?.pool.count ?? 0
         DrWidgetBrowse.save(DrWidgetBrowse.next(DrWidgetBrowse.load(), count: count))
         return .result()
     }
 }
 
+// MARK: - «أين وقفت» (the kind id stays «DrQuickAccess», so placed widgets become this page)
 
-// Home Screen reading of the app's existing, role-scoped briefing.
+struct DrListenEntry: TimelineEntry {
+    let date: Date
+    let page: DrListenPage
+    let others: [DrWidgetFeed.Episode]
+    var relevance: TimelineEntryRelevance?
+
+    init(date: Date, mark: DrListenMark?, episodes: [DrWidgetFeed.Episode]) {
+        self.date = date
+        let page = DrListenPage.choose(mark: mark, episodes: episodes, now: date)
+        self.page = page
+        let shown: String? = { switch page { case .resume(let m): return m.slug; case .latest(let e): return e.s; case .empty: return nil } }()
+        others = episodes.filter { $0.s != shown }
+        // Worth surfacing only for a day after the person stopped; otherwise the widget stays quiet.
+        if case .resume(let m) = page, date.timeIntervalSince(m.at) < 86_400 { relevance = TimelineEntryRelevance(score: 1) }
+        else { relevance = TimelineEntryRelevance(score: 0) }
+    }
+}
+
+@available(iOS 17.0, *)
+struct DrListenProvider: TimelineProvider {
+    func placeholder(in context: Context) -> DrListenEntry {
+        DrListenEntry(date: Date(), mark: nil, episodes: DrShelfSource.sample.feed?.episodes ?? [])
+    }
+    func getSnapshot(in context: Context, completion: @escaping (DrListenEntry) -> Void) {
+        completion(context.isPreview ? placeholder(in: context) : DrListenEntry(date: Date(), mark: DrShared.readListenMark(), episodes: []))
+    }
+    func getTimeline(in context: Context, completion: @escaping (Timeline<DrListenEntry>) -> Void) {
+        Task {
+            let shelf = await DrShelfSource.load()
+            let episodes = shelf.feed?.episodes ?? []
+            let mark = DrShared.readListenMark()
+            let now = Date()
+            var dates = [now]
+            // The moment a recording marked as playing would have ended: the page settles without the app.
+            if let end = mark?.soundingUntil, end > now { dates.append(end.addingTimeInterval(1)) }
+            completion(Timeline(entries: dates.map { DrListenEntry(date: $0, mark: mark, episodes: episodes) },
+                                policy: .after(nextAsk(shelf, now))))
+        }
+    }
+}
+
 @available(iOS 17.0, *)
 struct DrQuickAccessWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "DrQuickAccess", provider: DrProvider()) { entry in
-            QuickPanel(title: "د. أحمد", tint: Color(red: 0.2863, green: 0.2353, blue: 0.2039),
-                first: ("المقالات", "book", DrShared.url(screen: "articles")),
-                second: ("الاستماع", "headphones", DrShared.url(screen: "listen")), reading: reading(entry), symbol: "book")
-        }
-        .configurationDisplayName("د. أحمد · نظرة موجزة")
-        .description("نظرة على المعلومات المتاحة في التطبيق.")
-        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
-    }
-
-    private func reading(_ entry: DrEntry) -> QuickReading? {
-        guard let b = entry.briefing, let item = entry.item else { return nil }
-        return QuickReading(headline: item.title, detail: item.category, metrics: [],
-            url: DrShared.url(article: item.id), date: b.updatedAt)
+        StaticConfiguration(kind: "DrQuickAccess", provider: DrListenProvider()) { DrListenWidgetView(entry: $0) }
+            .configurationDisplayName("أين وقفت")
+            .description("الحلقة التي كنت تسمعها وموضعك فيها، أو أحدث حلقة.")
+            .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryCircular])
+            .contentMarginsDisabled()
     }
 }
 
 @available(iOS 17.0, *)
-private struct QuickReading {
-    var headline: String
-    var detail: String
-    var metrics: [(String, Int)]
-    var url: URL
-    var date: Date?
-    var english = false
-    var progress: Double? = nil
-}
-
-@available(iOS 17.0, *)
-private struct QuickPanel: View {
-    let title: String
-    let tint: Color
-    let first: (String, String, URL)
-    let second: (String, String, URL)
-    let reading: QuickReading?
-    let symbol: String
+private struct DrListenWidgetView: View {
+    let entry: DrListenEntry
     @Environment(\.widgetFamily) private var family
 
     var body: some View {
         Group {
-            if family == .systemSmall {
-                VStack(alignment: .leading, spacing: 8) {
-                    Label(title, systemImage: symbol).font(.caption.weight(.semibold))
-                    Spacer(minLength: 0)
-                    Text(reading?.headline ?? first.0)
-                        .font(.headline.weight(.semibold)).lineLimit(4)
-                    if let detail = reading?.detail, !detail.isEmpty {
-                        Text(detail).font(.caption).lineLimit(1).foregroundStyle(.white.opacity(0.8))
+            switch family {
+            case .accessoryCircular:
+                if case .resume(let m) = entry.page {
+                    Gauge(value: m.fraction) { Image(systemName: "bookmark.fill") } currentValueLabel: { Image(systemName: "bookmark.fill") }
+                        .gaugeStyle(.accessoryCircularCapacity)
+                        .accessibilityLabel("بقي \(m.minutesLeft) دقيقة من الحلقة")
+                } else {
+                    ZStack { AccessoryWidgetBackground(); Image(systemName: "headphones") }
+                }
+            case .accessoryRectangular:
+                VStack(alignment: .leading, spacing: 2) {
+                    switch entry.page {
+                    case .resume(let m):
+                        Text("وقفت عند \(DrListenMark.clock(m.position))").font(.caption2).widgetAccentable()
+                        Text(m.title).font(.headline).lineLimit(2).privacySensitive()
+                    case .latest(let e):
+                        Text("أحدث حلقة").font(.caption2).widgetAccentable()
+                        Text(e.t).font(.headline).lineLimit(2)
+                    case .empty:
+                        Text("مجلس الفكرة").font(.headline)
                     }
-                }
-            } else {
-        VStack(alignment: .leading, spacing: 9) {
-            HStack(spacing: 7) {
-                Image(systemName: symbol).font(.caption.weight(.semibold))
-                    .padding(6).background(.white.opacity(0.17), in: Circle())
-                Text(title).font(.subheadline.weight(.semibold))
-                Spacer(minLength: 0)
-                if let date = reading?.date {
-                    Text(date, style: .relative).font(.caption2).foregroundStyle(.white.opacity(0.8))
-                }
-            }
-            if let reading {
-                Link(destination: reading.url) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(reading.headline).font(.headline.weight(.semibold)).lineLimit(family == .systemLarge ? 4 : 2)
-                        if !reading.detail.isEmpty {
-                            Text(reading.detail).font(.caption).foregroundStyle(.white.opacity(0.84)).lineLimit(2)
-                        }
-                        if let progress = reading.progress {
-                            ProgressView(value: progress).tint(.white)
-                        }
-                    }.frame(maxWidth: .infinity, alignment: .leading)
-                }.privacySensitive(false)
-                if !reading.metrics.isEmpty {
-                    HStack(spacing: 6) {
-                        ForEach(Array(reading.metrics.prefix(2).enumerated()), id: \.offset) { _, metric in
-                            HStack(spacing: 5) {
-                                Text("\(metric.1)").font(.subheadline.monospacedDigit().weight(.bold))
-                                Text(metric.0).font(.caption2).lineLimit(1).minimumScaleFactor(0.7)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 5)
-                            .background(.white.opacity(0.15), in: RoundedRectangle(cornerRadius: 9))
-                        }
-                    }.privacySensitive(false)
-                }
-            }
-            if family == .systemLarge || reading == nil {
-                Spacer(minLength: 0)
-                HStack(spacing: 8) {
-                    shortcut(first)
-                    shortcut(second)
-                }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            default:
+                DrListenPageView(page: entry.page, others: entry.others, size: pageSize(family))
             }
         }
-            }
-        }
-        .widgetURL(reading?.url ?? first.2)
-        .foregroundStyle(.white)
-        .environment(\.layoutDirection, reading?.english == true ? .leftToRight : .rightToLeft)
-        .containerBackground(for: .widget) {
-            ZStack(alignment: .topTrailing) {
-                LinearGradient(colors: [tint, tint.opacity(0.85), Color(white: 0.09)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                Circle().stroke(.white.opacity(0.08), lineWidth: 20).frame(width: 120, height: 120).offset(x: 35, y: -65)
-            }.clipped()
-        }
+        .environment(\.layoutDirection, .rightToLeft)
+        .widgetURL(entry.page.bodyURL)
+        .page(family)
     }
+}
 
-    private func shortcut(_ item: (String, String, URL)) -> some View {
-        Link(destination: item.2) {
-            HStack(spacing: 6) {
-                Image(systemName: item.1).font(.caption.weight(.semibold))
-                Text(item.0).font(.caption.weight(.semibold)).lineLimit(2)
-                Spacer(minLength: 0)
-            }.padding(9).frame(maxWidth: .infinity, alignment: .leading)
-                .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 11))
-        }
+// MARK: - «تصنيف محدد»
+
+@available(iOS 17.0, *)
+struct DrCategoryEntity: AppEntity {
+    var id: String
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "تصنيف"
+    static var defaultQuery = DrCategoryQuery()
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: id == Self.automatic ? "تلقائي (تصنيف كل يوم)" : "\(id)") }
+    static let automatic = "*"
+}
+
+@available(iOS 17.0, *)
+struct DrCategoryQuery: EntityQuery {
+    func entities(for identifiers: [String]) async throws -> [DrCategoryEntity] { identifiers.map { DrCategoryEntity(id: $0) } }
+    func suggestedEntities() async throws -> [DrCategoryEntity] {
+        let names = await DrShelfSource.load().feed?.categories ?? []
+        return ([DrCategoryEntity.automatic] + names).map { DrCategoryEntity(id: $0) }
+    }
+    func defaultResult() async -> DrCategoryEntity? { DrCategoryEntity(id: DrCategoryEntity.automatic) }
+}
+
+@available(iOS 17.0, *)
+struct DrCategoryIntent: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "تصنيف المقالات"
+    static var description = IntentDescription("اختر التصنيف الذي تقرأ منه.")
+    @Parameter(title: "التصنيف") var category: DrCategoryEntity?
+}
+
+@available(iOS 17.0, *)
+struct DrCategoryEntry: TimelineEntry {
+    let date: Date
+    let shelf: DrShelf
+    let chosen: String?
+}
+
+@available(iOS 17.0, *)
+struct DrCategoryProvider: AppIntentTimelineProvider {
+    private func chosen(_ i: DrCategoryIntent) -> String? {
+        i.category.flatMap { $0.id == DrCategoryEntity.automatic ? nil : $0.id }
+    }
+    func placeholder(in context: Context) -> DrCategoryEntry { DrCategoryEntry(date: Date(), shelf: DrShelfSource.sample, chosen: nil) }
+    func snapshot(for configuration: DrCategoryIntent, in context: Context) async -> DrCategoryEntry {
+        DrCategoryEntry(date: Date(), shelf: context.isPreview ? DrShelfSource.sample : await DrShelfSource.load(), chosen: chosen(configuration))
+    }
+    func timeline(for configuration: DrCategoryIntent, in context: Context) async -> Timeline<DrCategoryEntry> {
+        let shelf = await DrShelfSource.load()
+        let now = Date()
+        return Timeline(entries: dayStarts(now).map { DrCategoryEntry(date: $0, shelf: shelf, chosen: chosen(configuration)) },
+                        policy: .after(nextAsk(shelf, now)))
+    }
+}
+
+@available(iOS 17.0, *)
+struct DrCategoryWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "DrCategory", intent: DrCategoryIntent.self, provider: DrCategoryProvider()) { DrCategoryView(entry: $0) }
+            .configurationDisplayName("من تصنيف تختاره")
+            .description("مقالات تصنيف واحد، مقال مختلف كل يوم.")
+            .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+            .contentMarginsDisabled()
+    }
+}
+
+@available(iOS 17.0, *)
+private struct DrCategoryView: View {
+    let entry: DrCategoryEntry
+    @Environment(\.widgetFamily) private var family
+
+    var body: some View {
+        let found = entry.shelf.shelf(category: entry.chosen, now: entry.date)
+        DrArticlePage(head: found.map { "من \($0.name)" } ?? "من التصنيفات", item: found?.items.first,
+                      more: Array(found?.items.dropFirst().prefix(4) ?? []),
+                      note: found?.gone == true ? "التصنيف المختار لم يعد موجوداً" : "",
+                      size: pageSize(family)) { EmptyView() }
+            .widgetURL(found?.items.first.map { DrShared.url(article: $0.id) } ?? DrShared.url(screen: "articles"))
+            .page(family)
     }
 }

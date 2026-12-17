@@ -20,6 +20,7 @@ import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync, mkdirSync
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { mergeCanonicalRecords, readCanonicalCms } from './canonical-cms.mjs'
+import { buildWidgetFeed } from './lib/widget-feed.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = resolve(ROOT, 'src/data/listen-index.json')
@@ -316,6 +317,10 @@ spoken.sort((left, right) => left.slug.localeCompare(right.slug))
 writeFileSync(SPOKEN_OUT, `${JSON.stringify({ schemaVersion: 1, episodes: spoken })}\n`)
 spokenKuwaiti.sort((left, right) => left.slug.localeCompare(right.slug))
 writeFileSync(SPOKEN_KW_OUT, `${JSON.stringify({ schemaVersion: 1, episodes: spokenKuwaiti })}\n`)
+
+/* ملف ودجت الآيفون العام. */
+mkdirSync(resolve(ROOT, 'public/widget'), { recursive: true })
+writeFileSync(resolve(ROOT, 'public/widget/feed.json'), `${JSON.stringify(buildWidgetFeed({ articles, episodes }))}\n`)
 
 const timed = episodes.filter((episode) => typeof episode.startSec === 'number').length
 const lines = spoken.reduce((total, item) => total + item.lines.length, 0)

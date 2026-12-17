@@ -165,6 +165,7 @@ final class DrPlayer: ObservableObject {
         guard let s = source else { return }
         lastSaved = position
         DrNative.shared.saveAudioPosition(s, seconds: position)
+        if let e = current { DrWatchLink.shared.playerSaved(e, kuwaiti: kuwaiti, position: position, duration: duration, playing: isPlaying) }
     }
 
     private func stopObserving() {

@@ -17,5 +17,14 @@ class ParityTests(unittest.TestCase):
         self.assertFalse(allowed(["apple/a.swift"], self.body))
 
 
+class WidgetExceptionTests(unittest.TestCase):
+    def test_widget_exception_is_scoped(self):
+        body = "## Windows exception\nWidgetKit-only: Home Screen widgets have no counterpart in the Windows app at all."
+        paths = ["apple/NativeTests/Sources/DrLiveAudio/DrWidgetFeed.swift"]
+        self.assertTrue(allowed(paths, body))
+        self.assertFalse(allowed(paths, ""))
+        self.assertFalse(allowed(paths + ["apple/ios/App/App/NotPartOfThisChange.swift"], body))
+
+
 if __name__ == "__main__":
     unittest.main()

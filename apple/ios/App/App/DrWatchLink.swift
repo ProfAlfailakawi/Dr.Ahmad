@@ -1,4 +1,5 @@
 import Foundation
+import WidgetKit
 #if canImport(WatchConnectivity)
 import WatchConnectivity
 #endif
@@ -124,13 +125,40 @@ final class DrWatchLink {
 
     /// Where the council recording stands, kept so the watch can offer «أكمل الاستماع» (written at most every 10 s).
     private func rememberResume(now: Date) {
-        guard let snap = DrLive.shared.snapshots[.listen] else { return }
+        guard let snap = DrLive.shared.snapshots[.listen] else { restMark(now: now); return }
         let s = snap.state
         let position = s.ticking ? min(s.position + max(now.timeIntervalSince(s.anchor), 0), s.duration) : s.position
+        mark(snap.key, state: s, position: s.isFinished ? s.duration : position, now: now)
         guard !s.ticking || now.timeIntervalSince(lastResumeWrite) >= 10 else { return }
         lastResumeWrite = now
         let r = Resume(slug: snap.key, position: s.isFinished ? s.duration : position, duration: s.duration, kuwaiti: s.kuwaiti)
         if let data = try? JSONEncoder().encode(r) { UserDefaults.standard.set(data, forKey: resumeKey) }
+    }
+
+    // MARK: The Home Screen's bookmark («أين وقفت»)
+
+    private var lastMark: DrListenMark?
+    private var lastMarkWrite: Date = .distantPast
+
+    private func mark(_ slug: String, state s: DrListenState, position: Double, now: Date) {
+        let title = DrNative.shared.cachedSnapshot.listen.first { $0.s == slug }?.t ?? s.title
+        save(DrListenMark(slug: slug, title: title, position: position, duration: s.duration,
+                          playing: s.playing && !s.isFinished, finished: s.isFinished, at: now), now: now)
+    }
+
+    /// The player closed: whatever was marked as playing is now resting where it was last seen.
+    private func restMark(now: Date) {
+        guard var m = lastMark, m.playing else { return }
+        m.position = min(m.position + max(now.timeIntervalSince(m.at), 0), m.duration); m.playing = false; m.at = now
+        save(m, now: now)
+    }
+
+    private func save(_ m: DrListenMark, now: Date) {
+        let changed = DrListenMark.changed(lastMark, m)
+        guard changed || now.timeIntervalSince(lastMarkWrite) >= 10 else { return }
+        lastMark = m; lastMarkWrite = now
+        DrShared.writeListenMark(m)
+        if changed { WidgetCenter.shared.reloadTimelines(ofKind: "DrQuickAccess") }
     }
 
     private func habit() -> DrWristHabit {

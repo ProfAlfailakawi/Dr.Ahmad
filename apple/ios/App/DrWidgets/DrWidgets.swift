@@ -25,6 +25,13 @@ struct DrWidgetsBundle: WidgetBundle {
 enum DrShelfSource {
     private static let dataKey = "dr.widget.feed", dateKey = "dr.widget.feed.at"
 
+    /// What is on hand without the network: the same merge the timeline shows.
+    static func cached() -> DrShelf {
+        let d = UserDefaults.standard
+        return DrShelf.merge(app: DrShared.readBriefing(), feed: d.data(forKey: dataKey).flatMap(DrWidgetFeed.decode),
+                             fetchedAt: d.object(forKey: dateKey) as? Date)
+    }
+
     static func load() async -> DrShelf {
         let d = UserDefaults.standard
         var at = d.object(forKey: dateKey) as? Date
@@ -55,9 +62,10 @@ private func dayStarts(_ now: Date) -> [Date] {
     return dates
 }
 
-/// Ask again shortly after Kuwait midnight (spread over twenty minutes).
-private func afterMidnight(_ now: Date) -> Date {
-    DrBriefing.nextMidnight(after: now).addingTimeInterval(.random(in: 120...1320))
+/// Ask again shortly after Kuwait midnight (spread over twenty minutes); with no file fetched yet, in 30 to 60 minutes.
+private func nextAsk(_ shelf: DrShelf, _ now: Date) -> Date {
+    if shelf.feed == nil { return now.addingTimeInterval(.random(in: 1800...3600)) }
+    return DrBriefing.nextMidnight(after: now).addingTimeInterval(.random(in: 120...1320))
 }
 
 // MARK: - «مقال اليوم»
@@ -75,8 +83,8 @@ struct DrProvider: TimelineProvider {
     func placeholder(in context: Context) -> DrEntry { DrEntry(date: Date(), shelf: DrShelfSource.sample) }
     func getSnapshot(in context: Context, completion: @escaping (DrEntry) -> Void) {
         let now = Date()
-        let stored = DrShared.readBriefing()
-        let shelf = stored == nil && context.isPreview ? DrShelfSource.sample : DrShelf(briefing: stored)
+        let stored = DrShelfSource.cached()
+        let shelf = stored.briefing == nil && context.isPreview ? DrShelfSource.sample : stored
         completion(DrEntry(date: now, shelf: shelf, step: DrWidgetBrowse.step(DrWidgetBrowse.load(), now: now)))
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<DrEntry>) -> Void) {
@@ -85,7 +93,7 @@ struct DrProvider: TimelineProvider {
             let now = Date()
             let browse = DrWidgetBrowse.load()
             completion(Timeline(entries: dayStarts(now).map { DrEntry(date: $0, shelf: shelf, step: DrWidgetBrowse.step(browse, now: $0)) },
-                                policy: .after(afterMidnight(now))))
+                                policy: .after(nextAsk(shelf, now))))
         }
     }
 }
@@ -180,7 +188,7 @@ struct DrWidgetNextIntent: AppIntent {
     static var isDiscoverable = false
 
     func perform() async throws -> some IntentResult {
-        let count = DrShared.readBriefing()?.pool.count ?? 0
+        let count = DrShelfSource.cached().briefing?.pool.count ?? 0
         DrWidgetBrowse.save(DrWidgetBrowse.next(DrWidgetBrowse.load(), count: count))
         return .result()
     }
@@ -216,14 +224,15 @@ struct DrListenProvider: TimelineProvider {
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<DrListenEntry>) -> Void) {
         Task {
-            let episodes = await DrShelfSource.load().feed?.episodes ?? []
+            let shelf = await DrShelfSource.load()
+            let episodes = shelf.feed?.episodes ?? []
             let mark = DrShared.readListenMark()
             let now = Date()
             var dates = [now]
             // The moment a recording marked as playing would have ended: the page settles without the app.
             if let end = mark?.soundingUntil, end > now { dates.append(end.addingTimeInterval(1)) }
             completion(Timeline(entries: dates.map { DrListenEntry(date: $0, mark: mark, episodes: episodes) },
-                                policy: .after(afterMidnight(now))))
+                                policy: .after(nextAsk(shelf, now))))
         }
     }
 }
@@ -273,7 +282,7 @@ private struct DrListenWidgetView: View {
             }
         }
         .environment(\.layoutDirection, .rightToLeft)
-        .widgetURL(DrListenPageView(page: entry.page, size: .small).action)
+        .widgetURL(entry.page.bodyURL)
         .page(family)
     }
 }
@@ -326,7 +335,7 @@ struct DrCategoryProvider: AppIntentTimelineProvider {
         let shelf = await DrShelfSource.load()
         let now = Date()
         return Timeline(entries: dayStarts(now).map { DrCategoryEntry(date: $0, shelf: shelf, chosen: chosen(configuration)) },
-                        policy: .after(afterMidnight(now)))
+                        policy: .after(nextAsk(shelf, now)))
     }
 }
 

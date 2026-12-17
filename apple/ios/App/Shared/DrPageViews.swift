@@ -197,7 +197,8 @@ struct DrListenPageView: View {
                         Text(detail).font(.caption2.weight(.semibold).monospacedDigit()).foregroundStyle(c.soft)
                             .lineLimit(1).minimumScaleFactor(0.8).privacySensitive(isMine)
                         Spacer(minLength: 0)
-                        DrTap(url: action) {
+                        // A small widget has one tap, and a tap on the page never starts sound: no button there.
+                        if size != .small { DrTap(url: action) {
                             HStack(spacing: 4) {
                                 Image(systemName: "play.fill").font(.system(size: 9, weight: .bold))
                                 Text(isMine ? "أكمل" : "استمع").font(.caption.weight(.bold)).fixedSize()
@@ -206,7 +207,7 @@ struct DrListenPageView: View {
                             .padding(.horizontal, 10).padding(.vertical, 5)
                             .overlay(Capsule().strokeBorder(c.ember, lineWidth: 1))
                             .widgetAccentable()
-                        }
+                        } }
                     }
                 } else {
                     Text("لا علامة بعد. افتح «استمع» في التطبيق.").font(.subheadline).foregroundStyle(c.soft)
@@ -250,5 +251,14 @@ struct DrListenPageView: View {
         case .latest(let e): return DrShared.url(episode: e.s)
         case .empty: return DrShared.url(screen: "listen")
         }
+    }
+}
+
+extension DrListenPage {
+    /// Where a tap on the widget itself goes (every size and the Lock Screen): a page, never a playing recording.
+    /// Only the «أكمل» button uses `drahmad://resume`.
+    var bodyURL: URL {
+        if case .latest(let e) = self { return DrShared.url(episode: e.s) }
+        return DrShared.url(screen: "listen")
     }
 }

@@ -120,7 +120,11 @@ final class DrWatchLink {
     private struct Resume: Codable { var slug: String; var position: Double; var duration: Double; var kuwaiti: Bool }
 
     private func savedResume() -> Resume? {
-        UserDefaults.standard.data(forKey: resumeKey).flatMap { try? JSONDecoder().decode(Resume.self, from: $0) }
+        if let r = UserDefaults.standard.data(forKey: resumeKey).flatMap({ try? JSONDecoder().decode(Resume.self, from: $0) }) { return r }
+        // After a reinstall the defaults are gone but the widget's bookmark (keychain) is still there.
+        return DrShared.readListenMark().map {
+            Resume(slug: $0.slug, position: $0.finished ? $0.duration : $0.position, duration: $0.duration, kuwaiti: $0.kuwaiti ?? false)
+        }
     }
 
     /// Where the council recording stands, kept so the watch can offer «أكمل الاستماع» (written at most every 10 s).
@@ -143,7 +147,14 @@ final class DrWatchLink {
     private func mark(_ slug: String, state s: DrListenState, position: Double, now: Date) {
         let title = DrNative.shared.cachedSnapshot.listen.first { $0.s == slug }?.t ?? s.title
         save(DrListenMark(slug: slug, title: title, position: position, duration: s.duration,
-                          playing: s.playing && !s.isFinished, finished: s.isFinished, at: now), now: now)
+                          playing: s.playing && !s.isFinished, finished: s.isFinished, at: now, kuwaiti: s.kuwaiti), now: now)
+    }
+
+    /// The player saved its place (every ten seconds of sound, and on pause): the bookmark follows.
+    func playerSaved(_ e: DrEpisode, kuwaiti: Bool, position: Double, duration: Double, playing: Bool, now: Date = Date()) {
+        guard duration > 0 else { return }
+        save(DrListenMark(slug: e.s, title: e.t, position: min(max(position, 0), duration), duration: duration,
+                          playing: playing, finished: false, at: now, kuwaiti: kuwaiti), now: now, always: true)
     }
 
     /// The player closed: whatever was marked as playing is now resting where it was last seen.
@@ -153,9 +164,9 @@ final class DrWatchLink {
         save(m, now: now)
     }
 
-    private func save(_ m: DrListenMark, now: Date) {
+    private func save(_ m: DrListenMark, now: Date, always: Bool = false) {
         let changed = DrListenMark.changed(lastMark, m)
-        guard changed || now.timeIntervalSince(lastMarkWrite) >= 10 else { return }
+        guard always || changed || now.timeIntervalSince(lastMarkWrite) >= 10 else { return }
         lastMark = m; lastMarkWrite = now
         DrShared.writeListenMark(m)
         if changed { WidgetCenter.shared.reloadTimelines(ofKind: "DrQuickAccess") }

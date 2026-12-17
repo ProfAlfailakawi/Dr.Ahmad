@@ -47,6 +47,18 @@ final class DrWidgetTests: XCTestCase {
         XCTAssertNotEqual(shelf.shelf(category: nil, now: now)?.name, shelf.shelf(category: nil, now: now.addingTimeInterval(86_400))?.name)
     }
 
+    func testBodyTapNeverResumes() {
+        for page: DrListenPage in [.resume(mark(125)), .latest(episodes[0]), .empty] {
+            XCTAssertNotEqual(DrShared.link(from: page.bodyURL), .resume)
+        }
+        XCTAssertEqual(DrShared.link(from: DrListenPage.resume(mark(125)).bodyURL), .screen("/listen"))
+    }
+
+    func testOldMarkWithoutDialectStillReads() throws {
+        let json = #"{"slug":"a","title":"t","position":1,"duration":2,"playing":false,"finished":false,"at":0}"#
+        XCTAssertNil(try JSONDecoder().decode(DrListenMark.self, from: Data(json.utf8)).kuwaiti)
+    }
+
     func testLinks() {
         XCTAssertEqual(DrShared.link(from: DrShared.resumeURL), .resume)
         XCTAssertEqual(DrShared.link(from: DrShared.url(episode: "a-b")), .episode("a-b"))

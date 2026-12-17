@@ -75,6 +75,7 @@ struct DrListenMark: Codable, Equatable {
     var playing: Bool
     var finished: Bool
     var at: Date
+    var kuwaiti: Bool?
 
     static let account = "listening"
 

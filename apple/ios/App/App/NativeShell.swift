@@ -102,6 +102,8 @@ final class ShellModel: ObservableObject {
     var showSidebar: () -> Void = {}
     /// The sidebar asked for the site menu: the split detail uncovers the web page first.
     @Published var webLayerRequest: Date?
+    /// The sidebar's «شاشة القفل» row is chosen: the detail column shows that page over the web view.
+    @Published var lockScreenShown = false
 
     /// The places on screen, last appeared last (a tab can appear before the previous one disappears).
     private var railPlaces: [(id: String, place: DuoRail.Place)] = []
@@ -187,7 +189,8 @@ final class ShellModel: ObservableObject {
         }
         if list != destinations { destinations = list; publishSystemEntries(list); DrNative.shared.pageMoved() }
         let a = dict["active"] as? String
-        if a != active { active = a }
+        // A page that moved on its own comes back into view.
+        if a != active { active = a; lockScreenShown = false }
         if !wasSignedIn && signedIn {
             pageReady = true
             let queue = pending
@@ -248,6 +251,7 @@ final class ShellModel: ObservableObject {
         DuoTabLoading.shared.track(bridge.webView)
     }
     func openSearch() {
+        lockScreenShown = false
         run("window.__nativeShell && window.__nativeShell.search()")
         DuoTabLoading.shared.track(bridge.webView)
     }
@@ -284,6 +288,8 @@ enum ShellScript {
     static let moreID = "__more"
     static let accountID = "__account"
     static let searchID = "__search"
+    /// The native «شاشة القفل» page: not a page of the site, so the web view is never asked for it.
+    static let lockID = "__lock"
     /// Read at document start so a reload keeps the right chrome hidden.
     static var placement: ShellPlacement = .bare
     private static var handler: Handler?
@@ -695,6 +701,9 @@ struct MoreView: View {
                     }
                 }
                 Section {
+                    NavigationLink(value: ShellScript.lockID) { LockScreenRow() }
+                }
+                Section {
                     NavigationLink(value: ShellScript.accountID) {
                         ShellRow(item: ShellNavItem(id: ShellScript.accountID, label: KitConfig.say("الحساب والإعدادات", "Account and settings"), badge: 0), neutral: true)
                     }
@@ -705,6 +714,16 @@ struct MoreView: View {
             .navigationTitle(KitConfig.say("المزيد", "More"))
             .modifier(AppQuickAccessTipWatch(showing: $tipShowing))
             .navigationDestination(for: String.self) { id in
+                if id == ShellScript.lockID {
+                    DrLockScreenPage()
+                        .modifier(DuoRailPlace(id: "more/" + id, place: .nativeScreen))
+                        // On a closed Duo the side rail keeps its top capsule here as on every screen.
+                        .toolbar {
+                            if model.duoSideRail {
+                                ToolbarItemGroup(placement: .primaryAction) { ShellRailButtons(siteMenu: false) }
+                            }
+                        }
+                } else {
                 DrContent(model: model, id: id, placement: .stack, stopsAtBottomBar: true, embedded: true)
                     // A native screen here has no search in its bar (the toolbar below is for web pages only).
                     .modifier(DuoRailPlace(id: "more/" + id, place: DrScreen.showsWeb(id: id) ? .more : .nativeScreen))
@@ -724,7 +743,19 @@ struct MoreView: View {
                     }
                     // A new screen asked for while another is pushed is a new view, so it opens too.
                     .id(id)
+                }
             }
+        }
+    }
+}
+
+/// «شاشة القفل»: the one row that opens the page, the same in «المزيد» and the sidebar.
+struct LockScreenRow: View {
+    var body: some View {
+        HStack(spacing: 12) {
+            IconTile(symbol: "lock.iphone", neutral: true)
+            Text(KitConfig.say("شاشة القفل", "Lock Screen"))
+            Spacer(minLength: 8)
         }
     }
 }
@@ -766,13 +797,14 @@ struct SplitShell: View {
 
     var body: some View {
         NavigationSplitView(columnVisibility: $visibility) {
-            List(selection: Binding(get: { model.active }, set: choose)) {
+            List(selection: Binding(get: { model.lockScreenShown ? ShellScript.lockID : model.active }, set: choose)) {
                 ForEach(model.grouped(model.destinations), id: \.title) { g in
                     Section(g.title) {
                         ForEach(g.items) { item in ShellRow(item: item).tag(Optional(item.id)) }
                     }
                 }
                 Section {
+                    LockScreenRow().tag(Optional(ShellScript.lockID))
                     ShellRow(item: ShellNavItem(id: ShellScript.accountID, label: KitConfig.say("الحساب والإعدادات", "Account and settings"), badge: 0), neutral: true)
                         .tag(Optional(ShellScript.accountID))
                 }
@@ -788,7 +820,7 @@ struct SplitShell: View {
                 }
                 if model.offersSiteMenu {
                     ToolbarItem(placement: .primaryAction) {
-                        Button { model.webLayerRequest = Date() } label: { Image(systemName: "ellipsis.circle") }
+                        Button { model.lockScreenShown = false; model.webLayerRequest = Date() } label: { Image(systemName: "ellipsis.circle") }
                             .accessibilityLabel("صفحات الموقع")
                     }
                 }
@@ -802,6 +834,23 @@ struct SplitShell: View {
             }
                 .modifier(DuoRailPlace(id: "split", place: .split))
                 .toolbar(.hidden, for: .navigationBar)
+                // Over the page, not instead of it: the one web view stays where it is underneath.
+                .accessibilityHidden(model.lockScreenShown)
+                .overlay {
+                    if model.lockScreenShown {
+                        NavigationStack {
+                            DrLockScreenPage()
+                                .toolbar {
+                                    ToolbarItem(placement: .navigationBarLeading) {
+                                        if model.sidebarAway {
+                                            Button { model.showSidebar() } label: { Image(systemName: "sidebar.leading") }
+                                                .accessibilityLabel(KitConfig.say("القائمة", "Menu"))
+                                        }
+                                    }
+                                }
+                        }
+                    }
+                }
         }
         .navigationSplitViewStyle(.balanced)
         .onAppear {
@@ -837,7 +886,18 @@ struct SplitShell: View {
 
     private func choose(_ id: String?) {
         guard let id else { return }
-        if id != ShellScript.accountID && id == model.active { return }
+        let wasOnLockPage = model.lockScreenShown
+        model.lockScreenShown = id == ShellScript.lockID
+        if id == ShellScript.lockID {
+            selectionHaptic()
+            if overlaysPage { withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) { visibility = .detailOnly } }
+            return
+        }
+        if id != ShellScript.accountID && id == model.active {
+            // Back from «شاشة القفل» to the page that was under it.
+            if wasOnLockPage { selectionHaptic(); if overlaysPage { visibility = .detailOnly } }
+            return
+        }
         selectionHaptic()
         model.openDestination(id)
         if overlaysPage { withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) { visibility = .detailOnly } }

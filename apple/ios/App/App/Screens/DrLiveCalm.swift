@@ -71,6 +71,8 @@ final class DrLiveCalm: ObservableObject {
 
     /// The person pressed play and the card could not show because Live Activities are switched off: the first time only, ask.
     func noteWorthyMoment(activitiesEnabled: Bool) {
+        // Switched off on the «شاشة القفل» page: nothing to ask.
+        guard !settings.allOff else { return }
         let status: LivePermissionStatus = activitiesEnabled ? .allowed : .notDetermined
         guard permission.decide(worthyEvent: true, status: status) == .ask else { return }
         permission.recordAsked(now: Date())
@@ -100,8 +102,8 @@ final class DrLiveCalm: ObservableObject {
         case .stop(let kind):
             let a = UIAlertController(
                 title: en ? "Hide the listening card?" : "إيقاف بطاقة الاستماع؟",
-                message: en ? "You hid this card three times. Stop showing it on the Lock Screen? You can turn it back on in Cards and alerts."
-                            : "أخفيت هذه البطاقة ثلاث مرات. نوقف ظهورها على شاشة القفل؟ تعيدها متى شئت من «البطاقات والتنبيهات».",
+                message: en ? "You hid this card three times. Stop showing it on the Lock Screen? You can turn it back on in Lock Screen."
+                            : "أخفيت هذه البطاقة ثلاث مرات. نوقف ظهورها على شاشة القفل؟ تعيدها متى شئت من «شاشة القفل».",
                 preferredStyle: .alert)
             a.addAction(UIAlertAction(title: en ? "Stop it" : "أوقفها", style: .default) { _ in
                 Task { @MainActor in DrLiveCalm.shared.answerStop(kind: kind, stop: true); DrLiveCalm.shared.presentNext() } })
@@ -148,14 +150,32 @@ final class DrLiveCalm: ObservableObject {
     }
 }
 
-/// The row at the end of «استمع» that opens the page. One place for it: the page has no search, help or bell of its own.
-struct DrLiveSettingsRow: View {
+// MARK: - «شاشة القفل»: the one page for the listening card (shared look: `LiveScreenPage`)
+
+/// Opened from one row only: «المزيد» on the iPhone, the sidebar on iPad and an open Duo.
+struct DrLockScreenPage: View {
+    @StateObject private var model = DrLiveCalm.shared.controlCenterModel()
+
     var body: some View {
-        NavigationLink {
-            LiveControlCenterView(model: DrLiveCalm.shared.controlCenterModel())
-        } label: {
-            Label(KitConfig.say("بطاقات الاستماع على شاشة القفل", "Listening cards on the Lock Screen"), systemImage: "lock.rectangle.on.rectangle")
-                .font(.subheadline).foregroundStyle(KitTheme.textPrimary)
+        let en = model.english
+        LiveScreenPage(tint: DrPalette.blue,
+                       summary: en ? "A card appears while you play a recording, an article read aloud or the radio: its title, the time left and the controls."
+                                   : "تظهر البطاقة أثناء تشغيل تسجيل أو مقال مسموع أو الإذاعة، وفيها العنوان والوقت المتبقي وأزرار التحكم.",
+                       privacy: en ? "It never shows your account or your name." : "لا تعرض حسابك ولا اسمك.",
+                       model: model) {
+            sample(english: en)
         }
+    }
+
+    /// The real card, with made-up words and a still clock.
+    private func sample(english en: Bool) -> some View {
+        let now = Date()
+        let state = DrListenState(title: en ? "A council recording" : "تسجيل من المجلس", kuwaiti: false, duration: 1500, position: 480,
+                                  playing: true, anchor: now, english: en, hasNext: true)
+        return DrAudioCardBody(state: state, driven: false, now: now) { control in
+            DrAudioControlGlyph(control: control, state: state)
+        }
+        .environment(\.layoutDirection, en ? .leftToRight : .rightToLeft)
+        .background(DrPalette.deep, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 }

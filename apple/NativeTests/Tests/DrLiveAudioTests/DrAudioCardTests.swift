@@ -133,6 +133,20 @@ final class DrAudioCardTests: XCTestCase {
 
     // MARK: - Alerts: none, ever
 
+    func testTheMainSwitchOffShowsNoCardAndKeepsTheChoices() throws {
+        var settings = LiveCalmSettings(); settings.setCard("article", on: false)
+        settings.allOff = true
+        for kind in DrAudioKind.allCases {
+            XCTAssertNil(decide([snap(kind, id: kind.rawValue)], settings: settings).primary)
+        }
+        // Off stays off after a relaunch.
+        var restored = try JSONDecoder().decode(LiveCalmSettings.self, from: JSONEncoder().encode(settings))
+        XCTAssertTrue(restored.allOff)
+        restored.allOff = false
+        XCTAssertNil(decide([snap(.article, id: "x")], settings: restored).primary)
+        XCTAssertNotNil(decide([snap(.radio, id: "radio")], settings: restored).primary)
+    }
+
     func testNoAudioCardAlertsAndNothingTakesItsPlace() {
         let settings = LiveCalmSettings()
         for kind in DrAudioKind.allCases {

@@ -401,7 +401,6 @@ struct ListenScreen: View {
                 }
             }
             // The one entry to the listening-card settings: at the end of the list, and not while a search or a filter is on.
-            if query.isEmpty && category == nil { DrLiveSettingsRow() }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)

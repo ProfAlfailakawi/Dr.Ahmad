@@ -265,7 +265,8 @@ final class DrLive {
         case .at(let date): fire = date
         case .endOfItem:
             // Pauses just before what is playing ends; nothing is scheduled while it rests (the next play schedules it).
-            if let s = DrAudioHub.primary(Array(snapshots.values), hide: calm.hide, settings: calm.settings, now: now), s.state.ticking {
+            // What plays, whatever the card's switches say: the timer works with the card off too (the watch can set it).
+            if let s = DrAudioHub.primary(Array(snapshots.values), hide: LiveHideMemory(), settings: LiveCalmSettings(), now: now), s.state.ticking {
                 fire = s.state.endDate.addingTimeInterval(-0.5)
             }
         }

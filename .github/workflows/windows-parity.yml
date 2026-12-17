@@ -32,6 +32,40 @@ jobs:
           workflow = ".github/workflows/windows-parity.yml"
           reason = "WidgetKit-only" in os.environ.get("PR_BODY", "")
           allowed = widget in paths and paths <= {widget, workflow} and reason
+          # Android home-screen widgets have no Windows equivalent: exactly the files of that change.
+          android_widgets = {
+              ".github/workflows/windows-parity.yml",
+              "google/android/app/build.gradle",
+              "google/android/app/src/main/AndroidManifest.xml",
+              "google/android/app/src/main/java/kw/edu/drahmad/app/DrCategoryWidget.java",
+              "google/android/app/src/main/java/kw/edu/drahmad/app/DrEpisodeWidget.java",
+              "google/android/app/src/main/java/kw/edu/drahmad/app/DrFeed.java",
+              "google/android/app/src/main/java/kw/edu/drahmad/app/DrTodayWidget.java",
+              "google/android/app/src/main/java/kw/edu/drahmad/app/DrWidgetAlarm.java",
+              "google/android/app/src/main/java/kw/edu/drahmad/app/DrWidgetJob.java",
+              "google/android/app/src/main/java/kw/edu/drahmad/app/DrWidgets.java",
+              "google/android/app/src/main/java/kw/edu/drahmad/app/MainActivity.java",
+              "google/android/app/src/main/res/drawable/dw_paper.xml",
+              "google/android/app/src/main/res/drawable/dw_ribbon_accent.xml",
+              "google/android/app/src/main/res/drawable/dw_ribbon_ember.xml",
+              "google/android/app/src/main/res/layout/widget_dr_category_preview.xml",
+              "google/android/app/src/main/res/layout/widget_dr_episode.xml",
+              "google/android/app/src/main/res/layout/widget_dr_episode_preview.xml",
+              "google/android/app/src/main/res/layout/widget_dr_page.xml",
+              "google/android/app/src/main/res/layout/widget_dr_today_preview.xml",
+              "google/android/app/src/main/res/values-night/widget_colors.xml",
+              "google/android/app/src/main/res/values/widget_colors.xml",
+              "google/android/app/src/main/res/values/widget_strings.xml",
+              "google/android/app/src/main/res/xml-v36/widget_dr_category_info.xml",
+              "google/android/app/src/main/res/xml-v36/widget_dr_episode_info.xml",
+              "google/android/app/src/main/res/xml-v36/widget_dr_today_info.xml",
+              "google/android/app/src/main/res/xml/widget_dr_category_info.xml",
+              "google/android/app/src/main/res/xml/widget_dr_episode_info.xml",
+              "google/android/app/src/main/res/xml/widget_dr_today_info.xml",
+              "google/android/app/src/test/java/kw/edu/drahmad/app/DrFeedTest.java",
+          }
+          changed = {f for f in paths if not f.endswith(".md")}
+          allowed = allowed or (changed <= android_widgets and reason)
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               print("allowed=" + str(allowed).lower(), file=output)
           PYTHON

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="dw_paper">#FCFCFA</color>
+    <color name="dw_ink">#15161A</color>
+    <color name="dw_soft">#4E545E</color>
+    <color name="dw_accent">#3E5C78</color>
+    <color name="dw_ember">#8F5A28</color>
+    <color name="dw_hair">#1F15161A</color>
+</resources>

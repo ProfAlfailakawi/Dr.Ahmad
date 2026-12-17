@@ -82,6 +82,28 @@
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 
+        <!-- Home Screen widgets: the public /widget/feed.json, no account and no key. -->
+        <receiver android:name=".DrTodayWidget" android:exported="false" android:label="@string/dw_today_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_dr_today_info" />
+        </receiver>
+        <receiver android:name=".DrEpisodeWidget" android:exported="false" android:label="@string/dw_episode_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_dr_episode_info" />
+        </receiver>
+        <receiver android:name=".DrCategoryWidget" android:exported="false" android:label="@string/dw_category_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_dr_category_info" />
+        </receiver>
+        <receiver android:name=".DrWidgetAlarm" android:exported="false" />
+        <service android:name=".DrWidgetJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <receiver
             android:name=".AudioCommandReceiver"
             android:exported="false" />
@@ -90,6 +112,7 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />

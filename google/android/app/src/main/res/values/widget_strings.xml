@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dw_today_name">مقال اليوم</string>
+    <string name="dw_today_description">ماذا أقرأ اليوم؟ مقال من مقالات د. أحمد الفيلكاوي، يتجدد كل يوم.</string>
+    <string name="dw_episode_name">أحدث حلقة</string>
+    <string name="dw_episode_description">أحدث حلقة في مجلس الفكرة.</string>
+    <string name="dw_category_name">من التصنيفات</string>
+    <string name="dw_category_description">مقالات تصنيف واحد، تصنيف مختلف كل يوم.</string>
+    <string name="dw_blank">صفحة بيضاء بعد. افتح التطبيق مرة واحدة.</string>
+    <string name="dw_sample_title">النجاح الذي لا يفرح صاحبه</string>
+    <string name="dw_sample_foot">التعليم</string>
+</resources>

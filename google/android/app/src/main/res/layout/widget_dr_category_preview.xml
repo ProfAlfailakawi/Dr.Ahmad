@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:layoutDirection="rtl" android:background="@drawable/dw_paper">
+    <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:paddingStart="14dp" android:paddingTop="12dp" android:paddingBottom="12dp">
+        <TextView android:id="@+id/dw_head" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="11sp" android:textColor="@color/dw_accent" android:maxLines="1" android:ellipsize="end" android:textAlignment="viewStart" android:text="@string/dw_category_name" android:textStyle="bold" />
+        <ImageView android:layout_width="28dp" android:layout_height="1dp" android:layout_marginTop="4dp" android:layout_marginBottom="6dp" android:src="@color/dw_hair" android:scaleType="fitXY" android:importantForAccessibility="no" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+            <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical">
+                <TextView android:id="@+id/dw_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="16sp" android:textColor="@color/dw_ink" android:maxLines="4" android:ellipsize="end" android:textAlignment="viewStart" android:text="@string/dw_sample_title" android:textStyle="bold" android:fontFamily="serif" />
+                <TextView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+                <TextView android:id="@+id/dw_foot" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="11sp" android:textColor="@color/dw_soft" android:maxLines="1" android:ellipsize="end" android:textAlignment="viewStart" android:text="@string/dw_sample_foot" android:textStyle="bold" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/dw_side" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_marginStart="12dp" android:orientation="vertical" android:visibility="gone">
+            <LinearLayout android:id="@+id/dw_side0" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="6dp" android:visibility="gone">
+                <ImageView android:layout_width="match_parent" android:layout_height="1dp" android:src="@color/dw_hair" android:scaleType="fitXY" android:importantForAccessibility="no" /><TextView android:id="@+id/dw_side_text0" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="12sp" android:textColor="@color/dw_ink" android:maxLines="2" android:ellipsize="end" android:textAlignment="viewStart" android:paddingTop="4dp" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/dw_side1" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="6dp" android:visibility="gone">
+                <ImageView android:layout_width="match_parent" android:layout_height="1dp" android:src="@color/dw_hair" android:scaleType="fitXY" android:importantForAccessibility="no" /><TextView android:id="@+id/dw_side_text1" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="12sp" android:textColor="@color/dw_ink" android:maxLines="2" android:ellipsize="end" android:textAlignment="viewStart" android:paddingTop="4dp" />
+            </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/dw_below" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+            <LinearLayout android:id="@+id/dw_below0" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="6dp" android:visibility="gone">
+                <ImageView android:layout_width="match_parent" android:layout_height="1dp" android:src="@color/dw_hair" android:scaleType="fitXY" android:importantForAccessibility="no" /><TextView android:id="@+id/dw_below_text0" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="12sp" android:textColor="@color/dw_ink" android:maxLines="1" android:ellipsize="end" android:textAlignment="viewStart" android:paddingTop="4dp" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/dw_below1" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="6dp" android:visibility="gone">
+                <ImageView android:layout_width="match_parent" android:layout_height="1dp" android:src="@color/dw_hair" android:scaleType="fitXY" android:importantForAccessibility="no" /><TextView android:id="@+id/dw_below_text1" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="12sp" android:textColor="@color/dw_ink" android:maxLines="1" android:ellipsize="end" android:textAlignment="viewStart" android:paddingTop="4dp" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/dw_below2" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="6dp" android:visibility="gone">
+                <ImageView android:layout_width="match_parent" android:layout_height="1dp" android:src="@color/dw_hair" android:scaleType="fitXY" android:importantForAccessibility="no" /><TextView android:id="@+id/dw_below_text2" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="12sp" android:textColor="@color/dw_ink" android:maxLines="1" android:ellipsize="end" android:textAlignment="viewStart" android:paddingTop="4dp" />
+            </LinearLayout>
+            </LinearLayout>
+    </LinearLayout>
+    <ImageView android:layout_width="9dp" android:layout_height="34dp" android:layout_marginStart="8dp" android:layout_marginEnd="12dp" android:src="@drawable/dw_ribbon_accent" android:importantForAccessibility="no" />
+</LinearLayout>

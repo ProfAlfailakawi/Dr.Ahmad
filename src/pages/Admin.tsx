@@ -528,13 +528,30 @@ async function showAdminInboxNotification(title: string, body: string, tag: stri
   try { new Notification(title, options) } catch { }
 }
 
-async function showIncomingMessageNotification(message: Message) {
-  /* خصوصية: كلمات فقط، بلا اسم أو موضوع؛ التفاصيل في الصندوق بعد الفتح. */
-  await showAdminInboxNotification('رسالة جديدة في الموقع', 'افتح لوحة التحكم', `site-message-${message.id}`)
+/* يطابق نص الخادم (src/server/admin-communications.mjs): سطر واحد، بلا روابط ولا بريد في النص الحر. */
+const pushLine = (value: unknown, max: number) => {
+  const text = String(value ?? '')
+    .replace(/https?:\/\/\S+|www\.\S+/giu, '')
+    .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/gu, '')
+    .replace(/\+?\d[\d\s().-]{6,}\d/gu, '')
+    .replace(/\s+/gu, ' ')
+    .trim()
+  return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text
 }
 
-async function showNewSubscriberNotification(subscriber: Subscriber) {
-  await showAdminInboxNotification('مشترك جديد في النشرة', 'افتح لوحة التحكم', `newsletter-subscriber-${subscriber.id}`)
+async function showIncomingMessageNotification(message: Message) {
+  const who = pushLine(message.name, 40)
+  const subject = pushLine(message.topic, 40)
+  const first = String(message.message ?? '').split(/\r?\n/u).map((line) => line.trim()).find(Boolean) || ''
+  const title = who ? `✉️ ${who}${subject ? ` · ${subject}` : ''}`.slice(0, 60) : 'رسالة جديدة في الموقع'
+  await showAdminInboxNotification(title, (who && pushLine(first, 140)) || 'افتح لوحة التحكم', `site-message-${message.id}`)
+}
+
+async function showNewSubscriberNotification(subscriber: Subscriber, count?: number) {
+  const email = String(subscriber.email ?? '').trim()
+  if (!email) return showAdminInboxNotification('مشترك جديد في النشرة', 'افتح لوحة التحكم', `newsletter-subscriber-${subscriber.id}`)
+  const total = count && count > 0 ? ` · صاروا ${count}` : ''
+  await showAdminInboxNotification('📬 مشترك جديد', `${email}${total}`.slice(0, 140), `newsletter-subscriber-${subscriber.id}`)
 }
 
 function useAdminInboxNotifications() {
@@ -547,7 +564,7 @@ function useAdminInboxNotifications() {
     ;(async () => {
       const db = await getDb()
       if (!db || !active) return
-      const { collection, limit, onSnapshot, orderBy, query } = await import('firebase/firestore')
+      const { collection, getCountFromServer, limit, onSnapshot, orderBy, query, where } = await import('firebase/firestore')
       unsubscribeMessages = onSnapshot(
         query(collection(db, 'messages'), orderBy('createdAt', 'desc'), limit(20)),
         (snapshot) => {
@@ -570,7 +587,11 @@ function useAdminInboxNotifications() {
             snapshot.docChanges()
               .filter((change) => change.type === 'added')
               .slice(0, 3)
-              .forEach((change) => void showNewSubscriberNotification({ id: change.doc.id, ...(change.doc.data() as object) } as Subscriber))
+              .forEach((change) => void (async () => {
+                let total: number | undefined
+                try { total = (await getCountFromServer(query(collection(db, 'subscribers'), where('active', '==', true)))).data().count } catch { total = undefined }
+                await showNewSubscriberNotification({ id: change.doc.id, ...(change.doc.data() as object) } as Subscriber, total)
+              })())
           } else {
             subscribersPrimed.current = true
           }

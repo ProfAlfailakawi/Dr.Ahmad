@@ -8,10 +8,41 @@ const htmlEscape = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => 
 const emailHash = (email) => createHash('sha256').update(cleanEmail(email)).digest('hex').slice(0, 32)
 const nowIso = () => new Date().toISOString()
 
-/* خصوصية الإشعارات: نص الدفع كلمات فقط، بلا اسم مرسِل ولا موضوع ولا بريد.
-   التفاصيل الكاملة تبقى في صندوق اللوحة خلف تسجيل الدخول. */
+/* نص الدفع للمالك وحده: سطر واحد قصير (رمز + اسم/موضوع | أول سطر). تُزال الروابط والبريد والأرقام الطويلة من النص الحر،
+   والعنوان ≤ 60 والنص ≤ 140. النصان الثابتان احتياط حين تغيب البيانات. الصندوق خلف تسجيل الدخول يبقى بالنص الكامل. */
 export const SITE_MESSAGE_PUSH = Object.freeze({ title: 'رسالة جديدة في الموقع', body: 'افتح لوحة التحكم' })
 export const NEW_SUBSCRIBER_PUSH = Object.freeze({ title: 'مشترك جديد في النشرة', body: 'افتح لوحة التحكم' })
+
+const PUSH_TITLE_MAX = 60
+const PUSH_BODY_MAX = 140
+const clipPush = (text, max) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text)
+export const pushLine = (value, max = PUSH_BODY_MAX) => clipPush(
+  String(value ?? '')
+    .replace(/https?:\/\/\S+|www\.\S+/giu, '')
+    .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/gu, '')
+    .replace(/\+?\d[\d\s().-]{6,}\d/gu, '')
+    .replace(/\s+/gu, ' ')
+    .trim(),
+  max,
+)
+const firstLine = (value) => String(value ?? '').split(/\r?\n/u).map((line) => line.trim()).find(Boolean) || ''
+
+export function siteMessagePush({ name, topic, message } = {}) {
+  const who = pushLine(name, 40)
+  if (!who) return SITE_MESSAGE_PUSH
+  const subject = pushLine(topic, 40)
+  return {
+    title: clipPush(`✉️ ${who}${subject ? ` · ${subject}` : ''}`, PUSH_TITLE_MAX),
+    body: pushLine(firstLine(message)) || SITE_MESSAGE_PUSH.body,
+  }
+}
+
+export function newSubscriberPush(email, count) {
+  const address = safeString(email, 320)
+  if (!address) return NEW_SUBSCRIBER_PUSH
+  const total = Number.isFinite(count) && count > 0 ? ` · صاروا ${Math.round(count)}` : ''
+  return { title: '📬 مشترك جديد', body: clipPush(`${address}${total}`, PUSH_BODY_MAX) }
+}
 
 function json(res, status, payload, headers = {}) {
   const body = Buffer.from(JSON.stringify(payload))
@@ -283,7 +314,7 @@ export function createAdminCommunications({ getFirestore, verifyAdminRequest }) 
           intent: safeString(body.intent, 120), quality: safeString(body.quality, 120),
           createdAt: FieldValue.serverTimestamp(), source: 'website-api',
         })
-        void sendAdminPush(getFirestore, { ...SITE_MESSAGE_PUSH, tag: `site-message-${ref.id}` })
+        void sendAdminPush(getFirestore, { ...siteMessagePush({ name, topic, message }), tag: `site-message-${ref.id}` })
         json(res, 201, { ok: true, id: ref.id, reference })
         return true
       }
@@ -298,7 +329,14 @@ export function createAdminCommunications({ getFirestore, verifyAdminRequest }) 
         const ref = db.collection('subscribers').doc(email)
         const before = await ref.get()
         await ref.set({ email, active: true, source: 'website-api', updatedAt: FieldValue.serverTimestamp(), ...(before.exists ? {} : { createdAt: FieldValue.serverTimestamp() }) }, { merge: true })
-        if (!before.exists) void sendAdminPush(getFirestore, { ...NEW_SUBSCRIBER_PUSH, tag: `newsletter-subscriber-${emailHash(email)}` })
+        if (!before.exists) {
+          void (async () => {
+            /* العدد استعلام count واحد رخيص؛ إن فشل يبقى الإشعار بالبريد وحده. */
+            let total
+            try { total = (await db.collection('subscribers').where('active', '==', true).count().get()).data().count } catch { total = undefined }
+            await sendAdminPush(getFirestore, { ...newSubscriberPush(email, total), tag: `newsletter-subscriber-${emailHash(email)}` })
+          })()
+        }
         json(res, 200, { ok: true, created: !before.exists })
         return true
       }

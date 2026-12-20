@@ -252,6 +252,10 @@
     ],
     "rewrites": [
       {
+        "source": "/concept/**",
+        "destination": "/index.html"
+      },
+      {
         "source": "/api/**",
         "run": {
           "serviceId": "dr-api",

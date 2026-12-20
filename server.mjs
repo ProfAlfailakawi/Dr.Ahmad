@@ -2982,10 +2982,18 @@ function archiveAnswerInput(value) {
     quote: boundedString(item.quote, 700),
     url: boundedString(item.url, 600),
   } : null).filter((item) => item.slug && item.title && item.quote)
+  /* لا نثق بما يرسله المتصفح: كل شاهد يجب أن يكون مقتبساً فعلاً من متن المقال
+     المنشور بالمعرّف نفسه في الأرشيف، وإلا سقط. العنوان والرابط يُشتقّان من الأرشيف
+     لا من الطلب، فلا يستطيع زائر تلفيق اقتباس يُنسب للدكتور. */
+  const verifiedClientEvidence = clientEvidence.filter((item) => {
+    if (!/^[\w\u0600-\u06FF-]+$/.test(item.slug)) return false
+    const body = archiveBodyForSlug(item.slug)
+    return Boolean(body) && sourceContains(body, item.quote)
+  }).map((item) => ({ ...item, url: `/articles/${item.slug}` }))
   const bookEvidence = findBookEvidence(question, 4)
   /* لا ندع المقالات تزاحم الكتب ولا العكس: أربعة شواهد من النصوص المنشورة
      وأربعة من المتون المفهرسة، ثم يعيد النموذج فقط ما استخدمه فعلاً. */
-  const evidence = [...clientEvidence.slice(0, 4), ...bookEvidence]
+  const evidence = [...verifiedClientEvidence.slice(0, 4), ...bookEvidence]
     .slice(0, 8)
     .map((item, index) => ({ ...item, index: index + 1 }))
   if (!evidence.length) throw new HttpError(400, 'Grounded evidence is required')
@@ -5021,10 +5029,15 @@ async function withinArchiveDailyCap() {
       return true
     })
   } catch (error) {
+    /* يُغلق عند الفشل: إن تعذّر العدّاد المشترك نستعمل عدّاداً محلياً صغيراً لكل نسخة
+       (لا يفتح الباب بلا حدّ، ولا يوقف الاستعمال العادي). */
     console.error('archive daily cap check failed:', error?.message || error)
-    return true
+    if (archiveLocalCap.day !== today) { archiveLocalCap.day = today; archiveLocalCap.count = 0 }
+    archiveLocalCap.count += 1
+    return archiveLocalCap.count <= Math.min(cap, envNumber('ARCHIVE_ANSWER_LOCAL_CAP', 60, 5, 1_000))
   }
 }
+const archiveLocalCap = { day: '', count: 0 }
 
 const mime = {
   '.html': 'text/html; charset=utf-8',

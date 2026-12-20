@@ -202,9 +202,9 @@ function WeeklyPollCompact() {
 export function SelectedWorksStation({ articles, books, papers, media }: { articles: ArticleRecord[]; books: BookRecord[]; papers: PaperRecord[]; media: MediaRecord[] }) {
   const book = books[0], article = articles[0], paper = papers[0], appearance = media[0]
   const deep = [
-    { to: '/atlas', label: 'سماء المقالات', note: 'الأرشيف كخريطة زمنية' },
-    { to: '/ask', label: 'العقل الحي', note: 'اسأل المكتبة مباشرة' },
-    { to: '/decade', label: 'وثيقة العقد', note: 'رحلة الفكرة والأثر' },
+    { to: '/thought', label: 'خريطة الأفكار', note: 'المقالات عبر الزمن ومسارات الفكرة في مكان واحد' },
+    { to: '/ask', label: 'اسأل الأرشيف', note: 'جواب موثّق من كتابات الدكتور' },
+    { to: '/paths', label: 'مسارات القراءة', note: 'خطوات قصيرة مرتّبة من أين تبدأ' },
     { to: '/questions', label: 'سؤال يُقلق التعليم', note: 'زاوية أسبوعية تفاعلية' },
   ]
   return (

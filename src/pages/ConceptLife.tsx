@@ -87,6 +87,7 @@ export default function ConceptLife() {
   useSeo({
     title: term ? `سيرة مفهوم: ${term}` : 'سيرة مفهوم',
     path: `/concept/${encodeURIComponent(term)}`,
+    robots: concept ? undefined : 'noindex, follow',
     description: term ? `رحلة مفهوم «${term}» عبر مقالات د. أحمد الفيلكاوي وكتبه وأبحاثه ولقاءاته، مرتّبةً في الزمن.` : undefined,
   })
 

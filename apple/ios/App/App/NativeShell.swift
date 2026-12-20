@@ -664,7 +664,9 @@ struct TabsShell: View {
                         .modifier(DuoRailPlace(id: ShellScript.moreID, place: .more))
                 } else if let item = model.tabs.first(where: { $0.id == selection }) {
                     let web = DrScreen.showsWeb(id: item.id)
-                    DrContent(model: model, id: item.id, placement: .tabs, stopsAtBottomBar: false, ignoredEdges: [.bottom])
+                    // The rail owns the commands, so a web page runs under the top edge (no bar above it); its column is beside the clock.
+                    DrContent(model: model, id: item.id, placement: .tabs, stopsAtBottomBar: false,
+                              ignoredEdges: web ? [.top, .bottom] : [.bottom])
                         .modifier(DuoRailPlace(id: item.id, place: web ? .webTab : .nativeScreen))
                         .id(item.id)
                 }

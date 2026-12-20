@@ -315,11 +315,9 @@ function SinceLastVisit() {
    تتلألأ بهدوء وتتوهج حين يلمس الزائر اسمها. لون واحد، حركة همس. */
 function Signatures() {
   const sigs = [
-    { to: '/atlas', t: 'سماء المقالات' },
-    { to: '/thought-paths', t: 'مسار الفكرة' },
-    { to: '/paths', t: 'مسارات التعلّم' },
-    { to: '/ask', t: 'العقل الحي' },
-    { to: '/decade', t: 'وثيقة العقد' },
+    { to: '/thought', t: 'خريطة الأفكار' },
+    { to: '/paths', t: 'مسارات القراءة' },
+    { to: '/ask', t: 'اسأل الأرشيف' },
     { to: '/questions', t: 'سؤال يُقلق التعليم' },
   ]
   return (

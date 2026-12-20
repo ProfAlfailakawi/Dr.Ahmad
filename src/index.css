@@ -787,8 +787,8 @@ html.reader-paper .article-journey .bg-wash {
 
 .reader-popular-mark {
   color: inherit;
-  background: linear-gradient(180deg, transparent 70%, rgb(var(--c-accent) / .13) 70%);
-  border-radius: .12em;
+  background: rgb(var(--c-accent) / .07);
+  border-radius: .2em;
   padding-inline: .02em;
 }
 /* بطاقة «حُفظت N مرة» تبقى داخل إطار الشاشة أينما وقعت الجملة — كانت تُقص من
@@ -1953,7 +1953,7 @@ html.dark .atlas-map-mobile {
 
 /* الاقتباسات الرائجة في الليل: الأزرق المسائي فاتح، فيلزم تظليل أوضح قليلاً */
 html.dark .reader-popular-mark {
-  background: linear-gradient(180deg, transparent 68%, rgb(var(--c-accent) / .22) 68%);
+  background: rgb(var(--c-accent) / .16);
 }
 
 /* ---------- الأثر العلمي (Google Scholar) ---------- */
@@ -5963,7 +5963,7 @@ html.dark .content-book-detail .book-detail-cover {
   border-radius: .28em !important;
 }
 .sentence-item.is-sentence-active {
-  background: linear-gradient(180deg, transparent 58%, rgb(var(--c-accent) / .13) 58%) !important;
+  background: rgb(var(--c-accent) / .08) !important;
   color: rgb(var(--c-ink)) !important;
   font-weight: inherit !important;
   box-shadow: none !important;

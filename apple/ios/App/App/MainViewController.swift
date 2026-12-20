@@ -41,9 +41,9 @@ final class MainViewController: CAPBridgeViewController {
         // A reload keeps the URL, so the URL observer stays silent: the rail mark comes back at document start
         // (sessionStorage) and is re-synced, with the Duo geometry, once the load finishes (isLoading below).
         webView.configuration.userContentController.addUserScript(
-            WKUserScript(source: DuoRail.documentStartScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            WKUserScript(source: DuoClosedRail.documentStartScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         webView.configuration.userContentController.addUserScript(
-            WKUserScript(source: DuoRail.searchStartScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            WKUserScript(source: DuoClosedRail.searchStartScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         webView.addObserver(self, forKeyPath: #keyPath(WKWebView.isLoading), options: .new, context: nil)
 
         offlineBanner.translatesAutoresizingMaskIntoConstraints = false
@@ -87,8 +87,8 @@ final class MainViewController: CAPBridgeViewController {
         // No window (the bridge view is being re-parented between shells): keep the last answer, so the bar
         // doesn't flicker off and on again.
         if let window = view.window {
-            let columns = DuoRail.sideColumns(window.reservedRegions(kind: .occlusion).filter(\.isActive).map(\.frame), in: window.bounds.size)
-            let sideRail = DuoRail.isClosed(occlusions: columns,
+            let columns = DuoClosedRail.sideColumns(window.reservedRegions(kind: .occlusion).filter(\.isActive).map(\.frame), in: window.bounds.size)
+            let sideRail = DuoClosedRail.isClosed(occlusions: columns,
                                             divisions: window.reservedRegions(kind: .division).filter(\.isActive).map(\.frame),
                                             bounds: window.bounds.size)
             // Next turn of the main loop: this runs inside a layout pass the SwiftUI shell may be driving.

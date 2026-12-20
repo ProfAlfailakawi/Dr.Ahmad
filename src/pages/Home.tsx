@@ -1036,7 +1036,6 @@ function HomeDepth({ books }: { articles: ArticleRecord[]; books: BookRecord[]; 
             </div>
             <MiniAtlas />
             <ImpactTimeline />
-            <Signatures />
           </motion.div>
         </motion.div>
       )}
@@ -1066,6 +1065,7 @@ function HomeDepth({ books }: { articles: ArticleRecord[]; books: BookRecord[]; 
           </FadeUp>
         </div>
       </section>
+      <Signatures />
 
       {typeof document !== 'undefined' ? createPortal(modal, document.body) : modal}
     </>

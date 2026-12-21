@@ -10,8 +10,8 @@
     <EnableMsixTooling>true</EnableMsixTooling>
     <GenerateAppxPackageOnBuild Condition="'$(Configuration)' == 'Release'">true</GenerateAppxPackageOnBuild>
     <AppxPackageSigningEnabled>false</AppxPackageSigningEnabled>
-    <ApplicationDisplayVersion>1.0.0.0</ApplicationDisplayVersion>
-    <ApplicationVersion>1.0.0.0</ApplicationVersion>
+    <ApplicationDisplayVersion>1.0.18.0</ApplicationDisplayVersion>
+    <ApplicationVersion>1.0.18.0</ApplicationVersion>
     <Platforms>x64</Platforms>
     <PlatformTarget>x64</PlatformTarget>
     <Nullable>enable</Nullable>

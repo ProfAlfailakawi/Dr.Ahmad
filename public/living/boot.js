@@ -24,3 +24,29 @@ const fonts = document.createElement('link');
 fonts.rel = 'stylesheet';
 fonts.href = 'https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@500;700&family=Tajawal:wght@400;500;700;800&display=swap';
 document.head.append(fonts);
+
+// Browser chrome is controlled by the browser. Fullscreen requires a user gesture.
+const screenMode = document.getElementById('screenMode');
+const screenToggle = document.getElementById('screenToggle');
+const screenHelp = document.getElementById('screenHelp');
+const cameraView = !q.has('lecture') && !q.get('remote') && !q.has('home') && !location.hash.includes('show=');
+const root = document.documentElement;
+const standalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const fullscreen = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+const syncScreen = () => {
+  screenMode.hidden = !cameraView || standalone() || fullscreen();
+  if (fullscreen()) screenHelp.hidden = true;
+};
+const enterScreen = async () => {
+  const request = root.requestFullscreen || root.webkitRequestFullscreen;
+  if (!request) { screenHelp.hidden = !screenHelp.hidden; return; }
+  try { await request.call(root); } catch { screenHelp.hidden = false; }
+  syncScreen();
+};
+screenToggle.addEventListener('click', enterScreen);
+document.addEventListener('fullscreenchange', syncScreen);
+document.addEventListener('webkitfullscreenchange', syncScreen);
+syncScreen();
+if (cameraView && !standalone() && navigator.userActivation?.isActive && (root.requestFullscreen || root.webkitRequestFullscreen)) {
+  enterScreen();
+}

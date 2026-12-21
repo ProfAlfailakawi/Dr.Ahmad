@@ -98,7 +98,7 @@ final class ShellModel: ObservableObject {
         return UIDevice.current.userInterfaceIdiom == .phone && DuoClosedRail.isDuoScreen(size)
     }
     /// Duo hides the page's own header in the shell, so the shell offers its menu (only where it offers search too).
-    var offersSiteMenu: Bool { canSearch && isDuo }
+    var offersSiteMenu: Bool { isDuo && signedIn }
     /// The split view's sidebar is away: the detail's title bar (or a native screen's toolbar) brings it back.
     var sidebarAway: Bool { placement == .split && !splitSidebarShown }
     var showSidebar: () -> Void = {}
@@ -128,6 +128,7 @@ final class ShellModel: ObservableObject {
     @Published var pageReady = false
     /// The page is the English site (its destinations are «/en…»): the native chrome speaks English and reads left to right.
     @Published private(set) var english = false
+    @Published var showMore = false
     @Published var request: ShellRequest?
 
     /// Signed in as a teacher = the web app renders its dock. Before that the page is shown bare.
@@ -257,8 +258,11 @@ final class ShellModel: ObservableObject {
         run("window.__nativeShell && window.__nativeShell.search()")
         DuoTabLoading.shared.track(bridge.webView)
     }
-    /// Presses the page's own menu button (its header may be hidden in the shell).
-    func openSiteMenu() { run("window.__nativeShell && window.__nativeShell.menu()") }
+    /// Duo uses the native destination list for the single navigation menu.
+    func openSiteMenu() {
+        if isDuo && placement != .split { showMore = true }
+        else { run("window.__nativeShell && window.__nativeShell.menu()") }
+    }
 
     /// A destination asked for from outside the page (menu bar, ⌘ shortcut). Selected as a tap would be.
     func open(_ id: String) { whenSignedIn { self.request = ShellRequest(id: id) } }
@@ -637,22 +641,30 @@ struct TabsShell: View {
         }
         .onDisappear { if railMode { model.customRail = false } }
         .onChange(of: railMode) { on in model.customRail = on }
+        .sheet(isPresented: $model.showMore, onDismiss: { morePath = NavigationPath() }) {
+            MoreView(model: model, path: $morePath, includeTabs: true)
+        }
         .onReceive(model.$active) { follow($0) }
         .onReceive(model.$request) { r in
             guard let r else { return }
             if model.tabs.contains(where: { $0.id == r.id }) {
                 if selection == r.id { model.openDestination(r.id) } else { choose(r.id) }
             } else {
-                selection = ShellScript.moreID
-                morePath = NavigationPath([r.id])
+                if model.isDuo {
+                    morePath = NavigationPath([r.id])
+                    model.showMore = true
+                } else {
+                    selection = ShellScript.moreID
+                    morePath = NavigationPath([r.id])
+                }
             }
         }
     }
 
     private var railTabs: [DuoRailTab] {
         model.tabs.map { DuoRailTab(id: $0.id, symbol: ShellSymbols.symbol(for: $0.id), label: $0.label, badge: $0.badge) }
-            + [DuoRailTab(id: ShellScript.moreID, symbol: ShellSymbols.symbol(for: ShellScript.moreID),
-                          label: KitConfig.say("المزيد", "More"), badge: model.moreItems.reduce(0) { $0 + $1.badge })]
+            + (model.isDuo ? [] : [DuoRailTab(id: ShellScript.moreID, symbol: ShellSymbols.symbol(for: ShellScript.moreID),
+                          label: KitConfig.say("المزيد", "More"), badge: model.moreItems.reduce(0) { $0 + $1.badge })])
     }
 
     /// One web view is shared by every tab, so only the selected tab is on screen (as in the system tab view).
@@ -688,11 +700,13 @@ struct TabsShell: View {
                     .tag(item.id)
                     .badge(item.badge)
             }
-            MoreView(model: model, path: $morePath)
-                .modifier(DuoRailPlace(id: ShellScript.moreID, place: .more))
-                .tabItem { Label(KitConfig.say("المزيد", "More"), systemImage: ShellSymbols.symbol(for: ShellScript.moreID)) }
-                .tag(ShellScript.moreID)
-                .badge(model.moreItems.reduce(0) { $0 + $1.badge })
+            if !model.isDuo {
+                MoreView(model: model, path: $morePath)
+                    .modifier(DuoRailPlace(id: ShellScript.moreID, place: .more))
+                    .tabItem { Label(KitConfig.say("المزيد", "More"), systemImage: ShellSymbols.symbol(for: ShellScript.moreID)) }
+                    .tag(ShellScript.moreID)
+                    .badge(model.moreItems.reduce(0) { $0 + $1.badge })
+            }
         }
     }
 
@@ -718,6 +732,7 @@ struct TabsShell: View {
 struct MoreView: View {
     @ObservedObject var model: ShellModel
     @Binding var path: NavigationPath
+    var includeTabs = false
     @State private var tipShowing = false
 
     var body: some View {
@@ -725,10 +740,17 @@ struct MoreView: View {
             List {
                 // The one-time hint is the first row of this list and nowhere else (iOS 17+).
                 if tipShowing, #available(iOS 17.0, *) { AppQuickAccessTipRow() }
-                ForEach(model.grouped(model.moreItems), id: \.title) { g in
+                ForEach(model.grouped(includeTabs ? model.destinations : model.moreItems), id: \.title) { g in
                     Section(g.title) {
                         ForEach(g.items) { item in
-                            NavigationLink(value: item.id) { ShellRow(item: item) }
+                            if includeTabs && item.tab {
+                                Button {
+                                    model.showMore = false
+                                    model.open(item.id)
+                                } label: { ShellRow(item: item) }
+                            } else {
+                                NavigationLink(value: item.id) { ShellRow(item: item) }
+                            }
                         }
                     }
                 }
@@ -752,6 +774,13 @@ struct MoreView: View {
                 }
             }
             .navigationTitle(KitConfig.say("المزيد", "More"))
+            .toolbar {
+                if includeTabs {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(KitConfig.say("إغلاق", "Close")) { model.showMore = false }
+                    }
+                }
+            }
             .modifier(AppQuickAccessTipWatch(showing: $tipShowing))
             .navigationDestination(for: String.self) { id in
                 if id == ShellScript.lockID {
@@ -1214,7 +1243,7 @@ struct ShellRailButtons: View {
     /// Whether this rail draws any button at all (DuoClosedRail.showsBar keeps an empty bar off the page).
     static func drawsAny(bell: Bool = true) -> Bool {
         let shell = ShellModel.shared
-        return DuoClosedRail.showsBar(closed: true, search: shell.canSearch, guide: false,
+        return shell.offersSiteMenu || DuoClosedRail.showsBar(closed: true, search: shell.canSearch, guide: false,
                                 alerts: bell && ShellRailButtons(bell: bell).alerts != nil)
     }
 

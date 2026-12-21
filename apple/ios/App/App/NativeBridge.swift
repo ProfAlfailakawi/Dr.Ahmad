@@ -414,9 +414,12 @@ enum NativeBridge {
             guard let host else { return }
             // Keep the living encyclopedia inside the app. Safari's address bar cannot be hidden.
             if url.host?.lowercased() == "dr-alfailakawi.com",
-               scheme == "https", url.port == nil || url.port == 443,
+               (scheme == "https" || scheme == "http"), url.port == nil || url.port == 443,
                ["/living", "/living/"].contains(url.path) {
-                let vc = LivingCameraController(url: url)
+                var parts = URLComponents(url: url, resolvingAgainstBaseURL: false)
+                parts?.scheme = "https"
+                guard let secureURL = parts?.url else { return }
+                let vc = LivingCameraController(url: secureURL)
                 vc.modalPresentationStyle = .fullScreen
                 NativeBridge.topController(from: host).present(vc, animated: true)
                 return

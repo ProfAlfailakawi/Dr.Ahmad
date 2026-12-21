@@ -298,7 +298,10 @@ public sealed partial class MainWindow : Window
         try
         {
             var popup = new WebView2();
-            var popupWindow = new Window { Title = _settings.DisplayName, Content = popup };
+            // Living encyclopedia uses the existing closable native popup without browser chrome.
+            var isLiving = uri.Scheme == "https" && uri.Host.Equals("dr-alfailakawi.com", StringComparison.OrdinalIgnoreCase)
+                && (uri.AbsolutePath == "/living" || uri.AbsolutePath == "/living/");
+            var popupWindow = new Window { Title = isLiving ? "الموسوعة الحيّة" : _settings.DisplayName, Content = popup };
             await popup.EnsureCoreWebView2Async(sender.Environment);
             ConfigurePopup(popup.CoreWebView2);
             popupWindow.Closed += (_, _) => _popupWindows.Remove(popupWindow);

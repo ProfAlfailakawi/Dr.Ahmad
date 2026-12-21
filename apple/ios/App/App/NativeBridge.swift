@@ -412,6 +412,15 @@ enum NativeBridge {
                 return
             }
             guard let host else { return }
+            // Keep the living encyclopedia inside the app. Safari's address bar cannot be hidden.
+            if url.host?.lowercased() == "dr-alfailakawi.com",
+               scheme == "https", url.port == nil || url.port == 443,
+               ["/living", "/living/"].contains(url.path) {
+                let vc = LivingCameraController(url: url)
+                vc.modalPresentationStyle = .fullScreen
+                NativeBridge.topController(from: host).present(vc, animated: true)
+                return
+            }
             let vc = SFSafariViewController(url: url)
             NativeBridge.topController(from: host).present(vc, animated: true)
         }
@@ -545,5 +554,81 @@ enum NativeBridge {
         var top = vc
         while let next = top.presentedViewController, !next.isBeingDismissed { top = next }
         return top
+    }
+}
+
+// A camera view with a single close control. The presenting encyclopedia stays intact underneath.
+private final class LivingCameraController: UIViewController, WKNavigationDelegate, WKUIDelegate {
+    private let initialURL: URL
+    private var cameraWebView: WKWebView?
+    init(url: URL) {
+        initialURL = url
+        super.init(nibName: nil, bundle: nil)
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) is unavailable") }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .black
+        let web = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
+        web.navigationDelegate = self
+        web.uiDelegate = self
+        web.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(web)
+        cameraWebView = web
+        let close = UIButton(type: .system)
+        close.setTitle("×", for: .normal)
+        close.titleLabel?.font = .systemFont(ofSize: 28)
+        close.setTitleColor(.white, for: .normal)
+        close.backgroundColor = .darkGray
+        close.layer.cornerRadius = 22
+        close.accessibilityLabel = "إغلاق"
+        close.translatesAutoresizingMaskIntoConstraints = false
+        close.addTarget(self, action: #selector(closeCamera), for: .touchUpInside)
+        view.addSubview(close)
+        let safe = view.safeAreaLayoutGuide
+        NSLayoutConstraint.activate([
+            web.topAnchor.constraint(equalTo: safe.topAnchor, constant: 48),
+            web.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            web.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            web.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            close.topAnchor.constraint(equalTo: safe.topAnchor),
+            close.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -12),
+            close.widthAnchor.constraint(equalToConstant: 44),
+            close.heightAnchor.constraint(equalToConstant: 44)
+        ])
+        web.load(URLRequest(url: initialURL))
+    }
+
+    @objc private func closeCamera() {
+        cameraWebView?.stopLoading()
+        cameraWebView?.removeFromSuperview()
+        cameraWebView = nil
+        dismiss(animated: true)
+    }
+
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                 for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let url = navigationAction.request.url, ["https", "http"].contains(url.scheme?.lowercased() ?? "") {
+            UIApplication.shared.open(url)
+        }
+        return nil
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        guard let url = navigationAction.request.url else { decisionHandler(.cancel); return }
+        if navigationAction.targetFrame?.isMainFrame == true,
+           url.scheme?.lowercased() == "https", url.host?.lowercased() == "dr-alfailakawi.com" {
+            decisionHandler(.allow)
+        } else if navigationAction.targetFrame?.isMainFrame == false {
+            decisionHandler(.allow)
+        } else {
+            decisionHandler(.cancel)
+            if navigationAction.navigationType == .linkActivated,
+               ["https", "http"].contains(url.scheme?.lowercased() ?? "") {
+                UIApplication.shared.open(url)
+            }
+        }
     }
 }

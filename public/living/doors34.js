@@ -215,7 +215,7 @@ export function buildBloom(ctx) {
   const tiers = BLOOM.map((b, k) => {
     const w = 0.3 - k * 0.042;
     const holder = new THREE.Group(); g.add(holder);
-    const block = inked(new RoundedBoxGeometry(w, TH, w * 0.6, 2, 0.006), { color: 0xfbf7ee, hullScale: 1.03 }); holder.add(block);
+    const block = inked(new RoundedBoxGeometry(w, TH, w * 0.6, 3, 0.006), { color: b.c, hullScale: 1.01, width: 0.7 }); holder.add(block);
     const band = new THREE.Mesh(new RoundedBoxGeometry(w + 0.004, TH * 0.32, w * 0.6 + 0.004, 2, 0.003), new THREE.MeshBasicMaterial({ color: b.c, toneMapped: false }));
     holder.add(band);
     const tag = sprite(b.n, 0.1, { size: 46, width: 300, weight: 800, border: css(b.c) }); tag.position.set(0, TH / 2 + 0.03, w * 0.3); holder.add(tag);

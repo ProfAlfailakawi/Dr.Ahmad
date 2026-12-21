@@ -470,12 +470,6 @@ public sealed partial class MainWindow : Window
     private void UpdateNativeNavigation(JsonElement items)
     {
         AppNav.MenuItems.Clear();
-        AppNav.MenuItems.Add(new NavigationViewItem
-        {
-            Content = "الرئيسية",
-            Tag = "__home",
-            Icon = new SymbolIcon(Symbol.Home)
-        });
         _nativeItems.Clear();
         var previousGroup = string.Empty;
 
@@ -504,8 +498,20 @@ public sealed partial class MainWindow : Window
             previousGroup = group;
         }
 
+        if (_nativeItems.Count == 0)
+        {
+            var home = new NavigationViewItem
+            {
+                Content = "الرئيسية",
+                Tag = "__home",
+                Icon = new SymbolIcon(Symbol.Home)
+            };
+            AppNav.MenuItems.Add(home);
+            _nativeItems.Add(home);
+        }
+
         AppNav.SelectedItem = _nativeItems.FirstOrDefault(item =>
-            string.Equals(item.Tag?.ToString(), _activeNavigationId, StringComparison.Ordinal)) ?? AppNav.MenuItems[0];
+            string.Equals(item.Tag?.ToString(), _activeNavigationId, StringComparison.Ordinal)) ?? _nativeItems[0];
     }
 
     private static IconElement IconFor(string symbol)

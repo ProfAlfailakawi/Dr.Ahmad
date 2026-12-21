@@ -278,7 +278,7 @@ html[data-device="duo"][data-native-shell][data-native-search] .article-shell { 
 
 /* ١٧) «كتاب مفتوح» (components/DuoArticleBook.tsx): صفحتان حول المفصل، لا يعبره شيء. */
 html[data-device="duo"] .duo-open-book {
-  --book-top: calc(64px + var(--duo-safe-top));
+  --book-top: calc(80px + var(--duo-safe-top));
   --book-bottom: var(--duo-safe-bottom);
   position: fixed; z-index: 40; left: 0; right: 0; top: var(--book-top); bottom: 0;
   background: rgb(var(--c-canvas)); direction: rtl;
@@ -358,3 +358,6 @@ html[data-device="duo"][data-native-shell][data-native-search] .hc2 { padding-to
 @media (orientation: landscape) and (max-height: 760px) {
   html[data-device="duo"][data-shell="app"] .site-menu-overlay .site-menu-inner { padding-top: calc(var(--duo-safe-top) + 4.75rem) !important; }
 }
+/* البحث على الدوو: وصف المدخلين يلتفّ بدل أن يُقصّ، وعبارة الحقل كاملة في صفحته. */
+html[data-device="duo"] .knowledge-entry-note { white-space: normal; overflow: visible; text-overflow: clip; }
+html[data-device="duo"] .search-field-shell input { font-size: 1.05rem; padding-inline-end: 3.5rem; }

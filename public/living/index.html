@@ -237,6 +237,10 @@
 
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
   .arOnly #grid, .arOnly #openShow, .arOnly .section, .arOnly #navPrev, .arOnly #navNext { display: none !important; }
+  #screenMode { position: fixed; z-index: 40; inset-inline-end: 12px; bottom: calc(14px + env(safe-area-inset-bottom)); }
+  #screenMode[hidden], #screenHelp[hidden] { display: none; }
+  #screenMode button { min-height: 44px; }
+  #screenHelp { max-width: min(320px, calc(100vw - 24px)); padding: 12px; margin-top: 8px; border-radius: 12px; background: var(--paper); color: var(--ink); line-height: 1.7; }
 </style>
 <script type="importmap">
 { "imports": {
@@ -245,7 +249,7 @@
   "mindar-image-three": "https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js"
 } }
 </script>
-<script type="module" async src="/living/boot.js?v=41"></script>
+<script type="module" async src="/living/boot.js?v=42"></script>
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/controller-mGt1s8dJ.js">
 </head>
@@ -300,6 +304,10 @@
     <button id="behindBtn" class="ico" aria-label="خلف الكواليس" title="خلف الكواليس"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1.1 2h5c.1-.8.5-1.5 1.1-2A6 6 0 0 0 12 3Z"/></svg></button>
     <button id="videoBtn" class="ico" aria-label="شاهد الشرح على يوتيوب" title="شاهد الشرح على يوتيوب"><svg viewBox="0 0 24 24"><rect x="1.5" y="4.5" width="21" height="15" rx="4.8" fill="#ff1f3d"/><path d="m10 8.8 5.6 3.2-5.6 3.2V8.8Z" fill="#fff"/></svg></button>
     <button class="nav hidden" id="navNext" aria-label="الصفحة التالية"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg></button>
+  </div>
+  <div id="screenMode" hidden>
+    <button class="btn btn-gold" id="screenToggle" type="button">عرض بملء الشاشة</button>
+    <div id="screenHelp" role="status" hidden>على iPhone، افتح قائمة المشاركة واختر «إضافة إلى الشاشة الرئيسية»، ثم افتح الموسوعة من الأيقونة لإخفاء شريط عنوان المتصفح.</div>
   </div>
   <div id="loading"><div><div class="ring"></div><div id="loadingText">نفتح الكاميرا…</div></div></div>
 </div>

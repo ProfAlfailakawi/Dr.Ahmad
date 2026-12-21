@@ -1,3 +1,4 @@
+import { finishExhibit } from './exhibit-finish.js?v=42';
 // The living encyclopedia: camera (AR) mode, a no-camera showcase, the book map, lecture mode
 // with a phone remote, a field-test mode and a few keepsakes (stamps, certificates, photos).
 import * as THREE from 'three';
@@ -388,6 +389,13 @@ function tick(dt) {
   c.pivot.scale.set(c.zoom * c.fit, c.zoom * c.fit * grow, c.zoom * c.fit);
   if (c.exp.kind === 'page' && !c.rose && c.t > 0.35 + D * 0.55) { c.rose = true; c.fx.burst(new THREE.Vector3(c.pivot.position.x, 0.02, c.pivot.position.z), 0xffd27a, 18, 0.35, 0.022); }
   c.inst.update(c.t, dt, ease(c.e));
+  if (!c.finishChecked && c.t > 0.8) {
+    c.finishChecked = true;
+    const page = Number(String(c.exp.page).slice(1));
+    if ([35,56,133,166,293,411,425,437].includes(page) && c.exp.kind === 'page') {
+      try { finishExhibit(c.pivot, page); } catch (err) { console.warn('Exhibit finish', err); }
+    }
+  }
   if (c.extras?.length) c.extras = c.extras.filter((x) => { try { return x.update(dt) !== false; } catch (e) { noteError('extra', e); return false; } });
   c.fx.update(dt);
 }

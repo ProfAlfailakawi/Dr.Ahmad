@@ -78,6 +78,7 @@ export function printSiteContent({ selector = '#main', title = document.title, b
   popup.document.open()
   popup.document.write(`<!doctype html><html lang="${escapeHtml(lang)}" dir="${escapeHtml(dir)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="${escapeHtml(location.origin)}/"><title>${escapeHtml(title)}</title>${styles}<style>
     html,body{background:#fff!important;min-height:100%;}
+    :root{color-scheme:only light!important;}
     body{margin:0!important;padding:18px!important;}
     .mobile-print-toolbar{position:sticky;top:8px;z-index:9999;display:flex;justify-content:center;margin:0 0 18px;}
     .mobile-print-toolbar button{min-height:46px;border:1px solid #3e5c78;border-radius:999px;background:#3e5c78;color:#fff;padding:10px 18px;font:700 14px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",Tahoma,Arial,sans-serif;}

@@ -30,7 +30,7 @@ html {
   /* سلّم العمق يُعرَّف مرّةً واحدة — وهي الكتلة الأدنى في هذا الملف (قرب
      --section-space). كان معرَّفاً هنا أيضاً بقيمٍ أعمق، فيدهسه التعريف
      الثاني صامتاً ولا يُطبَّق قطّ. أُزيل المكرَّر ولم تتغيّر صورةُ الموقع. */
-  color-scheme: light;
+  color-scheme: only light;
 }
 
 /* الوضع الليلي — حبر دافئ لا أسود قاسٍ */
@@ -60,7 +60,7 @@ html.admin-light {
   --c-wash: 244 245 243;
   --c-ember: 143 90 40;
   --c-hair: rgba(21, 22, 26, 0.09);
-  color-scheme: light;
+  color-scheme: only light;
 }
 
 /* التوهّج المسائي خلف الجسم لا يتبع التوكنات، فنُطفئه صراحةً في اللوحة. */
@@ -937,7 +937,7 @@ body.audio-dock-open .reader-highlight-coach {
 }
 
 /* الخريطة */
-iframe { color-scheme: light; }
+iframe { color-scheme: only light; }
 
 /* «كوكبة التوقيعات» — نجوم فوق أفق شعري، تتلألأ وتتوهج عند اللمس */
 .sig-star {
@@ -3589,7 +3589,7 @@ html.serenity-mode.serenity-sepia {
   --c-accent-deep: 88 63 42;
   --c-wash: 239 231 214;
   --c-hair: rgba(74, 59, 43, .13);
-  color-scheme: light;
+  color-scheme: only light;
 }
 
 html.serenity-mode.serenity-dark {

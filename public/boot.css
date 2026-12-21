@@ -1,3 +1,7 @@
+/* النهاري «only light»: بلا كلمة only يعيد Safari (Adaptive Dark Mode) تلوين الصفحة على جهاز ليلي.
+   :where بلا وزن، فتغلبه أوضاع src/index.css (لوحة التحكم، القراءة الورقية والداكنة). */
+:where(html) { color-scheme: only light; }
+:where(html.dark) { color-scheme: dark; }
 html, body { background: #FCFCFA; }
 html.dark, html.dark body { background: #111215; }
 html.js #seo-fallback { display: none !important; }

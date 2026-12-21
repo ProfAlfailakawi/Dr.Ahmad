@@ -57,7 +57,7 @@ function json(res, status, payload, headers = {}) {
 }
 
 function html(res, status, body) {
-  const payload = Buffer.from(`<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>النشرة البريدية</title><body style="margin:0;background:#faf9f6;color:#17202a;font-family:system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif"><main style="min-height:100vh;display:grid;place-items:center;padding:24px"><section style="max-width:620px;border:1px solid #e6e2d8;border-radius:24px;background:white;padding:36px;text-align:center;line-height:1.9">${body}</section></main></body></html>`)
+  const payload = Buffer.from(`<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="color-scheme" content="only light"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>النشرة البريدية</title><body style="margin:0;background:#faf9f6;color:#17202a;font-family:system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif"><main style="min-height:100vh;display:grid;place-items:center;padding:24px"><section style="max-width:620px;border:1px solid #e6e2d8;border-radius:24px;background:white;padding:36px;text-align:center;line-height:1.9">${body}</section></main></body></html>`)
   res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'content-length': payload.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' })
   res.end(payload)
 }

@@ -4584,7 +4584,7 @@ export function SocialDesignStudio({ initialText = '', initialContext = '' }: { 
               '--c-accent-deep': '51 80 107',
               '--c-wash': '244 245 243',
               '--c-hair': 'rgba(21, 22, 26, 0.09)',
-              colorScheme: 'light',
+              colorScheme: 'only light',
               background: '#FCFCFA',
             } as CSSProperties}
           >

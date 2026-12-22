@@ -1,136 +1,78 @@
-// p151 — a cramped classroom model: analyse first (loupe finds the hidden limits), then the room opens up, then the right tool fits.
-import * as THREE from 'three';
-import { P, ease, easeBack, clamp01, stag, glow } from '../../kit.js?v=46';
-import { rb, lathe, std, lit, gloss, glass, brass, add, grp, hit, Seq, Pulse, touch, chip, plinth, blob, at, rnd, TAU, INK, GOLD } from '../lib/a2.js?v=46';
+// p151: a small crowded classroom. The lens finds the three limits, then the walls fold down into gardens, the pupils spread out in the light,
+// and only then is the projector welcome.
+import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, words, setSpr, picture, many, spring, mergeGeometries, TAU } from '../lib/atelier.js?v=46';
+import { props, prop } from '../lib/props.js?v=46';
+import { people, student, pose } from '../lib/people.js?v=46';
 
 export const meta = { free: true, center: [0.5, 0.34], typeLabel: 'لعبة قرار' };
+const RED = 0xe0453c, TEAL = 0x1f9aa6, ORANGE = 0xef8f2a, TOP = 0.022, FL = TOP + 0.008, W = 0.29, D = 0.25, RZ = -0.055, H = 0.128, BACK = RZ - D / 2, KID = 0.6;
+const CROWD = [[-0.062, -0.035], [0, -0.035], [0.062, -0.035], [-0.062, 0.045], [0, 0.045], [0.062, 0.045]], FREE = [[-0.215, -0.06], [-0.082, -0.012], [0.215, -0.06], [-0.215, 0.05], [0.082, -0.012], [0.215, 0.05]], LAWN = [1, 0, 1, 1, 0, 1];
+const LENS = V(-0.222, 0.128, 0.150), PROJ = V(0.222, TOP, 0.158), DOCK = V(0, TOP + 0.030, 0.142), TAG = 'حلّل البيئة قبل أن تصمّم';
+const LIMITS = [['مالية', -0.098], ['بشرية', 0], ['إدارية', 0.098]];
 
 export default function build(ctx) {
-  const g = new THREE.Group(); g.position.copy(P(meta.center[0], meta.center[1])); ctx.stage.add(g);
-  const seq = new Seq(), pulse = new Pulse();
-  blob(g, 1.0, 0.8, 0.28, 0, 0.0);
-  const Y0 = 0.014, WALL = 0.13;
-  let stage = 0, lensT = -1, expand = 0, expandTo = 0, projT = -1, projDone = false, bumpT = -1;
+  const S = scene(ctx, meta), g = S.g, gold = brass(), walnut = wood(0x6b3f24, { scale: 2.2 }), trim = wood(0x8a5634, { scale: 3 });
+  lay(S, sunlight(1.05, 0.95, { turn: 0.4, tile: 0.9, k: 0.8 }), { delay: 0.2 }); lay(S, contact(0.80, 0.62, 0.62), { delay: 0.1 });
+  const on = (o) => { o.traverse((m) => { if (m.isMesh) m.castShadow = m.receiveShadow = true; }); return o; };
+  const base = new THREE.Group(), slab = box(0.61, 0.02, 0.45, 0.008, walnut), field = box(0.585, 0.004, 0.425, 0.0015, enamel(0x1d5e58, { roughness: 0.75, clearcoat: 0 })); slab.position.set(0, 0.010, 0.005); field.position.set(0, 0.020, 0.005); base.add(slab, field); [[0.587, 0.0022, 0, 0.2185], [0.587, 0.0022, 0, -0.2085], [0.0022, 0.427, 0.2935, 0.005], [0.0022, 0.427, -0.2935, 0.005]].forEach(([w, d, x, z]) => { const m = box(w, 0.0022, d, 0.0008, gold); m.position.set(x, 0.0222, z); base.add(m); }); on(base); S.part(base, 0, { dur: 0.8, rise: 0.04 });
+  const zone = (w, h, d, p, to = g) => { const m = mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ visible: false }), p.x, p.y, p.z); to.add(m); return m; };
 
-  // ---------------- the room (floor, walls)
-  const room = grp(g, -0.03, Y0, 0.0); room.scale.setScalar(1.7);
-  const floor = add(room, rb(1, 0.012, 1, 0.003, 2), std(0xe8c99a, { roughness: 0.6 }), 0, 0.006, 0, true);
-  const back = add(room, rb(1, WALL, 0.008, 0.002, 2), std(0xf6f0e2), 0, WALL / 2 + 0.012, 0, true);
-  const left = add(room, rb(0.008, WALL, 1, 0.002, 2), std(0xf6f0e2), 0, WALL / 2 + 0.012, 0, true);
-  const right = add(room, rb(0.008, WALL, 1, 0.002, 2), std(0xeaf1ef), 0, WALL / 2 + 0.012, 0, true);
-  const rimMat = std(0x1f9aa6);
-  const rimB = add(room, rb(1, 0.006, 0.012, 0.002, 2), rimMat, 0, WALL + 0.013, 0), rimL = add(room, rb(0.012, 0.006, 1, 0.002, 2), rimMat, 0, WALL + 0.013, 0), rimR = add(room, rb(0.012, 0.006, 1, 0.002, 2), rimMat, 0, WALL + 0.013, 0);
-  const board = grp(room, 0, 0.075, -0.005);
-  const boardMat = std(0x2c6a4f, { emissive: 0x2c6a4f, emissiveIntensity: 0.1 });
-  add(board, rb(0.13, 0.06, 0.006, 0.002, 2), boardMat, 0, 0, 0, true);
-  add(board, rb(0.14, 0.068, 0.004, 0.002, 2), std(0xa4713f), 0, 0, -0.003);
-  const win = add(room, rb(0.06, 0.05, 0.004, 0.003, 2), glass(0xbfe6ff, 0.5), 0.0, 0.08, 0.0);
-  seq.add(room, 0.0, 0.8, { rise: 0.05 });
+  // the room: an oak floor laid in planks, a wall with the board, and two side walls on brass hinges
+  const room = new THREE.Group(); g.add(room); S.part(room, 0.2, { rise: 0.05 }); const oak = [0xd9a769, 0xcf9a5b, 0xe2b57a].map((c) => wood(c, { scale: 3 })), sub = box(W + 0.008, 0.006, D + 0.004, 0.001, trim); sub.position.set(0, TOP + 0.003, RZ); room.add(sub); const planks = [[], [], []];
+  for (let i = 0; i < 9; i++) for (let j = 0; j < 2; j++) { const cut = 0.36 + ((i * 5) % 7) * 0.045, w = D * (j ? 1 - cut : cut) - 0.0008, p = box(W / 9 - 0.0009, 0.0024, w, 0.0005, oak[0]).geometry; p.translate(-W / 2 + (i + 0.5) * W / 9, FL - 0.001, RZ - D / 2 + (j ? cut * D + w / 2 : w / 2)); planks[(i * 2 + j * 5 + (i >> 1)) % 3].push(p); } planks.forEach((L, i) => { const m = new THREE.Mesh(mergeGeometries(L), oak[i]); m.receiveShadow = true; room.add(m); });
+  const plaster = new THREE.MeshStandardMaterial({ color: 0xfaf1dd, roughness: 0.9 }), dado = enamel(0x2f8f94, { roughness: 0.5 }), back = new THREE.Group(), bw = box(W + 0.02, 0.176, 0.009, 0.0016, plaster), bd = box(W + 0.021, 0.034, 0.0105, 0.001, dado), bt = box(W + 0.028, 0.0075, 0.015, 0.002, trim), br = box(W + 0.021, 0.0028, 0.0118, 0.0008, gold); bw.position.y = 0.088; bd.position.y = 0.017; bt.position.y = 0.178; br.position.y = 0.0355; back.add(bw, bd, bt, br); back.position.set(0, FL - 0.002, BACK - 0.004); on(back); room.add(back);
+  const lamps = [-1, 1].map((s) => { const a = lathe([[0, 0], [0.004, 0], [0.013, 0.014], [0.0145, 0.018], [0.0125, 0.018], [0, 0.006]], gold, 28), w = glow(0xffd08a, 0.09, 0); a.rotation.x = Math.PI; a.position.set(s * 0.123, FL + 0.152, BACK + 0.012); w.position.set(s * 0.123, FL + 0.134, BACK + 0.016); room.add(a, w); return w; });
+  const leafG = new THREE.IcosahedronGeometry(1, 1), leafM = enamel(0xffffff, { roughness: 0.6, clearcoat: 0.2 }), greens = [0x5fa03c, 0x7dbb4a, 0x3f8a3c].map((c) => new THREE.Color(c));
+  const tree = (s) => { const q = new THREE.Group(), tr = lathe([[0, 0], [0.0042, 0], [0.0028, 0.012], [0.0024, 0.034], [0, 0.034]], trim, 14), lv = many(leafG, leafM, 13); for (let i = 0; i < 13; i++) { const a = i * 2.39996, y = 1 - 2 * (i + 0.5) / 13, r = Math.sqrt(1 - y * y); lv.setColorAt(i, greens[(i * 7) % 3]); lv.userData.put(i, Math.cos(a) * r * 0.0115, 0.046 + y * 0.0135, Math.sin(a) * r * 0.0115, a, y * 2, 0, 0.0092, 0.0088, 0.0092); } lv.instanceMatrix.needsUpdate = true; q.add(tr, lv); q.userData.s = s; return on(q); };
+  const walls = [-1, 1].map((s) => {
+    const h = new THREE.Group(), w = box(0.008, H, D, 0.0016, plaster), dd = box(0.0094, 0.034, D, 0.001, dado), tp = box(0.013, 0.0065, D + 0.004, 0.002, trim), rl = box(0.0106, 0.0028, D, 0.0008, gold); w.position.set(0, H / 2, 0); dd.position.set(0, 0.017, 0); tp.position.set(0, H, 0); rl.position.set(0, 0.0355, 0); h.add(w, dd, tp, rl); [-0.08, 0, 0.08].forEach((z) => { const c = mesh(new THREE.CylinderGeometry(0.0036, 0.0036, 0.022, 14).rotateX(Math.PI / 2), gold, s * 0.004, 0, z); h.add(c); });
+    const grass = box(0.0045, H - 0.012, D - 0.012, 0.0015, enamel(0x86c25a, { roughness: 0.85, clearcoat: 0 })), path = box(0.0052, H - 0.012, 0.026, 0.001, enamel(0xf0ddb0, { roughness: 0.8, clearcoat: 0 })); [grass, path].forEach((m) => { m.position.set(-s * 0.0055, H / 2, m === path ? 0.108 : 0); h.add(m); }); on(h);
+    const trees = [[0.112, -0.105, 1.25], [0.030, -0.108, 0.95], [0.116, 0.088, 1.05]].map(([y, z, k]) => { const q = tree(k); q.position.set(-s * 0.0078, y, z); q.rotation.z = s * Math.PI / 2; h.add(q); return q; }); h.position.set(s * (W / 2 + 0.005), FL, RZ); room.add(h); return { s, h, grass, path, trees };
+  });
+  const sunny = glow(0xfff0b8, 0.7, 0); sunny.position.set(0, 0.16, RZ); sunny.renderOrder = 2; g.add(sunny);
 
-  // desks and students: crowded, then spaced
-  const crowd = [], spaced = [];
-  for (let i = 0; i < 6; i++) { const c = i % 3, r = Math.floor(i / 3); crowd.push([(c - 1) * 0.05, 0.016 + r * 0.05]); spaced.push([(c - 1) * 0.13, 0.03 + r * 0.11]); }
-  const desks = crowd.map((p, i) => {
-    const d = grp(room, p[0], 0.012, p[1]);
-    add(d, rb(0.044, 0.004, 0.032, 0.001, 2), std(0xb8864f), 0, 0.03, 0, true);
-    [[-0.018, -0.012], [0.018, -0.012], [-0.018, 0.012], [0.018, 0.012]].forEach(([x, z]) => add(d, new THREE.CylinderGeometry(0.0017, 0.0017, 0.03, 6), std(0x6b4f3f), x, 0.015, z));
-    add(d, new THREE.CapsuleGeometry(0.008, 0.012, 3, 8), std([0x2a8fd0, 0xef8f2a, 0x8aa51f, 0xb5489a, 0x1f9aa6, 0xd9382b][i]), 0, 0.048, 0.024, true);
-    add(d, new THREE.SphereGeometry(0.0085, 10, 8), std(0xf1d6b8), 0, 0.071, 0.024, true);
-    return d;
+  // the pupils, each with a small desk
+  const top = enamel(0xc98a4e, { roughness: 0.45 }), legs = mergeGeometries([[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => new THREE.CylinderGeometry(0.0017, 0.0014, 0.062, 8).translate(x * 0.032, 0.031, z * 0.016))), kids = CROWD.map((p, i) => { const o = new THREE.Group(), d = new THREE.Group(), t = box(0.074, 0.005, 0.042, 0.002, top), bk = box(0.022, 0.0036, 0.016, 0.0008, enamel([0xc8402c, 0x2f74c9, 0xe8a93c, 0x5fa03c, 0x8a5a86, 0x2c7f8c][i])); t.position.y = 0.064; bk.position.set(0.012, 0.0684, 0); bk.rotation.y = 0.3 - i * 0.12; d.add(t, bk, mesh(legs, gold)); d.position.z = -0.047; on(d); o.add(d); o.scale.setScalar(KID); g.add(o); return { o, i, st: null, wave: 0 }; });
+  people().then((P) => kids.forEach((k) => { k.st = student(P, k.i); k.o.add(k.st.g); })).catch(() => {});
+
+  // the three limits hiding in that room
+  const pins = LIMITS.map(([n, x], i) => { const o = new THREE.Group(), puck = lathe([[0, 0], [0.019, 0], [0.0205, 0.002], [0.0205, 0.005], [0.019, 0.007], [0, 0.007]], enamel(RED, { roughness: 0.3 }), 44), rim = new THREE.Mesh(new THREE.TorusGeometry(0.0205, 0.0013, 8, 48), gold), gl = glow(0xff7a5a, 0.1, 0), tag = words(n, 0.092, { border: RED, size: 78 }); rim.rotation.x = Math.PI / 2; rim.position.y = 0.0035; gl.position.y = 0.012; gl.renderOrder = 8; tag.position.y = 0.066; o.add(puck, rim, gl, tag); on(puck); o.visible = false; g.add(o); const r = { o, i, x, gl, tag, k: 0, on: false, icon: new THREE.Group() }; r.icon.position.y = 0.007; o.add(r.icon); ctx.tap(zone(0.07, 0.085, 0.05, V(0, 0.035, 0), o), () => { if (!r.on) return; ctx.sfx.pop?.(); ctx.ui.card({ tag: 'تحليل بيئة التعلم', title: 'موارد ' + n, body: 'تُحلَّل ضمن الإمكانيات والتسهيلات التعليمية قبل تصميم أي مصدر.', color: RED }); }); return r; });
+  const coin = lathe([[0, -0.0022], [0.0135, -0.0022], [0.0145, -0.0014], [0.0145, 0.0014], [0.0135, 0.0022], [0.0118, 0.0014], [0, 0.0014]], gold, 48); coin.rotation.x = Math.PI / 2; coin.position.y = 0.0165; pins[0].icon.add(on(coin)); const dot = many(new THREE.CylinderGeometry(0.0009, 0.0009, 0.0046, 6), gold, 28); for (let i = 0; i < 28; i++) { const a = i / 28 * TAU; dot.userData.put(i, Math.cos(a) * 0.0145, 0, Math.sin(a) * 0.0145); } dot.instanceMatrix.needsUpdate = true; coin.add(dot);
+
+  // the lens, its light, and the projector that waits
+  const lens = new THREE.Group(), pane = mesh(new THREE.CircleGeometry(0.046, 48), new THREE.MeshPhysicalMaterial({ color: 0xd8f2ff, transparent: true, opacity: 0.26, roughness: 0.03, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false })), lg = glow(0xffe09a, 0.2, 0); lens.add(pane, lg); g.add(lens); const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.062, 1, 48, 1, true).translate(0, -0.5, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false, uniforms: { uK: { value: 0 } }, vertexShader: 'varying float vY; void main(){ vY = -position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying float vY; uniform float uK; void main(){ gl_FragColor = vec4(1.0, 0.86, 0.5, uK * (0.42 * (1.0 - vY) + 0.05)); }' })); cone.renderOrder = 7; g.add(cone); const spot = glow(0xffdf90, 0.2, 0); spot.renderOrder = 6; g.add(spot); const spotL = new THREE.PointLight(0xffc46a, 0, 0.35, 1.5); g.add(spotL);
+  const tagL = words('حلّل', 0.108, { border: TEAL, size: 86 }); tagL.position.set(LENS.x, TOP + 0.012, 0.208); g.add(tagL);
+  const pj = new THREE.Group(), post = new THREE.Group(), pole = lathe([[0, 0], [0.034, 0], [0.036, 0.003], [0.014, 0.008], [0.008, 0.014], [0.008, 0.026], [0.026, 0.0285], [0.026, 0.030], [0, 0.030]], gold, 44); post.add(on(pole)); post.position.set(DOCK.x, TOP, DOCK.z); g.add(post, pj); const tagP = words('وسيلة', 0.118, { border: ORANGE, size: 86 }); tagP.position.set(PROJ.x, TOP + 0.012, 0.212); g.add(tagP); const eye = glow(0xcfeaff, 0.07, 0); eye.position.set(-0.0195, 0.030, 0.043); eye.renderOrder = 8; pj.add(eye);
+  const SC = { x: 0, y: FL + 0.0885, z: BACK + 0.0185, w: 0.166, h: 0.0895 }, chalk = picture(512, 276, (c, w, h) => { c.fillStyle = '#1f5a4a'; c.fillRect(0, 0, w, h); c.globalAlpha = 0.07; c.fillStyle = '#fff'; for (let i = 0; i < 22; i++) { c.save(); c.translate((i * 97) % w, (i * 61) % h); c.rotate(-0.3); c.fillRect(-60, -7, 130, 13); c.restore(); } c.globalAlpha = 0.85; c.strokeStyle = '#f4f0df'; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.moveTo(60, 210); c.lineTo(150, 80); c.lineTo(240, 210); c.closePath(); c.stroke(); c.beginPath(); c.arc(360, 146, 62, 0, 7); c.stroke(); c.beginPath(); c.moveTo(360, 146); c.lineTo(404, 102); c.stroke(); c.globalAlpha = 1; });
+  const film = picture(768, 414, (c, w, h) => { const q = c.createRadialGradient(150, 207, 20, 300, 207, 620); q.addColorStop(0, '#5b3f9e'); q.addColorStop(0.45, '#1f2f78'); q.addColorStop(1, '#0a1236'); c.fillStyle = q; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; for (let i = 0; i < 90; i++) { c.globalAlpha = 0.3 + (i % 5) * 0.14; c.fillRect((i * 193) % w, (i * 127) % h, i % 7 ? 2 : 4, i % 7 ? 2 : 4); } c.globalAlpha = 1; const sun = c.createRadialGradient(110, 207, 8, 110, 207, 110); sun.addColorStop(0, '#fff6cf'); sun.addColorStop(0.45, '#ffc545'); sun.addColorStop(0.62, '#ff8a1f'); sun.addColorStop(1, 'rgba(255,120,20,0)'); c.fillStyle = sun; c.beginPath(); c.arc(110, 207, 110, 0, 7); c.fill(); [[236, 13, '#d8c3a5', 0.5], [310, 21, '#f0b25a', -0.42], [398, 24, '#4aa8f0', 0.25], [478, 17, '#e4553a', -0.3], [592, 46, '#e2b98a', 0.14], [704, 32, '#f3d79a', -0.12]].forEach(([r, s, col, a]) => { c.strokeStyle = 'rgba(255,255,255,.26)'; c.lineWidth = 2; c.beginPath(); c.arc(110, 207, r - 110, -1.2, 1.2); c.stroke(); const x = 110 + (r - 110) * Math.cos(a), y = 207 + (r - 110) * Math.sin(a), b = c.createRadialGradient(x - s * 0.4, y - s * 0.3, s * 0.1, x, y, s); b.addColorStop(0, '#fff'); b.addColorStop(0.35, col); b.addColorStop(1, '#1a1430'); c.fillStyle = b; c.beginPath(); c.arc(x, y, s, 0, 7); c.fill(); if (r === 704) { c.strokeStyle = 'rgba(255,232,180,.9)'; c.lineWidth = 6; c.beginPath(); c.ellipse(x, y, s * 1.75, s * 0.5, -0.3, 0, 7); c.stroke(); } }); });
+  const face = mesh(new THREE.PlaneGeometry(SC.w, SC.h), new THREE.MeshStandardMaterial({ map: chalk, roughness: 0.95 }), SC.x, SC.y, SC.z), show = mesh(new THREE.PlaneGeometry(SC.w, SC.h), new THREE.MeshBasicMaterial({ map: film, transparent: true, opacity: 0, toneMapped: false }), SC.x, SC.y, SC.z + 0.0005); face.receiveShadow = true; room.add(face, show);
+  const L0 = V(DOCK.x + 0.0195, DOCK.y + 0.031, DOCK.z - 0.044), cs = [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([x, y]) => [SC.x + x * SC.w / 2, SC.y + y * SC.h / 2, SC.z + 0.002]), bp = [], ba = []; cs.forEach((a, i) => { const b = cs[(i + 1) % 4]; bp.push(L0.x, L0.y, L0.z, ...a, ...b); ba.push(1, 0, 0); }); const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(bp, 3)); bg.setAttribute('a', new THREE.Float32BufferAttribute(ba, 1)); const beam = new THREE.Mesh(bg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false, uniforms: { uK: { value: 0 } }, vertexShader: 'attribute float a; varying float vA; void main(){ vA = a; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying float vA; uniform float uK; void main(){ gl_FragColor = vec4(0.78, 0.88, 1.0, uK * (0.05 + 0.34 * vA * vA)); }' })); beam.renderOrder = 7; g.add(beam);
+
+  props('abc').then((M) => {
+    const bo = prop(M, 'board', { 0: 0x1f5a4a, 4: 0x9a6136 }, { k: 1.42 }); bo.position.set(0, FL, BACK + 0.016); room.add(bo); const le = prop(M, 'lens', { 4: 0x5a3320 }, { k: 1.72 }); le.position.y = -0.070 * 1.72; lens.add(le); pj.add(prop(M, 'proj', { 5: 0xf0a04a, 9: 0xfff3dc }, { k: 1.22 }));
+    pins[1].icon.add(prop(M, 'peg', { 0: RED, 2: 0xf3d6b2 }, { k: 0.34 })); pins[2].icon.add(prop(M, 'cabinet', { 0: 0xd9dde2, 5: RED }, { k: 0.33 }));
   });
 
-  // ---------------- three hidden limits (pins)
-  const PINS = [
-    { n: 'مالية', col: 0xe0453c, x: -0.06, z: 0.0, make: (p) => add(p, new THREE.CylinderGeometry(0.011, 0.011, 0.004, 20), brass(), 0, 0.02, 0).rotation.x = Math.PI / 2 },
-    { n: 'بشرية', col: 0xe0453c, x: 0.0, z: 0.06, make: (p) => { add(p, new THREE.CapsuleGeometry(0.006, 0.01, 3, 8), std(0xe0453c), 0, 0.02, 0); add(p, new THREE.SphereGeometry(0.0065, 10, 8), std(0xe0453c), 0, 0.038, 0); } },
-    { n: 'إدارية', col: 0xe0453c, x: 0.07, z: -0.04, make: (p) => { add(p, rb(0.018, 0.024, 0.004, 0.001, 2), std(0xf6f0e2), 0, 0.022, 0); add(p, rb(0.01, 0.003, 0.005, 0.001, 1), std(0xe0453c), 0, 0.03, 0.003); } },
-  ].map((o, i) => {
-    const p = grp(room, o.x, 0.012, o.z);
-    add(p, new THREE.ConeGeometry(0.008, 0.02, 12), lit(0xe0453c, 0.8), 0, 0.012, 0).rotation.x = Math.PI;
-    const top = grp(p, 0, 0.032, 0); o.make(top);
-    const ring = add(p, new THREE.TorusGeometry(0.02, 0.0015, 6, 30), new THREE.MeshBasicMaterial({ color: 0xe0453c, transparent: true, opacity: 0.8, depthWrite: false }), 0, 0.001, 0); ring.rotation.x = Math.PI / 2;
-    hit(p, 0.035, 0, 0.03, 0);
-    const c = chip(o.n, 0, 0xe0453c); c.position.set(0, 0.09, 0); p.add(c);
-    p.scale.setScalar(1e-4); p.visible = false; o.p = p; o.ring = ring; o.c = c; o.seen = false; return o;
+  // ---- the order of thinking: analyse, then change the place, then choose the tool
+  let stage = 0, sweep = -1, openTo = 0, bump = 0, pjT = -1, done = false; const fold = spring(26, 6.4), later = [], at = (d, f) => later.push([S.now + d, f]);
+  ctx.tap(zone(0.13, 0.17, 0.12, V(LENS.x, 0.10, LENS.z)), () => { ctx.sfx.pop?.(); if (stage >= 1) { ctx.ui.toast('كشف التحليل الحدود الثلاثة'); return; } stage = 1; sweep = 0; ctx.ui.hud('الآن افتح المكان'); ctx.sfx.good?.(); ctx.ui.card({ tag: TAG, title: 'تحليل البيئة أولاً', body: 'يكشف مسبقاً المعيقات التي قد توقف تطبيق التصميم التعليمي بعد إنجازه.', color: TEAL }); });
+  ctx.tap(zone(W, 0.10, D - 0.02, V(0, FL + 0.05, RZ - 0.01)), () => { ctx.sfx.pop?.(); if (stage < 1) { ctx.ui.toast('ابدأ بتحليل البيئة'); return; } if (stage >= 2) return; stage = 2; openTo = 1; ctx.sfx.whoosh?.(); ctx.ui.hud('الآن ضع الوسيلة المناسبة'); ctx.ui.card({ tag: TAG, title: 'مكان أكثر انشراحاً', body: 'قد يقرر المعلم نقل الطلبة من الفصل إلى مكان أكثر انشراحاً وتحفيزاً.', color: TEAL }); at(0.5, () => [-1, 1].forEach((s) => S.burst(V(s * 0.2, 0.08, RZ), 0x9ad86a, 22, 0.34, 0.026))); });
+  ctx.tap(zone(0.14, 0.09, 0.12, V(PROJ.x, TOP + 0.04, PROJ.z)), () => { if (done) return; if (stage < 2) { bump = 1; ctx.sfx.bad?.(); ctx.ui.toast(stage < 1 ? 'حلّل المكان أولاً' : 'المكان لا يتسع بعد'); return; } done = true; pjT = 0; ctx.sfx.good?.(); ctx.ui.hud('أصبت: التحليل ثم التصميم'); ctx.ui.card({ tag: TAG, title: 'وسيلة تناسب الهدف', body: 'بعد التحليل يُختار نوع الوسيلة التعليمية المناسبة لكل هدف.', color: ORANGE }); at(1.5, () => { ctx.sfx.whoosh?.(); S.burst(V(SC.x, SC.y, SC.z + 0.03), 0xbfe2ff, 26, 0.34, 0.026); kids.forEach((k, i) => at(0.2 + i * 0.13, () => { k.wave = 1; })); }); at(2.4, () => ctx.ui.done()); });
+
+  ctx.ui.hud('ابدأ بالتحليل، لا بالإنتاج'); const v = V();
+  S.loop((t, dt, e) => {
+    for (let i = later.length - 1; i >= 0; i--) if (t >= later[i][0]) { const f = later[i][1]; later.splice(i, 1); f(); }
+    fold.to = openTo; const f = Math.min(1.004, Math.max(0, fold.step(dt))), gr = smooth((f - 0.45) / 0.5); walls.forEach((w, j) => { w.h.rotation.z = -w.s * f * Math.PI / 2; w.grass.scale.x = w.path.scale.x = Math.max(0.001, gr); w.grass.visible = w.path.visible = gr > 0.01; w.trees.forEach((q, i) => { const k = easeBack(clamp01((gr - 0.35 - i * 0.14) / 0.4)); q.visible = k > 0.01; q.scale.setScalar(Math.max(0.0001, k * q.userData.s)); q.rotation.x = Math.sin(t * 1.3 + i * 2 + j) * 0.05; }); });
+    sunny.material.opacity = gr * 0.2 * e; lamps.forEach((w) => { w.material.opacity = (0.5 - gr * 0.2) * smooth((t - 1) / 0.8) * e; });
+    const mv = smooth((f - 0.35) / 0.65); kids.forEach((k, i) => { const a = CROWD[i], b = FREE[i], j = Math.sin(clamp01(mv) * Math.PI); k.o.position.set(a[0] + (b[0] - a[0]) * mv, FL + 0.0004 + LAWN[i] * mv * 0.0062 + j * 0.028, RZ + a[1] + (b[1] - a[1]) * mv + 0.012); k.o.rotation.y = (1 - mv) * Math.sin(i * 2.3) * 0.32 + mv * [-0.42, -0.1, 0.42, -0.5, 0.1, 0.5][i]; k.o.scale.setScalar(Math.max(0.0001, KID * easeBack(clamp01((t - 0.7 - i * 0.07) / 0.6)) * e)); if (k.st) { k.wave = Math.max(0, k.wave - dt * 0.28); const up = smooth(k.wave * 3); k.st.head.rotation.set(-0.08 + 0.05 * Math.sin(t * 0.9 + i), 0.30 * Math.sin(t * 0.5 + i * 1.9) * (1 - mv * 0.7), 0.04 * Math.sin(t * 1.1 + i)); pose(k.st.as[i % 2], -0.7 - 2.1 * up, -0.7 * (1 - up), (i % 2 ? 1 : -1) * (0.1 + 0.12 * up), dt); pose(k.st.as[1 - i % 2], -0.7, -0.7, (i % 2 ? -1 : 1) * 0.1, dt); } });
+    // the lens rests, then reads the room from one side to the other
+    let k = 0; v.copy(LENS); v.y += Math.sin(t * 1.5) * 0.005; if (sweep >= 0) { sweep += dt; k = smooth(sweep / 0.5) * (1 - smooth((sweep - 2.6) / 0.6)); const u = smooth((sweep - 0.4) / 2.1); v.lerp(new THREE.Vector3(-0.115 + 0.23 * u, 0.215, RZ + 0.045 + 0.02 * Math.sin(u * Math.PI)), k); if (sweep > 3.4) sweep = -1; pins.forEach((p, i) => { if (!p.on && sweep > 0.75 + i * 0.72) { p.on = true; ctx.sfx.pop?.(); S.burst(V(p.x, 0.14, RZ + 0.05), RED, 16, 0.26, 0.022); } }); }
+    lens.position.copy(v); lens.rotation.set(-0.35 - 0.75 * k, 0.25 * Math.sin(t * 0.9) * (1 - k), 0.12 * Math.sin(t * 1.1) - 0.5 * k); const ls = Math.max(0.0001, easeBack(clamp01((t - 0.9) / 0.7)) * e); lens.scale.setScalar(ls); lg.material.opacity = (stage ? 0.10 : 0.26 + 0.12 * Math.sin(t * 2.6)) * e; cone.visible = k > 0.01; cone.position.copy(v); cone.scale.set(1, Math.max(0.01, v.y - FL - 0.03), 1); cone.material.uniforms.uK.value = k * e; spot.position.set(v.x, FL + 0.05, v.z); spot.material.opacity = 0.55 * k * e; spotL.position.set(v.x, 0.17, v.z); spotL.intensity = 0.5 * k * e;
+    pins.forEach((p, i) => { p.k = clamp01(p.k + (p.on ? dt / 0.5 : 0)); const s = easeBack(p.k) * e, x = p.x * (1 - mv * 0.02); p.o.visible = p.k > 0.01; p.o.position.set(x, FL + 0.098 + (0.178 - 0.098) * mv + Math.sin(t * 1.8 + i * 1.3) * 0.0028 * (1 - mv), RZ + 0.05 + (BACK - 0.004 - RZ - 0.05) * mv); p.o.scale.setScalar(Math.max(0.0001, s)); p.icon.rotation.y = Math.sin(t * 1.1 + i) * 0.5; p.gl.material.opacity = (0.34 + 0.12 * Math.sin(t * 3 + i)) * p.k * (1 - mv * 0.8) * e; setSpr(p.tag, 0.092, p.k); });
+    // the projector: turned away twice, then it glides to its stand and the board opens like a window
+    bump = Math.max(0, bump - dt * 2.2); let q = 0; if (pjT >= 0) { pjT = Math.min(3, pjT + dt); q = smooth(pjT / 1.1); } v.copy(PROJ).lerp(DOCK, q); v.y += Math.sin(q * Math.PI) * 0.07; v.x += Math.sin(bump * 30) * 0.008 * bump; pj.position.copy(v); pj.rotation.y = -0.45 + (Math.PI + 0.45) * q; pj.scale.setScalar(Math.max(0.0001, easeBack(clamp01((t - 1.05) / 0.7)) * e)); post.scale.set(Math.max(0.0001, q * e), Math.max(0.0001, q * e), Math.max(0.0001, q * e)); post.visible = q > 0.01;
+    const lit = pjT >= 0 ? smooth((pjT - 1.25) / 0.6) : 0; eye.material.opacity = (0.16 + 0.8 * lit) * e; beam.visible = lit > 0.01; beam.material.uniforms.uK.value = lit * (0.92 + 0.08 * Math.sin(t * 17)) * e; show.material.opacity = lit * e; show.visible = lit > 0.01;
+    setSpr(tagL, 0.108, smooth((t - 1.6) / 0.4) * (1 - clamp01((stage ? sweep < 0 ? 1 : sweep : 0) * 2)) * e); tagL.visible = tagL.scale.x > 0.002; setSpr(tagP, 0.118, smooth((t - 1.8) / 0.4) * (1 - q) * e); tagP.visible = tagP.scale.x > 0.002;
   });
-  PINS.forEach((o, i) => touch(ctx, o.p, () => { ctx.ui.card({ tag: 'تحليل بيئة التعلم', title: 'موارد ' + o.n, body: 'تُحلَّل ضمن الإمكانيات والتسهيلات التعليمية قبل تصميم أي مصدر.', color: 0xe0453c }); }, 0xe0453c));
-
-  // ---------------- the loupe (analysis)
-  const lens = grp(g, -0.33, 0.25, 0.3); lens.scale.setScalar(1.6);
-  add(lens, new THREE.TorusGeometry(0.036, 0.005, 10, 36), brass(), 0, 0, 0, true);
-  add(lens, new THREE.CircleGeometry(0.034, 28), glass(0xcfeeff, 0.35), 0, 0, 0.0);
-  add(lens, new THREE.CylinderGeometry(0.006, 0.0075, 0.06, 10), std(0x3b2a20), 0.027, -0.05, 0).rotation.z = -0.55;
-  lens.rotation.x = -1.0;
-  const beamMat = new THREE.MeshBasicMaterial({ color: 0xfff0b0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-  const beam = add(g, new THREE.PlaneGeometry(0.012, 0.2), beamMat, 0, 0.13, 0); beam.rotation.y = Math.PI / 2;
-  hit(lens, 0.07, 0, 0, 0);
-  seq.add(lens, 0.5, 0.8, { rise: 0.06 });
-  pulse.add(lens, 0xffc94a, 0.2, 0, 0, 0, { op: 0.45 });
-  const lc = chip('حلّل', 0, 0x1f9aa6); lc.position.set(-0.3, 0.05, 0.43); g.add(lc); seq.add(lc, 1.6, 0.5);
-  touch(ctx, lens, () => {
-    if (stage >= 1) { ctx.ui.toast('كشف التحليل الحدود الثلاثة'); return; }
-    stage = 1; lensT = 0; ctx.ui.hud('الآن افتح المكان'); ctx.sfx.good?.();
-    ctx.ui.card({ tag: 'حلّل البيئة قبل أن تصمّم', title: 'تحليل البيئة أولاً', body: 'يكشف مسبقاً المعيقات التي قد توقف تطبيق التصميم التعليمي بعد إنجازه.', color: 0x1f9aa6 });
-  }, 0x1f9aa6);
-
-  // ---------------- the tool that waits outside (projector)
-  const pj = grp(g, 0.34, Y0, 0.28); pj.scale.setScalar(1.6);
-  add(pj, rb(0.07, 0.035, 0.05, 0.007, 3), gloss(0xef8f2a), 0, 0.02, 0, true);
-  add(pj, new THREE.CylinderGeometry(0.014, 0.014, 0.014, 20), std(0x2b2e3a), 0, 0.022, 0.03, true).rotation.x = Math.PI / 2;
-  add(pj, new THREE.CylinderGeometry(0.009, 0.009, 0.004, 16), lit(0xbfe6ff, 0.8), 0, 0.022, 0.038).rotation.x = Math.PI / 2;
-  pj.rotation.y = -0.3 + Math.PI;
-  const pjBeamMat = new THREE.MeshBasicMaterial({ color: 0xfff6d0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-  const pjBeam = add(pj, new THREE.CylinderGeometry(0.003, 0.03, 0.14, 16, 1, true), pjBeamMat, 0, 0.022, 0.1); pjBeam.rotation.x = Math.PI / 2; pjBeam.rotation.z = 0;
-  hit(pj, 0.06, 0, 0.02, 0);
-  seq.add(pj, 0.7, 0.8);
-  pulse.add(pj, 0xef8f2a, 0.18, 0, 0.03, 0, { op: 0.4 });
-  const pjc = chip('وسيلة', 0, 0xef8f2a); pjc.position.set(0.36, 0.06, 0.42); g.add(pjc); seq.add(pjc, 1.7, 0.5);
-  touch(ctx, pj, () => {
-    if (projDone) return;
-    if (stage < 2) { bumpT = 0; ctx.sfx.bad?.(); ctx.ui.toast(stage < 1 ? 'حلّل المكان أولاً' : 'المكان لا يتسع بعد'); return; }
-    projDone = true; projT = 0; ctx.sfx.good?.(); ctx.ui.hud('أصبت: التحليل ثم التصميم');
-    ctx.ui.card({ tag: 'حلّل البيئة قبل أن تصمّم', title: 'وسيلة تناسب الهدف', body: 'بعد التحليل يُختار نوع الوسيلة التعليمية المناسبة لكل هدف.', color: 0xef8f2a });
-    setTimeout(() => ctx.ui.done(), 900);
-  }, 0xef8f2a);
-
-  // ---------------- tap the room once the limits are known
-  touch(ctx, floor, () => {
-    if (stage < 1) { ctx.ui.toast('ابدأ بتحليل البيئة'); return; }
-    if (stage >= 2) return;
-    stage = 2; expandTo = 1; ctx.sfx.whoosh?.(); ctx.ui.hud('الآن ضع الوسيلة المناسبة');
-    ctx.ui.card({ tag: 'حلّل البيئة قبل أن تصمّم', title: 'مكان أكثر انشراحاً', body: 'قد يقرر المعلم نقل الطلبة من الفصل إلى مكان أكثر انشراحاً وتحفيزاً.', color: 0x1f9aa6 });
-  }, 0x1f9aa6);
-  pulse.add(room, 0x1f9aa6, 0.0, 0, 0, 0, { op: 0 });
-
-  ctx.ui.hud('ابدأ بالتحليل، لا بالإنتاج');
-  const shadowK = 0;
-
-  return {
-    update(t, dt, e) {
-      seq.update(t, e); pulse.update(t, e);
-      expand += (expandTo - expand) * Math.min(1, dt * 2.4);
-      const s = expand, W = 0.26 + 0.12 * s, D = 0.22 + 0.08 * s;
-      floor.scale.set(W, 1, D); back.scale.set(W, 1, 1); back.position.z = -D / 2; left.scale.set(1, 1, D); left.position.x = -W / 2; right.scale.set(1, 1, D); right.position.x = W / 2;
-      rimB.scale.set(W, 1, 1); rimB.position.z = -D / 2; rimL.scale.set(1, 1, D); rimL.position.x = -W / 2; rimR.scale.set(1, 1, D); rimR.position.x = W / 2;
-      board.position.z = -D / 2 + 0.007; win.position.z = -D / 2 + 0.002; win.position.x = -W * 0.3;
-      room.position.x = -0.03 + 0.01 * s; room.position.z = -0.03;
-      desks.forEach((d, i) => { const a = crowd[i], b = spaced[i]; d.position.x = a[0] + (b[0] - a[0]) * s; d.position.z = a[1] + (b[1] - a[1]) * s - D / 2 + 0.12 * (1 - s) + 0.02 * s; d.rotation.y = (1 - s) * Math.sin(i * 2.3) * 0.5; });
-      // loupe: hover, then sweep over the room
-      let lx = -0.33, ly = 0.25 + Math.sin(t * 1.5) * 0.008, lz = 0.3;
-      if (lensT >= 0) { lensT += dt; const k = clamp01(lensT / 2.6); lx = -0.28 + 0.56 * ease(k) ; lz = 0.12 + 0.08 * Math.sin(k * Math.PI); ly = 0.24; beam.position.set(-0.03 + lx, 0.13, -0.03); beamMat.opacity = 0.5 * Math.sin(k * Math.PI);
-        PINS.forEach((o, i) => { const kk = clamp01((lensT - 0.5 - i * 0.6) / 0.7); o.p.scale.setScalar(Math.max(1e-4, easeBack(kk))); o.p.visible = kk > 0.01; });
-        if (lensT > 2.8) { lensT = -2; lx = -0.33; } }
-      else if (lensT === -2) { lx = -0.33; lz = 0.3; beamMat.opacity = 0; }
-      lens.position.set(lx, ly, lz); lens.rotation.z = Math.sin(t * 1.2) * 0.2;
-      PINS.forEach((o, i) => { o.p.position.y = 0.012 + Math.sin(t * 2 + i) * 0.003; o.ring.scale.setScalar(1 + 0.15 * Math.sin(t * 3 + i)); o.p.children[1].rotation.y += dt * 1.5; });
-      // projector: bumps before it may enter; then glides in and lights the board
-      let px = 0.34, pz = 0.28, py = Y0;
-      if (bumpT >= 0) { bumpT += dt; px += Math.sin(bumpT * 30) * 0.008 * (1 - clamp01(bumpT / 0.4)); if (bumpT > 0.5) bumpT = -1; }
-      if (projT >= 0) { projT += dt; const k = ease(projT / 1.2); px = 0.34 + (0.0 - 0.34) * k; pz = 0.28 + (0.3 - 0.28) * k; py = Y0 + 0.03 * k; }
-      pj.position.set(px, py, pz);
-      const lit = projT >= 0 ? clamp01((projT - 1.0) / 0.6) : 0;
-      pjBeamMat.opacity = e * 0.28 * lit; boardMat.emissiveIntensity = 0.1 + 0.9 * lit;
-      pj.rotation.y = Math.PI - 0.3 * (1 - (projT >= 0 ? ease(projT / 1.2) : 0));
-    },
-  };
+  return { update: S.update };
 }

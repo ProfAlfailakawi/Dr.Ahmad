@@ -1,8 +1,8 @@
 // p326: the printed electronic board on its stand. What is drawn on it is loose: touch a part and it steps out of the glass,
 // solid, and comes down to its own place on the table.
-import { THREE, scene, V, brass, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, box, picture, font, TAU } from '../lib/atelier.js?v=48';
-import { slab, zones, timers, stations, lit, on, TOP } from '../lib/table.js?v=48';
-import { draw as ink } from '../lib/icons.js?v=48';
+import { THREE, scene, V, brass, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, box, picture, font, TAU } from '../lib/atelier.js?v=49';
+import { slab, zones, timers, stations, lit, on, TOP } from '../lib/table.js?v=49';
+import { draw as ink } from '../lib/icons.js?v=49';
 
 export const meta = { free: true, center: [0.38, 0.72], typeLabel: 'مجسّم يتفكك' };
 

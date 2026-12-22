@@ -1,5 +1,5 @@
 // Bloom's taxonomy as six blocks of coloured glass: build them from the lowest level up, and the paper fills with their light.
-import { THREE, scene, V, gemBlock, inlay, caustics, sunlight, contact, lay, spring, stag, easeBack, ease, clamp01, smooth, glow, toAr, brass, mesh, TAU } from '../lib/atelier.js?v=48';
+import { THREE, scene, V, gemBlock, inlay, caustics, sunlight, contact, lay, spring, stag, easeBack, ease, clamp01, smooth, glow, toAr, brass, mesh, TAU } from '../lib/atelier.js?v=49';
 
 export const meta = { free: true, center: [0.5, 0.6], typeLabel: 'ركّب الهرم' };
 const BLOOM = [

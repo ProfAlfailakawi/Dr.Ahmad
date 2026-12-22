@@ -1,139 +1,70 @@
-// museum — «متحف الباب»: a smoked-glass dome on a gold-and-door-coloured plinth. Every live page of the door floats inside as one small gem on a spiral:
-// discovered pages blaze in their own colour, pages still waiting are ghosts of glass. A heart of light in the middle grows with the progress.
-import * as THREE from 'three';
-import { ease, easeBack, clamp01, stag, glow, glowTexture, sprite } from '../../kit.js?v=48';
-import { lathe, std, brass, add, grp, blob, TAU } from './a2.js?v=48';
+// museum: a walnut cabinet with one niche for every live page of the door. In each niche hangs a small framed photograph of that page's own
+// scene: pale as an old print while it waits, in full colour under its lamp once the reader has discovered it.
+import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, words, setSpr, picture, inlay, many, spring, toAr } from './atelier.js?v=49';
+import { disc, timers, zones, on, TOP } from './table.js?v=49';
+import { glowTexture } from '../../kit.js?v=49';
+import { GALLERY, CELL } from '../gallery.js?v=49';
 
-const DOOR_COL = { 1: 0x6b6b3a, 2: 0x7a1f1f, 3: 0x3b7fc4, 4: 0xc46a1d };
-const AR = (n) => String(n).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
-const GA = Math.PI * (3 - Math.sqrt(5));
+export const DOORS = { 1: { c: 0x8c9136, soft: 0xc3c983 }, 2: { c: 0xa8322f, soft: 0xe5a79b }, 3: { c: 0x3b7fc4, soft: 0x9cc7ea }, 4: { c: 0xe07a26, soft: 0xf4c48c } };
+const GRID = { 16: [4, 4, 0.106, 0.096], 23: [5, 5, 0.088, 0.078], 31: [7, 5, 0.0745, 0.0745], 35: [7, 5, 0.0745, 0.0745] };
+const sheets = new Map(), sheet = (door) => { if (!sheets.has(door)) sheets.set(door, new Promise((ok) => { new THREE.TextureLoader().load(new URL(`../../models/gallery-${door}.webp?v=49`, import.meta.url).href, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; ok(t); }, undefined, () => { sheets.delete(door); ok(null); }); })); return sheets.get(door); };
+
+// The pictures of a door in one draw call. set(i, { on }) wakes a picture. Shared by the cabinet and the hall behind the door.
+export function pictures(door, pages, w, h) {
+  const n = Math.max(1, pages.length), order = GALLERY[door] || [], rows = Math.max(1, Math.ceil(order.length / CELL.cols)), geo = new THREE.PlaneGeometry(w, h), cell = new Float32Array(n * 2), lit = new Float32Array(n);
+  pages.forEach((p, i) => { const k = Math.max(0, order.indexOf(String(p.page).slice(1))); cell[i * 2] = k % CELL.cols; cell[i * 2 + 1] = Math.floor(k / CELL.cols); lit[i] = p.found ? 1 : 0; });
+  geo.setAttribute('cell', new THREE.InstancedBufferAttribute(cell, 2)); geo.setAttribute('lit', new THREE.InstancedBufferAttribute(lit, 1));
+  const blank = picture(4, 4, (c) => { c.fillStyle = '#efe4cc'; c.fillRect(0, 0, 4, 4); }), u = { uG: { value: new THREE.Vector2(CELL.cols, rows) }, uT: { value: 0 }, uHas: { value: 0 } }, mat = new THREE.MeshBasicMaterial({ map: blank, toneMapped: false });
+  mat.onBeforeCompile = (s) => { Object.assign(s.uniforms, u);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 cell; attribute float lit; varying vec2 vC; varying float vL; varying vec2 vQ;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvC = cell; vL = lit; vQ = uv;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec2 uG; uniform float uT, uHas; varying vec2 vC; varying float vL; varying vec2 vQ;').replace('#include <map_fragment>', `
+      vec2 q = clamp(vQ, 0.012, 0.988); vec2 g = vec2((vC.x + q.x) / uG.x, 1.0 - (vC.y + 1.0 - q.y) / uG.y);
+      vec3 a = texture2D(map, uHas > 0.5 ? g : vQ).rgb; float l = dot(a, vec3(0.3, 0.59, 0.11));
+      vec3 old = mix(vec3(0.40, 0.29, 0.18), vec3(0.965, 0.915, 0.805), smoothstep(0.04, 0.86, l)); old = mix(old, vec3(0.93, 0.87, 0.75), 0.06);
+      float lamp = exp(-dot((vQ - vec2(0.5, 1.02)) * vec2(1.3, 0.95), (vQ - vec2(0.5, 1.02)) * vec2(1.3, 0.95)) * 2.6);
+      float sw = smoothstep(0.10, 0.0, abs(fract(uT * 0.11 + vC.x * 0.13 + vC.y * 0.07) * 2.6 - 0.4 - vQ.x - vQ.y * 0.35));
+      vec3 sat = mix(vec3(l), a, 1.14); vec3 live = sat * (0.93 + 0.10 * lamp) + vec3(1.0, 0.84, 0.52) * (0.05 * lamp + 0.13 * sw);
+      diffuseColor.rgb = mix(old * (0.90 + 0.14 * lamp), live, vL);`); };
+  mat.customProgramCacheKey = () => 'gallery'; const m = many(geo, mat, n); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  sheet(door).then((t) => { if (t) { mat.map = t; u.uHas.value = 1; mat.needsUpdate = true; } }); m.userData.time = (t) => { u.uT.value = t; }; return m;
+}
+// A flat brass frame around an opening w × h, standing in the xy plane.
+export function frame(w, h, { b = 0.0032, d = 0.0032, r = 0.003 } = {}) { const s = new THREE.Shape(), q = (o, x, y, k) => { o.moveTo(-x + k, -y); o.lineTo(x - k, -y); o.quadraticCurveTo(x, -y, x, -y + k); o.lineTo(x, y - k); o.quadraticCurveTo(x, y, x - k, y); o.lineTo(-x + k, y); o.quadraticCurveTo(-x, y, -x, y - k); o.lineTo(-x, -y + k); o.quadraticCurveTo(-x, -y, -x + k, -y); return o; }; q(s, w / 2 + b, h / 2 + b, r); s.holes.push(q(new THREE.Path(), w / 2 - 0.0004, h / 2 - 0.0004, r * 0.5)); return new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelSize: 0.0006, bevelThickness: 0.0006, bevelSegments: 2, curveSegments: 5 }); }
 
 export default function museum(ctx, door, meta) {
-  const pages = ctx.doorPages(door) || [], n = pages.length;
-  const found = pages.filter((p) => p.found).length, frac = n ? found / n : 0, all = n > 0 && found === n;
-  const doorCol = new THREE.Color(DOOR_COL[door] || 0xd4ad55);
-  const g = new THREE.Group(); ctx.stage.add(g);
-  const cx = meta?.center?.[0] ?? 0.5, cz = meta?.center?.[1] ?? 0.55;
-  g.position.set(cx - 0.5, 0, (cz - 0.5) * (1024 / 838));
-  blob(g, 0.62, 0.62, 0.34);
+  const pages = ctx.doorPages(door) || [], n = pages.length, found = pages.filter((p) => p.found).length, frac = n ? found / n : 0, all = n > 0 && found === n, D = DOORS[door] || DOORS[1];
+  const S = scene(ctx, meta), g = S.g, T = timers(S), zone = zones(g), gold = brass(), oak = wood(0x8a5230, { scale: 3 });
+  lay(S, sunlight(1.05, 0.95, { turn: 0.4, tile: 0.9, k: 0.8 }), { delay: 0.2 }); lay(S, contact(0.92, 0.76, 0.62), { delay: 0.1 }); S.part(disc(D.soft, { r: 0.352, ring: D.c, sz: 0.80, z: 0.006 }), 0, { dur: 0.8, rise: 0.04 });
 
-  // ---- plinth: a velvet tray in the door's colour, gold-trimmed, closed underneath ----
-  const BASE = 0.065, R = 0.31, DR = 0.285, DH = 0.62, RM = 0.232;
-  const body = new THREE.Color(doorCol).multiplyScalar(0.55), velvet = new THREE.Color(doorCol).multiplyScalar(0.12).lerp(new THREE.Color(0x0a0c14), 0.6);
-  add(g, lathe([[0, 0], [R * 0.9, 0], [R * 0.97, 0.008], [R * 1.04, 0.022], [R * 1.02, 0.05], [R * 0.99, BASE - 0.004]], 80), std(body, { roughness: 0.38, metalness: 0.25 }), 0, 0, 0, true);
-  const tray = add(g, new THREE.CylinderGeometry(R * 0.985, R * 0.985, 0.004, 80), std(velvet, { roughness: 0.9 }), 0, BASE - 0.002, 0);
-  const t1 = add(g, new THREE.TorusGeometry(R * 1.03, 0.0075, 10, 112), brass(), 0, 0.027, 0); t1.rotation.x = Math.PI / 2;
-  const t2 = add(g, new THREE.TorusGeometry(R * 0.985, 0.0055, 10, 112), brass(), 0, BASE, 0); t2.rotation.x = Math.PI / 2;
-  const inlay = add(g, new THREE.TorusGeometry(R * 1.015, 0.0045, 8, 112), new THREE.MeshStandardMaterial({ color: doorCol, emissive: doorCol, emissiveIntensity: 0.9, roughness: 0.4 }), 0, 0.045, 0); inlay.rotation.x = Math.PI / 2;
-  add(g, new THREE.CylinderGeometry(R * 0.72, R * 0.8, 0.004, 56), brass(), 0, 0.0015, 0);   // gold underside plate
+  // ---------------- the cabinet
+  const [cols, rows, cw, ch] = GRID[n] || (() => { const c = Math.max(3, Math.ceil(Math.sqrt(n * 1.4))), r = Math.max(1, Math.ceil(n / c)); return [c, r, 0.52 / c, 0.38 / r]; })();
+  const W = cols * cw + 0.034, H = rows * ch + 0.030, B = 0.034, RISE = 0.052, DP = 0.030, LEAN = -0.20, cab = new THREE.Group(); cab.position.set(0, TOP, -0.092);
+  const cx = (c) => (cols / 2 - 0.5 - c) * cw, cy = (r) => B + H - 0.015 - (r + 0.5) * ch, top = (x) => B + H + RISE * (1 - Math.pow(Math.abs(x) / (W / 2), 2)), outline = (k = 0) => { const s = new THREE.Shape(); s.moveTo(-W / 2 - k, B); s.lineTo(W / 2 + k, B); s.lineTo(W / 2 + k, B + H); for (let i = 1; i <= 40; i++) { const x = W / 2 - (i / 40) * W; s.lineTo(x * (1 + 2 * k / W), top(x) + k); } s.closePath(); return s; };
+  const spare = cols * rows - n, corner = [[0, 0], [cols - 1, 0], [0, rows - 1], [cols - 1, rows - 1]], keep = spare > 0 && spare <= 4 ? corner.slice(0, spare) : [], cells = []; for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) if (!keep.some((q) => q[0] === c && q[1] === r)) cells.push([c, r]);
+  const face = outline(), hole = (x, y, w, h, k) => { const p = new THREE.Path(); p.moveTo(x - w + k, y - h); p.lineTo(x + w - k, y - h); p.quadraticCurveTo(x + w, y - h, x + w, y - h + k); p.lineTo(x + w, y + h - k); p.quadraticCurveTo(x + w, y + h, x + w - k, y + h); p.lineTo(x - w + k, y + h); p.quadraticCurveTo(x - w, y + h, x - w, y + h - k); p.lineTo(x - w, y - h + k); p.quadraticCurveTo(x - w, y - h, x - w + k, y - h); return p; }, hw = cw / 2 - 0.0034, hh = ch / 2 - 0.0034; [...cells, ...keep].forEach(([c, r]) => face.holes.push(hole(cx(c), cy(r), hw, hh, 0.007)));
+  const PX = 1500, X0 = -W / 2, bh = H + B, back = picture(Math.round(W * PX), Math.round(bh * PX), (c, w, h) => { const base = new THREE.Color(D.c), hi = '#' + base.clone().lerp(new THREE.Color(0xffffff), 0.34).getHexString(), lo = '#' + base.clone().lerp(new THREE.Color(0x241408), 0.30).getHexString(); c.fillStyle = lo; c.fillRect(0, 0, w, h); [...cells, ...keep].forEach(([q, r]) => { const x = (cx(q) - X0) * PX, y = (bh - cy(r)) * PX, a = hw * PX, b = hh * PX, k = c.createLinearGradient(0, y - b, 0, y + b); k.addColorStop(0, lo); k.addColorStop(0.34, hi); k.addColorStop(1, hi); c.fillStyle = k; c.fillRect(x - a, y - b, a * 2, b * 2); }); });
+  const front = new THREE.Mesh(new THREE.ExtrudeGeometry(face, { depth: DP, bevelEnabled: true, bevelSize: 0.0014, bevelThickness: 0.0014, bevelSegments: 2, curveSegments: 6 }), oak), rear = new THREE.Mesh(new THREE.ExtrudeGeometry(outline(0.0004), { depth: 0.008, bevelEnabled: false }), oak), bp = mesh(new THREE.PlaneGeometry(W - 0.004, bh - 0.004), new THREE.MeshStandardMaterial({ map: back, roughness: 0.8 }), 0, bh / 2, 0.0006); rear.position.z = -0.0085; bp.receiveShadow = true;
+  const arc = new THREE.CatmullRomCurve3(Array.from({ length: 41 }, (_, i) => { const x = -W / 2 - 0.004 + (i / 40) * (W + 0.008); return V(x, top(Math.max(-W / 2, Math.min(W / 2, x))) + 0.0050, 0); })), cor = mesh(new THREE.TubeGeometry(arc, 90, 0.0085, 14), oak, 0, 0, DP * 0.5), cg = mesh(new THREE.TubeGeometry(arc, 90, 0.0026, 10), gold, 0, -0.0085, DP + 0.0024); cor.scale.z = 2.3;
+  const posts = [], f1 = box(W + 0.044, 0.016, DP + 0.050, 0.005, oak), f2 = box(W + 0.022, B - 0.012, DP + 0.030, 0.005, oak), f3 = box(W + 0.026, 0.0034, DP + 0.034, 0.0012, gold); f1.position.set(0, 0.008, DP / 2); f2.position.set(0, 0.014 + (B - 0.012) / 2, DP / 2); f3.position.set(0, B - 0.0010, DP / 2); [-1, 1].forEach((k) => { const p = lathe([[0, 0], [0.0098, 0], [0.0098, 0.006], [0.0070, 0.011], [0.0064, H - 0.014], [0.0098, H - 0.008], [0.0098, H - 0.002], [0, H - 0.002]], gold, 30); p.position.set(k * (W / 2 + 0.002), B, DP + 0.001); posts.push(p); });
+  function hoist(...o) { o.forEach((m) => body.add(on(m))); } const body = new THREE.Group(); body.rotation.x = LEAN; hoist(front, rear, bp, cor, cg, f2, f3); posts.forEach((p) => body.add(on(p))); cab.add(on(f1), body); S.part(cab, 0.25, { dur: 1.0, rise: 0.07 });
+  const seal = new THREE.Group(), sb = lathe([[0, 0], [0.0300, 0], [0.0318, 0.0020], [0.0306, 0.0056], [0.0268, 0.0060], [0.0262, 0.0044], [0, 0.0044]], gold, 72), sc = lathe([[0, 0.0046], [0.0262, 0.0046], [0.0256, 0.0058], [0, 0.0064]], enamel(D.c, { roughness: 0.2 }), 64), num = inlay(toAr(door), 0.046, 0.046, { size: 0.80 }); [sb, sc].forEach((m) => { m.rotation.x = Math.PI / 2; seal.add(on(m)); }); num.position.z = 0.0072; const sg = glow(0xffd27a, 0.20, 0); sg.position.z = -0.012; sg.renderOrder = 1; seal.add(num, sg); seal.position.set(0, B + H + RISE * 0.62, DP + 0.0030); body.add(seal);
+  const halo = glow(0xffe0a0, 0.80, 0); halo.position.set(0, B + H * 0.6, -0.05); halo.renderOrder = 1; body.add(halo);
 
-  // ---- the cloche: light smoked glass, six gold ribs, and a finial that is the heart of the museum ----
-  const domeCol = new THREE.Color(0x0e1424).lerp(doorCol, 0.12);
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(DR, 56, 24, 0, TAU, 0, Math.PI / 2), new THREE.MeshPhysicalMaterial({ color: domeCol, roughness: 0.04, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, clearcoat: 1, clearcoatRoughness: 0.03, metalness: 0.1 }));
-  dome.position.y = BASE; dome.scale.y = DH; dome.renderOrder = 1; g.add(dome);
-  const ribM = brass();
-  for (let i = 0; i < 3; i++) { const rib = add(g, new THREE.TorusGeometry(DR, 0.0042, 8, 64, Math.PI), ribM, 0, BASE, 0); rib.scale.y = DH; rib.rotation.y = (i * Math.PI) / 3; }
-  const TOP = BASE + DR * DH;
-  const heartM = new THREE.MeshStandardMaterial({ color: 0xffe9b0, emissive: 0xffc24a, emissiveIntensity: 1, roughness: 0.3 });
-  const heart = add(g, new THREE.IcosahedronGeometry(1, 2), heartM, 0, TOP + 0.012, 0);
-  const crown = add(g, new THREE.TorusGeometry(0.03, 0.0025, 8, 48), brass(), 0, TOP + 0.012, 0);
-  const heartGlow = glow(0xffc86a, 0.3, 0.3); heartGlow.position.y = TOP + 0.012; heartGlow.renderOrder = 4; g.add(heartGlow);
+  // ---------------- small treasures in the niches that are left over
+  const treasure = keep.map(([c, r], i) => { const o = new THREE.Group(), y = cy(r) - hh; if (i % 2 === 0) { const b = lathe([[0, 0], [0.0110, 0], [0.0120, 0.0020], [0.0050, 0.0060], [0.0044, 0.0100], [0.0120, 0.0200], [0.0135, 0.0290], [0.0090, 0.0380], [0.0060, 0.0420], [0.0084, 0.0460], [0.0070, 0.0466], [0, 0.0440]], gold, 40); o.add(on(b)); } else { const s = lathe([[0, 0], [0.0120, 0], [0.0126, 0.0020], [0.0040, 0.0050], [0.0034, 0.0120], [0, 0.0120]], gold, 36), b = mesh(new THREE.SphereGeometry(0.0150, 30, 22), enamel(D.c, { roughness: 0.18 }), 0, 0.0290, 0), h = mesh(new THREE.TorusGeometry(0.0176, 0.0011, 8, 44), gold, 0, 0.0290, 0); h.rotation.set(0.3, 0.5, 0.4); o.add(on(s), on(b), on(h)); o.userData.b = b; } o.position.set(cx(c), y, DP * 0.55); o.scale.setScalar(Math.min(1, hh * 2 / 0.058)); body.add(o); return o; });
 
-  // ---- gems on a sunflower spiral, centre outwards in book order, each hovering over the velvet ----
-  const sp = RM * Math.sqrt(Math.PI / Math.max(n, 1)), size = Math.min(0.04, 0.5 * sp), HR = Math.min(0.042, 0.52 * sp);
-  const fx = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) {
-    const r = RM * Math.sqrt((i + 0.5) / n), a = i * GA, q = (r / RM) * (r / RM);
-    fx[i * 3] = Math.cos(a) * r; fx[i * 3 + 1] = BASE + 0.034 + size + 0.05 * (1 - q); fx[i * 3 + 2] = Math.sin(a) * r;
-  }
-  const gemGeo = new THREE.IcosahedronGeometry(1, 1);
-  const foundM = new THREE.MeshPhysicalMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.8, roughness: 0.2, clearcoat: 1, flatShading: true });
-  foundM.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_COLOR\ntotalEmissiveRadiance *= vColor.rgb;\n#endif'); };
-  const ghostM = new THREE.MeshPhysicalMaterial({ color: 0x59627e, roughness: 0.12, metalness: 0.2, transparent: true, opacity: 0.8, clearcoat: 1, flatShading: true, emissive: 0x7f8aa8, emissiveIntensity: 0.28 });
-  const gF = new THREE.InstancedMesh(gemGeo, foundM, Math.max(n, 1)), gG = new THREE.InstancedMesh(gemGeo, ghostM, Math.max(n, 1));
-  const aura = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glowTexture(), transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false }), Math.max(n, 1));
-  const sock = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 28), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }), Math.max(n, 1));
-  sock.frustumCulled = false; sock.instanceMatrix.setUsage(THREE.DynamicDrawUsage); sock.renderOrder = 0; g.add(sock);
-  [gF, gG, aura].forEach((m) => { m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); g.add(m); });
-  gG.renderOrder = 0; aura.renderOrder = 3;
-  const zero = new THREE.Matrix4().makeScale(1e-4, 1e-4, 1e-4), col = new THREE.Color(), pc = [];
-  pages.forEach((p, i) => { pc.push(new THREE.Color(p.color)); sock.setColorAt(i, p.found ? pc[i] : col.setRGB(0.26, 0.25, 0.3)); gF.setColorAt(i, pc[i]); gG.setColorAt(i, col.set(1, 1, 1)); aura.setColorAt(i, pc[i]); });
-  sock.instanceColor.needsUpdate = true; gF.instanceColor.needsUpdate = true; aura.instanceColor.needsUpdate = true;
+  // ---------------- the photographs
+  const ph = Math.min(ch - 0.0170, (cw - 0.0160) / CELL.ratio), pw = ph * CELL.ratio, pics = pictures(door, pages, pw, ph), fr = many(frame(pw, ph), gold, Math.max(1, n)), lamps = many(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0xffc66a, transparent: true, opacity: 0.20, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }), Math.max(1, n)); fr.instanceMatrix.setUsage(THREE.DynamicDrawUsage); lamps.instanceMatrix.setUsage(THREE.DynamicDrawUsage); fr.castShadow = true; lamps.renderOrder = 3; body.add(pics, fr, lamps);
+  const it = pages.map((p, i) => ({ p, i, x: cx(cells[i][0]), y: cy(cells[i][1]), k: spring(70, 11), col: new THREE.Color(p.color).getHex(), hop: 0 })), BIG = Math.min(3.1, 0.200 / pw), out = V(0, B + H * 0.60, DP + 0.120); let sel = -1; const tapped = new Set(); let done = false;
+  const say = (s, k) => String(s).split(/\s+/).slice(0, k).join(' '), pick = (i) => { const q = it[i], p = q.p; if (S.now < 1.6) return; ctx.sfx.pop?.(); if (sel >= 0 && sel !== i) it[sel].k.to = 0; if (sel === i && q.k.to) { q.k.to = 0; sel = -1; ctx.ui.hideCard(); return; } sel = i; q.k.to = 1; tapped.add(i); S.burst(V(q.x, TOP + q.y, -0.02), p.found ? q.col : 0xd8c9a4, p.found ? 24 : 9, 0.32, 0.024);
+    ctx.ui.card(p.found ? { tag: 'اكتشفتها', title: say(p.title, 5), body: 'أضاءت في متحف هذا الباب، وبقيت لك صورتها بألوانها.', color: p.color } : { tag: 'تنتظرك', title: say(p.title, 5), body: 'ما زالت في الظل داخل هذا الباب. اكتشفها وسيشتعل ضوؤها هنا.', color: '#a98f5c' }); if (!done && tapped.size >= 5) { done = true; ctx.ui.done(); } };
+  it.forEach((q) => { const h = mesh(new THREE.BoxGeometry(cw * 0.98, ch * 0.98, 0.012), new THREE.MeshBasicMaterial({ visible: false }), q.x, q.y, DP + 0.004); body.add(h); ctx.tap(h, () => pick(q.i)); });
+  const tw = 0.300, st = all ? 'اكتمل المتحف' : found ? 'تابع الاكتشاف' : 'في انتظارك', tag = words(n ? `${toAr(found)} من ${toAr(n)} · ${st}` : '—', tw, { border: D.c, size: 104, px: 860 }); tag.position.set(0, TOP + 0.022, -0.020); g.add(tag); if (!found) ctx.ui.hud('اللمس يكشف ما ينتظر');
 
-  // ---- one touch target per gem (picks by distance to the ray) ----
-  const hits = [], sel = { i: -1, t: 9 }; let lastPick = -1, tapped = new Set(), done = false, cyc = 0;
-  const wv = new THREE.Vector3(), cl = new THREE.Vector3();
-  pages.forEach((p, i) => {
-    const h = new THREE.Object3D(); h.visible = false; g.add(h); hits.push(h);
-    h.raycast = function (rc, out) {
-      this.getWorldPosition(wv); const r = HR * this.parent.matrixWorld.getMaxScaleOnAxis();
-      if (rc.ray.distanceSqToPoint(wv) > r * r) return;
-      rc.ray.closestPointToPoint(wv, cl);
-      out.push({ distance: rc.ray.origin.distanceTo(cl) - 0.0001 * (1 - Math.min(1, rc.ray.distanceSqToPoint(wv) / (r * r))), point: cl.clone(), object: this });
-    };
-    ctx.tap(h, () => pick(i));
+  let sealK = 0, next = 3, party = false; S.loop((t, dt, e) => {
+    T.run(t); pics.userData.time(t); it.forEach((q) => { const a = easeBack(clamp01((t - 0.9 - (cells[q.i][0] + cells[q.i][1]) * 0.07) / 0.55)) * e, k = Math.max(0, q.k.step(Math.min(dt, 0.033))), m = Math.min(1, k), s = Math.max(0.0001, a) * (1 + (BIG - 1) * k), x = q.x + (out.x - q.x) * m, y = q.y + (out.y - q.y) * m + 0.03 * Math.sin(m * Math.PI) + 0.003 * m * Math.sin(t * 1.8), z = 0.0100 + (out.z - 0.0100) * m, rx = -0.52 * m, ry = 0.10 * m * Math.sin(t * 0.9), rz = (q.p.found ? 0.012 : 0.004) * Math.sin(t * 1.3 + q.i * 1.7) * (1 - m); pics.userData.put(q.i, x, y, z, rx, ry, rz, s); fr.userData.put(q.i, x, y, z - 0.0012, rx, ry, rz, s); const l = q.p.found ? a * (0.92 + 0.08 * Math.sin(t * 2.2 + q.i)) : 0.0001; lamps.userData.put(q.i, x, y + ph * 0.42 * s, z + 0.004, rx, 0, 0, l * pw * 1.7 * (1 + 0.8 * m), l * ph * 1.3 * (1 + 0.8 * m), 1); }); [pics, fr, lamps].forEach((m) => { m.instanceMatrix.needsUpdate = true; });
+    sealK = easeBack(clamp01((t - 0.9) / 0.6)) * e; seal.scale.setScalar(Math.max(0.0001, sealK * (1 + 0.03 * Math.sin(t * 2)))); seal.rotation.y = 0.26 * Math.sin(t * 0.9); sg.material.opacity = (0.16 + 0.50 * frac + 0.05 * Math.sin(t * 2.2)) * e; halo.material.opacity = (0.12 + 0.15 * frac + 0.02 * Math.sin(t * 1.6)) * smooth((t - 0.6) / 1.2) * e; treasure.forEach((o, i) => { if (o.userData.b) o.children[2].rotation.y = t * 0.7 + i; }); const w = easeBack(clamp01((t - 1.5) / 0.5)) * e; tag.visible = w > 0.02; setSpr(tag, tw, Math.max(0.001, w));
+    if (all && !party && t > 1.8) { party = true; ctx.sfx.good?.(); ctx.ui.toast?.('اكتمل هذا الباب · كل صفحاته أضاءت ✦'); [0xffd27a, D.c, 0xffffff, 0xffb84a, 0xffd27a, D.c].forEach((c, i) => T.at(i * 0.24, () => S.burst(V((i % 3 - 1) * 0.16, TOP + H + 0.02 + (i % 2) * 0.06, -0.08), c, 26, 0.6, 0.030))); } if (all && t > next) { next = t + 2.6; S.burst(V(0, TOP + B + H + RISE, -0.10), 0xffd27a, 14, 0.3, 0.022); }
   });
-  const words = (s, k) => String(s).split(/\s+/).slice(0, k).join(' ');
-  function pick(i) {
-    const p = pages[i]; if (!p) return;
-    sel.i = i; sel.t = 0; tapped.add(i);
-    ctx.sfx.pop?.();
-    if (p.found) { ctx.fx.burst(hits[i].position.clone().add(g.position), pc[i].getHex(), 22, 0.32, 0.026); ctx.ui.card({ tag: 'اكتشفتها', title: words(p.title, 5), body: 'أضاءت في متحف هذا الباب، وبقيت لك جوهرة مشتعلة.', color: p.color }); }
-    else { ctx.fx.burst(hits[i].position.clone().add(g.position), 0xaab4d0, 8, 0.14, 0.016); ctx.ui.card({ tag: 'تنتظرك', title: words(p.title, 5), body: 'ما زالت في الظل داخل هذا الباب. اكتشفها وسيشتعل ضوؤها هنا.', color: '#8b95b3' }); }
-    if (!done && tapped.size >= 5) { done = true; ctx.ui.done(); }
-  }
-  const origTap = ctx.tap; void origTap;
-
-  // ---- labels (two, large) ----
-  const L1 = sprite(n ? `${AR(found)} من ${AR(n)}` : '—', 0.2, { size: 84, weight: 800, bg: 'rgba(252,248,238,.97)', border: '#d4ad55', pad: 26, radius: 40 });
-  L1.position.set(0, 0.04, R + 0.06); g.add(L1);
-  const st = all ? 'اكتمل المتحف' : found ? 'تابع الاكتشاف' : 'في انتظارك';
-  const L2 = sprite(st, 0.2, { size: 70, weight: 800, bg: all ? 'rgba(212,173,85,.97)' : 'rgba(252,248,238,.9)', color: all ? '#2b2620' : '#4a4338', border: all ? null : '#c9b98c', pad: 24, radius: 36 });
-  L2.position.set(0, 0.03, R + 0.15); g.add(L2);
-  if (!found) ctx.ui.hud('اللمس يكشف ما ينتظر');
-
-  const d = new THREE.Object3D(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), tmp = new THREE.Color(), cc = new THREE.Color();
-  let burstAt = 3; const fin = { done: false };
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(DR, 0.006, 8, 64), new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
-  ring.rotation.x = Math.PI / 2; ring.visible = false; g.add(ring);
-  return {
-    update(t, dt, e) {
-      const k0 = Math.max(e, 1e-3); g.scale.setScalar(k0);
-      sel.t += dt;
-      g.getWorldQuaternion(qa).invert(); qb.copy(qa).multiply(ctx.camera.quaternion);
-      for (let i = 0; i < n; i++) {
-        const p = pages[i], k = stag(t, 0.8 + i * 0.07, 0.9, easeBack), kk = Math.max(k, 1e-4), ke = clamp01(k);
-        const bob = Math.sin(t * 1.1 + i * 1.7) * 0.004, x = fx[i * 3] * ke, y = BASE + 0.02 + (fx[i * 3 + 1] - BASE - 0.02) * ke + bob, z = fx[i * 3 + 2] * ke;
-        const bump = sel.i === i ? 1 + 0.5 * Math.max(0, 1 - sel.t * 0.85) * (0.6 + 0.4 * Math.cos(sel.t * 9)) : 1;
-        hits[i].position.set(x, y, z); hits[i].visible = ke > 0.4;
-        d.position.set(x, y, z);
-        if (p.found) {
-          const pu = 0.5 + 0.5 * Math.sin(t * 2.2 + i * 1.3);
-          d.rotation.set(0.35, t * 0.9 + i, 0.15); d.scale.setScalar(size * kk * bump * (1 + 0.06 * pu)); d.updateMatrix(); gF.setMatrixAt(i, d.matrix); gG.setMatrixAt(i, zero);
-          d.quaternion.copy(qb); d.scale.setScalar(size * (4 + 0.6 * pu) * kk * bump);
-        } else {
-          d.rotation.set(0.2, t * 0.25 + i, 0); d.scale.setScalar(size * 0.82 * kk * bump); d.updateMatrix(); gG.setMatrixAt(i, d.matrix); gF.setMatrixAt(i, zero);
-          d.scale.setScalar(1e-4);
-        }
-        d.updateMatrix(); aura.setMatrixAt(i, d.matrix);
-        d.position.set(x, BASE + 0.0035, z); d.rotation.set(-Math.PI / 2, 0, 0); d.scale.setScalar(size * 1.3 * kk * (p.found ? 1 + 0.08 * Math.sin(t * 2.2 + i * 1.3) : 1)); d.updateMatrix(); sock.setMatrixAt(i, d.matrix);
-      }
-      sock.instanceMatrix.needsUpdate = true;
-      gF.instanceMatrix.needsUpdate = gG.instanceMatrix.needsUpdate = aura.instanceMatrix.needsUpdate = true;
-      // the heart: an ember when nothing is found, a sun when everything is
-      const hk = stag(t, 0.3, 1, easeBack), br = 0.25 + 0.75 * frac, pu = 0.5 + 0.5 * Math.sin(t * (all ? 3 : 1.6));
-      heart.scale.setScalar(Math.max(1e-4, (0.011 + 0.014 * frac) * hk * (1 + 0.1 * pu)));
-      heartM.emissiveIntensity = 0.35 + 1.1 * br * (0.8 + 0.2 * pu);
-      heartGlow.scale.setScalar((0.1 + 0.26 * frac) * (1 + 0.15 * pu) * hk + 1e-3); heartGlow.material.opacity = (0.15 + 0.6 * frac) * (0.75 + 0.25 * pu) * clamp01(e);
-      crown.rotation.set(Math.PI / 2 + Math.sin(t * 0.8) * 0.3, t * 0.6, 0); crown.scale.setScalar(Math.max(hk, 1e-4));
-      // the door is complete: a short celebration the first seconds the museum opens, then the calm pulse below
-      if (all && !fin.done && t > 1.6) {
-        fin.done = true; ctx.sfx.good?.(); ctx.ui.toast?.('اكتمل هذا الباب · كل صفحاته أضاءت ✦');
-        const cols = [0xffd27a, DOOR_COL[door] || 0xd4ad55, 0xffffff, 0xffb84a];
-        for (let k = 0; k < 9; k++) setTimeout(() => { const a = k * 0.7, r = 0.12 + (k % 3) * 0.08; ctx.fx.burst(new THREE.Vector3(g.position.x + Math.cos(a) * r, TOP + 0.05 + (k % 4) * 0.05, g.position.z + Math.sin(a) * r), cols[k % 4], 22, 0.5, 0.028); if (k % 3 === 0) ctx.sfx.pop?.(); }, k * 170);
-      }
-      if (fin.done) { const fk = clamp01((t - 1.6) / 2.2); ring.visible = fk < 1; ring.scale.setScalar(0.2 + fk * 1.5); ring.material.opacity = 0.85 * (1 - fk); ring.position.y = TOP + 0.02 + fk * 0.1; }
-      if (all && t > burstAt) { burstAt = t + 2.2; ctx.fx.burst(new THREE.Vector3(g.position.x, TOP + 0.012, g.position.z), 0xffd27a, 14, 0.3, 0.022); }
-    },
-  };
+  return { update: S.update, close() { if (sel >= 0) { it[sel].k.to = 0; sel = -1; } } };
 }

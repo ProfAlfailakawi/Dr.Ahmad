@@ -1,11 +1,10 @@
-// p373: a four-ring cryptex crowned by a tablet. Touch a ring to turn it to its next option; the right choice locks in gold and lights its quarter of the tablet.
-import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow } from '../../kit.js?v=48';
-import { inked } from '../../pencil.js?v=48';
-import { TAU, css, rising, halos, motes, blob, dais, canvasTex, glyph, paintWrap, roundRect, faceMat, shakeX } from '../lib/b6-kit.js?v=48';
+// p373: the printed desk with a tablet, notebooks, a pencil and an apple. A lesson is four decisions; the tablet asks for one at a
+// time, and every good answer adds a book to the pile and lights its lamp.
+import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, picture, font, TAU } from '../lib/atelier.js?v=49';
+import { slab, zones, timers, stations, para, lit, on, TOP } from '../lib/table.js?v=49';
+import { medallion, draw as ink } from '../lib/icons.js?v=49';
 
-export const meta = { free: true, center: [0.5, 0.5], typeLabel: 'لعبة تصميم', title: 'صمّم حصة الآيباد' };
+export const meta = { free: true, center: [0.38, 0.36], typeLabel: 'لعبة تصميم', title: 'صمّم حصة الآيباد' };
 
 const SLOTS = [
   { name: 'تنظيم العمل', gl: 'group', c: 0x3a74d8, ok: 2, opts: [
@@ -25,121 +24,32 @@ const SLOTS = [
     ['تطبيق TeacherPal', 'تطبيق مخصص لرصد الدرجات والملاحظات، يقوم مقام دفتر المتابعة.'],
     ['تطبيق KeyNote للدرجات', 'KeyNote تطبيق عروض شبيه بالبوربوينت، وليس أداة لرصد الدرجات.']] },
 ];
-const A = 0.145, PW = 0.46, PH = 0.098, RH = 0.1, GAP = 0.15, Y0 = 0.075;
-const QX = [0.5, 0.25], QUAD = [[1, 0], [0, 0], [1, 1], [0, 1]]; // [col from right, row]
+const IC = ['people', 'screen', 'plug', 'pencil'], NAME = ['تنظيم\nالعمل', 'العرض\nالأكبر', 'التوصيل', 'متابعة\nالطلبة'], X = [0.222, 0.074, -0.074, -0.222], N = ['', '١', '٢', '٣', '٤'], hex = (n) => '#' + n.toString(16).padStart(6, '0'), TW = 0.400, TH = 0.256, TY = 0.166, TZ = -0.128, RX = -0.16, RH = 0.0560, R0 = 0.0400, RP = 0.0610;
 
 export default function build(ctx) {
-  const g = new THREE.Group(); g.position.copy(P(meta.center[0], meta.center[1])); g.scale.setScalar(0.72); ctx.stage.add(g);
-  const rise = rising(), hal = halos();
-  g.add(blob(0.5, 0.3));
-  const mo = motes(g, 16, { r: 0.42, h: 0.8, color: 0xcfe0ff });
+  const S = scene(ctx, meta), g = S.g, T = timers(S), zone = zones(g), gold = brass();
+  lay(S, sunlight(1.05, 0.95, { turn: 0.4, tile: 0.9, k: 0.8 }), { delay: 0.2 }); lay(S, contact(0.86, 0.72, 0.62), { delay: 0.1 }); const desk = slab(0.630, 0.450, 0xb5834f, { z: 0.012 }), pl = box(0.602, 0.0036, 0.422, 0.0014, wood(0x9c6a3c, { scale: 3.4 })); pl.position.set(0, 0.0216, 0.012); desk.add(on(pl)); S.part(desk, 0, { dur: 0.8, rise: 0.04 });
 
-  const dz = dais(0.33, { top: 0xf6f0e2, h: 0.03 }); g.add(dz); rise.add(dz, 0, 0.05, 0.6);
-  const topY = Y0 + 3 * GAP + RH;
-  const column = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.11, topY + 0.04, 24), glossy(0x24324d, { clearcoat: 0.5 })); column.position.y = (topY + 0.04) / 2; g.add(column);
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.03, 0.07, 16), goldMat()); neck.position.y = topY + 0.045; g.add(neck);
-  shadowed(column); rise.add(column, 0.15, 0.04, 0.5);
+  // ---------------- the tablet: one question, three answers
+  let cur = 0, bad = -1, good = -1, over = false; const ok = [0, 0, 0, 0], scr = (c, w, h) => { const s = SLOTS[cur], k = w / (TW - 0.026), q = c.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#17244a'); q.addColorStop(1, '#0d1630'); c.fillStyle = q; c.fillRect(0, 0, w, h); if (over) { c.fillStyle = '#ffe6a0'; para(c, 'حصة متكاملة الأركان', w / 2, h * 0.24, w - 80, 120, 96, { color: '#ffe6a0' }); SLOTS.forEach((z, i) => { const x = w / 2 + (1.5 - i) * w * 0.225, y = h * 0.62, o = document.createElement('canvas'); c.fillStyle = hex(z.c); c.beginPath(); c.roundRect(x - w * 0.10, y - w * 0.10, w * 0.20, w * 0.20, 34); c.fill(); o.width = o.height = 256; ink(o.getContext('2d'), IC[i]); c.drawImage(o, x - w * 0.078, y - w * 0.078, w * 0.156, w * 0.156); }); return; } c.fillStyle = hex(s.c); c.fillRect(0, 0, w, (R0 - 0.004) * k); c.fillStyle = '#fff'; c.direction = 'rtl'; c.textBaseline = 'middle'; c.textAlign = 'right'; c.font = font(76, 800); c.fillText(s.name, w - 40, (R0 - 0.004) * k / 2 + 4); c.textAlign = 'left'; c.direction = 'rtl'; c.font = font(58, 800); c.fillText(`${N[cur + 1]} من ٤`, 40, (R0 - 0.004) * k / 2 + 4); s.opts.forEach((o, i) => { const y = (R0 + 0.004 + i * RP) * k, a = RH * k, st = bad === i ? 2 : good === i ? 1 : 0; c.fillStyle = st === 1 ? '#1f9a55' : st === 2 ? '#b8293f' : '#fbf8f0'; c.beginPath(); c.roundRect(26, y, w - 52, a, 26); c.fill(); c.fillStyle = st ? 'rgba(255,255,255,.22)' : hex(s.c); c.beginPath(); c.arc(w - 26 - a / 2, y + a / 2, a * 0.30, 0, TAU); c.fill(); if (st) { const m = document.createElement('canvas'); m.width = m.height = 256; ink(m.getContext('2d'), st === 1 ? 'check' : 'cross'); c.drawImage(m, w - 26 - a * 0.76, y + a * 0.24, a * 0.52, a * 0.52); } else { c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = font(62, 800); c.fillText(N[i + 1], w - 26 - a / 2, y + a / 2 + 5); } para(c, o[0], (w - a) / 2 - 2, y + a / 2 + 4, w - a - 110, a - 16, 76, { color: st ? '#fff' : '#2b2f3e' }); }); }, map = picture(1360, 836, scr), paint = () => map.userData.redraw?.(scr);
+  const tab = new THREE.Group(), tl = new THREE.Group(), sm = lit(map, 0.70), bd = box(TW, TH, 0.0100, 0.0048, enamel(0xe6e9ee, { roughness: 0.2 })), bz = box(TW - 0.008, TH - 0.008, 0.0040, 0.0019, enamel(0x14161d, { roughness: 0.18 })), sf = mesh(new THREE.PlaneGeometry(TW - 0.026, TH - 0.026), sm, 0, 0, 0.0074), tg = glow(0x9fc4ff, 0.70, 0); bz.position.z = 0.0048; tg.position.z = -0.03; tg.renderOrder = 1; tl.add(on(bd), on(bz), sf, tg); tl.position.y = TY; tl.rotation.x = RX; const ft = box(0.2200, 0.0100, 0.0600, 0.0044, wood(0x6b3f24, { scale: 3 })), lp = box(0.2200, 0.0120, 0.0080, 0.0030, gold), pr = [-1, 1].map((k) => { const m = box(0.0100, 0.1360, 0.0080, 0.0030, gold); m.position.set(k * 0.080, 0.0700, -0.030); m.rotation.x = -0.20; return m; }); ft.position.set(0, 0.0050, -0.004); lp.position.set(0, 0.0140, 0.0220); tab.add(tl, on(ft), on(lp), ...pr.map(on)); tab.position.set(0, TOP, TZ); S.part(tab, 0.3, { rise: 0.07 });
 
-  // ---------- tablet crown
-  const pad = new THREE.Group(); pad.position.y = topY + 0.2; g.add(pad);
-  const tilt = new THREE.Group(); tilt.rotation.x = -0.5; pad.add(tilt);
-  const frame = inked(new RoundedBoxGeometry(0.5, 0.36, 0.024, 4, 0.03), { color: 0xe8ebef }); tilt.add(frame);
-  const frameM = new THREE.Mesh(new RoundedBoxGeometry(0.496, 0.356, 0.02, 4, 0.029), glossy(0xdfe3e8, { metalness: 0.4, roughness: 0.3 })); tilt.add(frameM);
-  const scv = document.createElement('canvas'); scv.width = 640; scv.height = 456; const sg = scv.getContext('2d');
-  const stex = new THREE.CanvasTexture(scv); stex.colorSpace = THREE.SRGBColorSpace; stex.anisotropy = 4;
-  const lit = [false, false, false, false];
-  function drawScreen() {
-    sg.fillStyle = '#121b30'; sg.fillRect(0, 0, 640, 456);
-    SLOTS.forEach((s, i) => {
-      const [c, r] = QUAD[i], x = 18 + c * 0 + (c === 1 ? 336 : 0) * 0, X = c === 1 ? 336 : 18, Y = 18 + r * 224;
-      sg.fillStyle = lit[i] ? css(s.c) : '#1f2a46'; roundRect(sg, X, Y, 286, 196, 26); sg.fill();
-      if (lit[i]) { sg.fillStyle = 'rgba(255,255,255,.18)'; sg.beginPath(); sg.arc(X + 60, Y + 40, 110, 0, TAU); sg.fill(); }
-      glyph(sg, s.gl, X + 143, Y + 86, 108, lit[i] ? '#ffffff' : 'rgba(255,255,255,.22)', lit[i] ? css(s.c) : '#1f2a46');
-      paintWrap(sg, s.name, X + 143, Y + 164, 250, 36, lit[i] ? '#ffffff' : 'rgba(255,255,255,.3)', 800);
-    });
-    stex.needsUpdate = true;
-  }
-  drawScreen();
-  const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.318), faceMat(stex)); scr.position.z = 0.0125; tilt.add(scr);
-  const bk = new THREE.Mesh(new THREE.CircleGeometry(0.03, 24), goldMat()); bk.position.z = -0.0125; bk.rotation.y = Math.PI; tilt.add(bk);
-  shadowed(tilt); rise.add(pad, 1.4, 0.15, 0.9);
-  const padGlow = glow(0x8fb8ff, 1.1, 0); padGlow.position.y = topY + 0.2; g.add(padGlow);
-  ctx.tap(scr, () => ctx.ui.card({ tag: 'الخلاصة', title: 'الجهاز لا يصنع الدرس', body: 'ينجح الدرس حين يخدم كل خيار هدفاً واضحاً: تنظيم العمل، ثم العرض، ثم التوصيل، ثم المتابعة.', color: 0x3a74d8 }));
+  // ---------------- a pile of books grows on the left, an apple waits on the right
+  const pile = SLOTS.map((s, i) => { const o = new THREE.Group(), w = 0.0860 - i * 0.004, d = 0.0600 - i * 0.002, cv = box(w, 0.0130, d, 0.0024, enamel(s.c, { roughness: 0.35 })), pg = box(w - 0.004, 0.0092, d + 0.0010, 0.0010, enamel(0xfffaf0, { roughness: 0.7 })), ln = box(0.0030, 0.0134, d + 0.0002, 0.0008, gold); pg.position.x = 0.0032; ln.position.x = -w / 2 + 0.0120; o.add(on(cv), on(pg), on(ln)); o.rotation.y = [0.12, -0.16, 0.10, -0.08][i]; g.add(o); return { o, y: TOP + 0.0068 + i * 0.0134, k: 0, i }; }), PX = -0.256, PZ = -0.006; const ap = new THREE.Group(), ag = new THREE.LatheGeometry([[0.0001, 0.0060], [0.0100, 0.0010], [0.0200, 0.0040], [0.0270, 0.0140], [0.0290, 0.0250], [0.0260, 0.0370], [0.0180, 0.0440], [0.0090, 0.0440], [0.0001, 0.0380]].map(([x, y]) => new THREE.Vector2(x, y)), 56), am = enamel(0x86c440, { roughness: 0.16 }), stm = mesh(new THREE.CylinderGeometry(0.0013, 0.0018, 0.0160, 10), enamel(0x6b4a2a, { roughness: 0.6 }), 0.0012, 0.0460, 0), lf = mesh(new THREE.SphereGeometry(0.0110, 20, 12), enamel(0x3f9a3c, { roughness: 0.3 }), 0.0110, 0.0510, 0); lf.scale.set(1, 0.18, 0.5); lf.rotation.z = 0.5; stm.rotation.z = -0.15; ap.add(on(mesh(ag, am)), on(stm), on(lf)); ap.position.set(0.258, TOP, -0.006); S.part(ap, 0.9, { rise: 0.05 });
+  const pen = new THREE.Group(); pen.add(on(mesh(new THREE.CylinderGeometry(0.0040, 0.0040, 0.0840, 6), enamel(0xf0a32c, { roughness: 0.3 }))), on(mesh(new THREE.CylinderGeometry(0.0012, 0.0040, 0.0120, 6), enamel(0xf3d9b0, { roughness: 0.6 }), 0, 0.0480, 0)), on(mesh(new THREE.ConeGeometry(0.0013, 0.0040, 6), enamel(0x26262c, { roughness: 0.5 }), 0, 0.0555, 0)), on(mesh(new THREE.CylinderGeometry(0.0042, 0.0042, 0.0070, 20), gold, 0, -0.0440, 0)), on(mesh(new THREE.CylinderGeometry(0.0040, 0.0040, 0.0080, 20), enamel(0xe8697c, { roughness: 0.5 }), 0, -0.0510, 0))); pen.rotation.set(Math.PI / 2, 0, -1.25); pen.position.set(0.110, TOP + 0.0062, 0.040); S.part(pen, 1.0, { rise: 0.04 });
 
-  // ---------- rings
-  const rings = SLOTS.map((s, k) => {
-    const outer = new THREE.Group(); outer.position.y = Y0 + k * GAP; g.add(outer);
-    const pivot = new THREE.Group(); outer.add(pivot);
-    const core = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, RH - 0.004, 28), mat(0x1f2c47)); core.position.y = RH / 2; pivot.add(core);
-    const panels = [0, 1, 2].map((j) => {
-      const phi = j * TAU / 3;
-      const pg = new THREE.Group(); pg.position.set(Math.sin(phi) * (A + 0.009), RH / 2, Math.cos(phi) * (A + 0.009)); pg.rotation.y = phi; pivot.add(pg);
-      const body = new THREE.Mesh(new RoundedBoxGeometry(PW, PH, 0.018, 3, 0.008), glossy(0xfbf8ef, { clearcoat: 0.5 })); pg.add(body);
-      const cv = document.createElement('canvas'); cv.width = 1024; cv.height = Math.round(1024 * (PH - 0.008) / (PW - 0.008)); const gg = cv.getContext('2d');
-      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-      const face = new THREE.Mesh(new THREE.PlaneGeometry(PW - 0.008, PH - 0.008), faceMat(tex)); face.position.z = 0.0095; pg.add(face);
-      const o = { j, pg, cv, gg, tex, state: 0 };
-      return o;
-    });
-    const draw = (p, state) => { // 0 normal, 1 wrong, 2 right
-      const gg = p.gg, W = p.cv.width, H = p.cv.height; gg.clearRect(0, 0, W, H);
-      const c = css(s.c); gg.fillStyle = state === 2 ? c : state === 1 ? '#f9e3df' : '#fbf8ef'; gg.fillRect(0, 0, W, H);
-      if (state !== 2) { gg.fillStyle = c; gg.fillRect(0, 0, 22, H); }
-      gg.fillStyle = state === 2 ? 'rgba(255,255,255,.96)' : state === 1 ? '#e0603f' : c; gg.beginPath(); gg.arc(W - 96, H / 2, 66, 0, TAU); gg.fill();
-      glyph(gg, state === 2 ? 'check' : state === 1 ? 'cross' : s.gl, W - 96, H / 2, 82, state === 2 ? c : '#ffffff', state === 1 ? '#e0603f' : c);
-      paintWrap(gg, s.opts[p.j][0], (W - 190) / 2 + 20, H / 2, W - 290, 68, state === 2 ? '#ffffff' : state === 1 ? '#a8402b' : '#1f2b3a', 900, 1.2, 2);
-      p.tex.needsUpdate = true;
-    };
-    panels.forEach((p) => draw(p, 0));
-    const colB = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.175, 0.012, 36), glossy(s.c, { emissive: s.c, emissiveIntensity: 0.25 })); colB.position.y = 0.0; pivot.add(colB);
-    const colT = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.175, 0.012, 36), glossy(s.c, { emissive: s.c, emissiveIntensity: 0.25 })); colT.position.y = RH; pivot.add(colT);
-    shadowed(outer);
-    const hl = hal.add(outer, s.c, 0.5, [0, RH / 2, A + 0.05], 9999); hl.on = 0;
-    const o = { s, k, outer, pivot, panels, draw, hl, n: 0, rot: 0, locked: false, shake: 99, bump: 0, lockE: 0 };
-    rise.add(outer, 0.4 + k * 0.22, 0.12, 0.7);
-    ctx.tap(outer, () => turn(o));
-    return o;
+  // ---------------- four stations, one for each decision
+  const st = stations(S, g, SLOTS.map((s, i) => ({ x: X[i], z: 0.120, c: s.c, n: NAME[i], r: 0.042, tw: 0.112 })), { t0: 0.7, size: 86, sway: 0.20 }), coin = SLOTS.map((s, i) => { const c = medallion(IC[i], s.c, 0.0280); st[i].h.add(c); return c; }), arrow = mesh(new THREE.ConeGeometry(0.0110, 0.0180, 4).rotateX(Math.PI), new THREE.MeshStandardMaterial({ color: 0xffd27a, emissive: 0xffb63a, emissiveIntensity: 0.7, roughness: 0.3 })); g.add(on(arrow)); const ps = V(X[0], TOP + 0.110, 0.120);
+
+  let n = 0, fin = false, busy = false, shake = 0, flash = 0; ctx.ui.hud('اختر الأنسب لكل مرحلة'); const go = (i) => { cur = i; bad = good = -1; paint(); flash = 0.6; };
+  const pick = (j) => { if (S.now < 2.2 || busy || over) return; const s = SLOTS[cur]; if (ok[cur]) return; if (j === s.ok) { const k = cur; good = j; bad = -1; ok[k] = 1; n++; busy = true; flash = 1; st[k].on = true; st[k].hop = 1; paint(); ctx.sfx.good?.(); S.burst(V(X[k], TOP + 0.07, 0.120), s.c, 28, 0.42, 0.026); ctx.ui.card({ tag: `مرحلة ${N[k + 1]} من ٤`, title: s.name, body: s.opts[j][1], color: s.c }); ctx.ui.hud(n < 4 ? `ثبّتّ ${N[n]} من ٤ مراحل` : 'حصة متكاملة الأركان'); T.at(0.5, () => { pile[k].on = true; pile[k].at = n - 1; ctx.sfx.pop?.(); }); if (n < 4) T.at(2.2, () => { busy = false; let q = k; do q = (q + 1) % 4; while (ok[q]); go(q); }); else if (!fin) { fin = true; T.at(1.7, () => { over = true; paint(); flash = 1; S.burst(V(0, TOP + TY, TZ + 0.05), 0xffd27a, 60, 0.7, 0.034); ctx.sfx.good?.(); ctx.ui.done(); }); } } else { bad = j; good = -1; shake = 1; paint(); ctx.sfx.bad?.(); T.at(1.5, () => { if (bad === j) { bad = -1; paint(); } }); ctx.ui.card({ tag: 'ليس الأنسب', title: s.opts[j][0], body: s.opts[j][1], color: 0xe0603f }); } };
+  [0, 1, 2].forEach((j) => { const y = (TH - 0.026) / 2 - (R0 + 0.004 + j * RP + RH / 2); ctx.tap(zone(TW - 0.03, RH, 0.012, V(0, TOP + TY + y * Math.cos(RX), TZ + 0.012 + y * Math.sin(RX))), () => { if (over) ctx.ui.card({ tag: 'الخلاصة', title: 'الجهاز لا يصنع الدرس', body: 'ينجح الدرس حين يخدم كل خيار هدفاً واضحاً: تنظيم العمل، ثم العرض، ثم التوصيل، ثم المتابعة.', color: 0x3a74d8 }); else pick(j); }); }); SLOTS.forEach((s, i) => ctx.tap(zone(0.130, 0.100, 0.110, V(X[i], TOP + 0.045, 0.136)), () => { if (S.now < 2) return; ctx.sfx.pop?.(); st[i].hop = 1; if (ok[i]) ctx.ui.card({ tag: `مرحلة ${N[i + 1]} من ٤`, title: s.name, body: s.opts[s.ok][1], color: s.c }); else if (!busy) go(i); }));
+
+  S.loop((t, dt, e) => {
+    T.run(t); st.tick(t, dt, e); shake = Math.max(0, shake - dt * 1.8); flash = Math.max(0, flash - dt * 1.1); tl.rotation.z = 0.022 * shake * Math.sin(t * 46); sm.emissiveIntensity = 0.70 + 0.16 * flash; tg.material.color.setHex(over ? 0xffd27a : SLOTS[cur].c); tg.material.opacity = (0.16 + 0.30 * flash + 0.02 * Math.sin(t * 2)) * e;
+    coin.forEach((c, i) => { c.userData.spin.rotation.y = 0.30 * Math.sin(t * 1.0 + i * 1.4); c.position.y = 0.0020 + 0.0024 * Math.sin(t * 1.9 + i); c.userData.glow.material.opacity = (ok[i] ? 0.22 : 0.06) * e; c.userData.face.material.emissiveIntensity = ok[i] ? 0.4 : 0.05; });
+    ps.x = THREE.MathUtils.damp(ps.x, X[cur], 6, dt); const v = easeBack(clamp01((t - 1.7) / 0.5)) * e * (over ? 0 : 1); arrow.visible = v > 0.02; arrow.scale.setScalar(Math.max(0.001, v)); arrow.position.set(ps.x, TOP + 0.108 + 0.006 * Math.sin(t * 3.4), 0.120); arrow.rotation.y = t * 1.4; ap.rotation.y = 0.2 * Math.sin(t * 0.5);
+    pile.forEach((p) => { if (p.on) p.k = Math.min(1, p.k + dt / 0.8); const k = p.k, q = smooth(k), y = TOP + 0.0068 + (p.at ?? 0) * 0.0134; p.o.visible = k > 0.001 && e > 0.02; p.o.position.set(X[p.i] + (PX - X[p.i]) * q, TOP + 0.060 + (y - TOP - 0.060) * q + 0.085 * Math.sin(k * Math.PI), 0.120 + (PZ - 0.120) * q); p.o.rotation.z = (1 - q) * 0.8; p.o.scale.setScalar(Math.max(0.0001, e * easeBack(clamp01(k * 2.5)))); });
   });
-
-  const spark = glow(0xfff2c8, 0.14, 0); g.add(spark); const spark2 = glow(0x9fd2ff, 0.28, 0); g.add(spark2);
-  let now = 0, lockedN = 0, finished = false, sparkT = 9, sparkFrom = new THREE.Vector3(), sparkTo = new THREE.Vector3(), padE = 0.15;
-  ctx.ui.hud('المس حلقة لتدور');
-
-  function turn(o) {
-    if (now < 3.6 || o.locked) return;
-    o.n++; const kk = o.n % 3; ctx.sfx.click?.(); ctx.sfx.pop?.();
-    const s = o.s, right = kk === s.ok;
-    if (right) {
-      o.locked = true; o.panels[kk].state = 2; o.draw(o.panels[kk], 2); o.bump = 1; o.hl.on = 0; ctx.sfx.good?.();
-      lockedN++; lit[o.k] = true;
-      ctx.ui.card({ tag: `مرحلة ${['', '١', '٢', '٣', '٤'][o.k + 1]} من ٤`, title: s.name, body: s.opts[kk][1], color: s.c });
-      ctx.ui.hud(lockedN < 4 ? `ثبّتّ ${['', '١', '٢', '٣'][lockedN]} من ٤ مراحل` : 'حصة متكاملة الأركان');
-      setTimeout(() => { drawScreen(); sparkT = 0; sparkFrom.set(0, o.outer.position.y + RH / 2, A); sparkTo.set(0, topY + 0.2, 0.05); ctx.fx.burst(g.position.clone().add(new THREE.Vector3(0, o.outer.position.y + 0.05, 0.2)), s.c, 20, 0.3, 0.03); padE = Math.min(1, 0.15 + lockedN * 0.22); }, 600);
-      if (lockedN === 4 && !finished) { finished = true; setTimeout(() => { ctx.fx.burst(g.position.clone().add(new THREE.Vector3(0, topY + 0.25, 0.05)), 0xffd27a, 56, 0.6, 0.04); ctx.sfx.good?.(); ctx.ui.done(); }, 1700); }
-    } else {
-      o.shake = 0; ctx.sfx.bad?.(); o.panels[kk].state = 1; o.draw(o.panels[kk], 1);
-      setTimeout(() => { if (!o.locked) o.draw(o.panels[kk], 0); }, 1500);
-      ctx.ui.card({ tag: 'ليس الأنسب', title: s.opts[kk][0], body: s.opts[kk][1], color: 0xe0603f });
-    }
-  }
-
-  return {
-    update(t, dt, e) {
-      now = t; rise.update(t, e); hal.update(t, e); mo.update(t, dt, e);
-      const cap = stag(t, 1.4, 1) * e;
-      padE = Math.max(padE, 0.15); padGlow.material.opacity = cap * (0.12 + padE * 0.35 + 0.05 * Math.sin(t * 2.4));
-      pad.position.y = topY + 0.2 + 0.01 * Math.sin(t * 1.5);
-      for (const o of rings) {
-        const target = -o.n * (TAU / 3); o.rot = THREE.MathUtils.damp(o.rot, target, 7, dt);
-        o.pivot.rotation.y = o.rot + shakeX(o.shake, 0.06) + (o.locked ? 0 : 0.06 * Math.sin(t * 1.2 + o.k) * stag(t, 3, 1));
-        if (o.shake < 90) o.shake += dt;
-        o.bump = Math.max(0, o.bump - dt * 2); o.outer.position.y = Y0 + o.k * GAP + Math.sin(o.bump * Math.PI) * 0.025;
-        o.hl.on = o.locked ? 0 : (stag(t, 3.4, 1) > 0 ? 0.55 : 0);
-      }
-      if (sparkT < 1.2) {
-        sparkT += dt; const p = clamp01(sparkT / 0.8); spark.position.lerpVectors(sparkFrom, sparkTo, ease(p)); spark.position.z += Math.sin(Math.PI * p) * 0.12; spark2.position.copy(spark.position);
-        const f = p < 1 ? 1 : 1 - (sparkT - 0.8) / 0.4; spark.material.opacity = clamp01(f); spark2.material.opacity = clamp01(f) * 0.7;
-      } else { spark.material.opacity = 0; spark2.material.opacity = 0; }
-    },
-  };
+  return { update: S.update };
 }

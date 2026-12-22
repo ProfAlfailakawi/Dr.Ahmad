@@ -1,9 +1,9 @@
-import * as THREE from 'three';
-import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow, sprite } from '../../kit.js?v=48';
-import { inked } from '../../pencil.js?v=48';
-import { TAU, revealer, bumper, hintGlow, pulseHint, setSpr, retext, burstAt } from '../lib/a6-kit.js?v=48';
+// p345: the printed map of Twitter users in 2015, as a relief. A bird hatches from its egg over the map; on every country stand two
+// columns, how many people and how much of the population, and they rarely agree.
+import { THREE, scene, V, brass, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, words, setSpr, picture, toAr, TAU } from '../lib/atelier.js?v=49';
+import { slab, zones, timers, on, TOP } from '../lib/table.js?v=49';
 
-export const meta = { free: true, center: [0.5, 0.52], typeLabel: 'خريطة بأعمدة' };
+export const meta = { free: true, center: [0.5, 0.60], typeLabel: 'خريطة بأعمدة' };
 
 // users (millions), share of population (%), position of the printed pin
 const C = [
@@ -17,80 +17,35 @@ const C = [
   { w: 'الأردن', u: 0.25, p: 3.6, x: 0.385, y: 0.59, b: '٠٫٢٥ مليون مستخدم بنسبة ٣٫٦٪ من السكان.' },
   { w: 'لبنان', u: 0.26, p: 5.9, x: 0.352, y: 0.638, b: '٠٫٢٦ مليون مستخدم بنسبة ٥٫٩٪ من السكان.' },
 ];
-const HMAX = 0.32, RED = 0xc4194a, GREEN = 0x1a7a43, W = 0.026;
+const XZ = { 'لبنان': [-0.158, -0.074], 'الأردن': [-0.092, -0.010], 'الكويت': [0.050, -0.054], 'مصر': [-0.248, 0.056], 'السعودية': [-0.004, 0.096], 'البحرين': [0.136, -0.030], 'قطر': [0.180, 0.056], 'الإمارات': [0.262, 0.108], 'عُمان': [0.196, 0.176] };
+const HM = 0.128, RED = 0xd01f52, GREEN = 0x1f9a55, W = 0.0190, Y = TOP + 0.0100;
 
 export default function build(ctx) {
-  const g = new THREE.Group(); ctx.stage.add(g);
-  const R = revealer(), B = bumper();
+  const S = scene(ctx, meta), g = S.g, T = timers(S), zone = zones(g), gold = brass();
+  lay(S, sunlight(1.05, 0.95, { turn: 0.4, tile: 0.9, k: 0.8 }), { delay: 0.2 }); lay(S, contact(0.86, 0.74, 0.62), { delay: 0.1 }); const sea = picture(1024, 760, (c, w, h) => { const q = c.createLinearGradient(0, 0, w, h); q.addColorStop(0, '#5fb4e6'); q.addColorStop(1, '#2f86c9'); c.fillStyle = q; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(255,255,255,.13)'; c.lineWidth = 4; for (let y = 0; y < 24; y++) { c.beginPath(); for (let x = 0; x <= w; x += 16) c.lineTo(x, y * 34 + 12 + Math.sin(x * 0.035 + y * 1.7) * 6); c.stroke(); } }); S.part(slab(0.630, 0.470, 0x3f9ad6, { z: 0.010, map: sea }), 0, { dur: 0.8, rise: 0.04 });
 
-  // the bird hatching from an egg on a small gold stand
-  const bird = new THREE.Group(); bird.position.copy(P(0.49, 0.43)); g.add(bird);
-  const stand = inked(new THREE.CylinderGeometry(0.055, 0.065, 0.016, 28), { color: 0xf1ecdf }); stand.position.y = 0.008; bird.add(stand); R.add(stand, 0.2, 0.9);
-  const eggM = new THREE.MeshStandardMaterial({ color: 0xf3d9a4, roughness: 0.45, side: THREE.DoubleSide });
-  const shell = new THREE.Mesh(new THREE.SphereGeometry(0.058, 32, 24, 0, TAU, 1.0, Math.PI - 1.0), eggM); shell.scale.set(1, 1.2, 1); shell.position.y = 0.075; bird.add(shell);
-  const band = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.007, 8, 40), new THREE.MeshStandardMaterial({ color: 0x4a3a2a, roughness: 0.5 })); band.rotation.x = Math.PI / 2; band.position.y = 0.07; bird.add(band);
-  const body = new THREE.Group(); body.position.y = 0.105; bird.add(body);
-  const bm = glossy(0x4aa9e0);
-  const torso = new THREE.Mesh(new THREE.SphereGeometry(0.045, 24, 18), bm); torso.scale.set(1, 1.05, 0.9); body.add(torso);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.03, 20, 16), bm); head.position.set(0, 0.052, 0.012); body.add(head);
-  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.011, 0.03, 12), glossy(0xf2a02f)); beak.rotation.x = Math.PI / 2; beak.position.set(0, 0.048, 0.046); body.add(beak);
-  const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.007, 0.03, 8), bm); tuft.position.set(0, 0.09, 0.0); tuft.rotation.x = -0.4; body.add(tuft);
-  const wings = [-1, 1].map((s) => { const w = new THREE.Group(); w.position.set(s * 0.04, 0.0, 0); const m = new THREE.Mesh(new THREE.SphereGeometry(0.036, 16, 12), glossy(0x3a8cc8)); m.scale.set(1.3, 0.18, 0.7); m.position.x = s * 0.04; w.add(m); body.add(w); return { w, s }; });
-  shadowed(body);
-  const birdHint = hintGlow(0x4aa9e0, 0.22); birdHint.position.set(0, 0.12, 0.05); bird.add(birdHint);
+  // ---------------- the land
+  const land = enamel(0xf2dcae, { roughness: 0.6, clearcoat: 0.15 }), mk = (pts, h = 0.0064) => { const s = new THREE.Shape(), n = pts.length, md = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; const f = md(pts[n - 1], pts[0]); s.moveTo(f[0], -f[1]); pts.forEach((p, i) => { const m = md(p, pts[(i + 1) % n]); s.quadraticCurveTo(p[0], -p[1], m[0], -m[1]); }); const q = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: true, bevelSize: 0.0020, bevelThickness: 0.0018, bevelSegments: 4, curveSegments: 10 }).rotateX(-Math.PI / 2), land); q.position.y = TOP; return on(q); };
+  const earth = new THREE.Group(); earth.add(mk([[-0.205, -0.112], [-0.150, -0.120], [-0.060, -0.112], [0.030, -0.112], [0.096, -0.106], [0.098, -0.062], [0.090, -0.030], [0.104, 0.012], [0.138, 0.036], [0.146, 0.020], [0.206, 0.016], [0.214, 0.060], [0.226, 0.076], [0.292, 0.056], [0.300, 0.084], [0.296, 0.150], [0.262, 0.206], [0.180, 0.222], [0.060, 0.222], [-0.040, 0.222], [-0.066, 0.190], [-0.092, 0.120], [-0.128, 0.056], [-0.156, 0.030], [-0.172, -0.010], [-0.200, -0.060]]), mk([[-0.300, -0.030], [-0.240, -0.036], [-0.196, -0.014], [-0.184, 0.012], [-0.196, 0.040], [-0.172, 0.090], [-0.142, 0.150], [-0.150, 0.168], [-0.230, 0.166], [-0.300, 0.166]]), mk([[0.108, -0.056], [0.162, -0.056], [0.166, -0.014], [0.140, -0.006], [0.106, -0.012]])); S.part(earth, 0.3, { rise: 0.03 });
 
-  // the twin columns
-  const cols = C.map((c, i) => {
-    const holder = new THREE.Group(); holder.position.copy(P(c.x, c.y)); g.add(holder);
-    const hU = Math.max(0.012, (c.u / 9.9) * HMAX), hP = Math.max(0.012, (c.p / 38.8) * HMAX);
-    const mk = (h, color, x) => { const m = new THREE.Mesh(new THREE.BoxGeometry(W, 1, W), glossy(color, { emissive: color, emissiveIntensity: 0.15 })); m.geometry.translate(0, 0.5, 0); m.position.x = x; holder.add(m); return { m, h, color }; };
-    const red = mk(hU, RED, -0.016), green = mk(hP, GREEN, 0.016);
-    const capR = glow(0xff6d90, 0.05, 0), capG = glow(0x6fe6a0, 0.05, 0); holder.add(capR, capG);
-    const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.12, 8), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })); hit.position.y = 0.06; holder.add(hit);
-    const hint = hintGlow(0xffd27a, 0.1); hint.position.y = 0.01; holder.add(hint);
-    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.003, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, toneMapped: false })); disc.position.y = 0.0015; holder.add(disc);
-    return { c, holder, red, green, capR, capG, hit, hint, disc, seen: false, hl: 0 };
+  // ---------------- the bird in its egg
+  const bird = new THREE.Group(), BX = -0.012, BZ = -0.150, eggP = [[0.0300, 0.0000], [0.0420, 0.0100], [0.0500, 0.0240], [0.0528, 0.0400], [0.0505, 0.0560], [0.0470, 0.0660]], eg = new THREE.LatheGeometry(eggP.map(([x, y]) => new THREE.Vector2(x, y)), 72), ep = eg.attributes.position; for (let i = 0; i < ep.count; i++) if (i % 6 === 5) { const k = Math.floor(i / 6); ep.setY(i, ep.getY(i) + (Math.abs((k % 8) - 4) - 2) * 0.0042); } eg.computeVertexNormals(); const em = enamel(0xffe9bd, { roughness: 0.35 }); em.side = THREE.DoubleSide; const egg = mesh(eg, em); on(egg); bird.add(egg);
+  const bandG = new THREE.CylinderGeometry(0.0534, 0.0528, 0.0230, 72, 1, true, Math.PI, TAU), bnd = mesh(bandG, new THREE.MeshStandardMaterial({ roughness: 0.4, transparent: true, map: picture(1536, 116, (c, w, h) => { c.clearRect(0, 0, w, h); c.direction = 'ltr'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '900 104px "Arial Rounded MT Bold", Arial, sans-serif'; c.fillStyle = '#4a3a2a'; c.fillText('follow me!', w / 2, h / 2); }) }), 0, 0.0350, 0); bird.add(bnd); const nest = lathe([[0, 0], [0.0560, 0], [0.0590, 0.0030], [0.0560, 0.0080], [0.0360, 0.0100], [0, 0.0100]], gold, 70); nest.position.y = -0.0080; bird.add(on(nest));
+  const blue = enamel(0x35a7ea, { roughness: 0.28 }), dark = enamel(0x1f86c9, { roughness: 0.3 }), pale = enamel(0xdff3ff, { roughness: 0.35 }), body = new THREE.Group(), sph = (r, m, x, y, z, sx = 1, sy = 1, sz = 1) => { const q = mesh(new THREE.SphereGeometry(r, 32, 22), m, x, y, z); q.scale.set(sx, sy, sz); return on(q); }, head = new THREE.Group(); body.add(sph(0.0400, blue, 0, 0, 0, 1, 1.0, 0.95), sph(0.0300, pale, 0, 0.0000, 0.0150, 1, 1, 0.9)); head.position.set(0, 0.0420, 0.0020); head.add(sph(0.0350, blue, 0, 0.0060, 0, 1.06, 0.98, 1)); [-1, 1].forEach((s) => { head.add(sph(0.0118, enamel(0xffffff, { roughness: 0.12 }), s * 0.0125, 0.0110, 0.0268, 0.9, 1.1, 0.7), sph(0.0056, enamel(0x16202e, { roughness: 0.05 }), s * 0.0112, 0.0112, 0.0348, 1, 1.15, 0.5), sph(0.0018, new THREE.MeshBasicMaterial({ color: 0xffffff }), s * 0.0112 + 0.0018, 0.0140, 0.0374)); }); const bk = [1, -1].map((s) => { const q = mesh(new THREE.ConeGeometry(0.0098, 0.0220, 24).rotateX(Math.PI / 2), enamel(s > 0 ? 0xffb02e : 0xf08a1c, { roughness: 0.25 }), 0, 0.0010 + s * 0.0022, 0.0400); q.scale.y = 0.5; head.add(on(q)); return q; }); [-0.5, 0, 0.5].forEach((a) => { const q = mesh(new THREE.ConeGeometry(0.0046, 0.0220, 14), blue, a * 0.012, 0.0460 - Math.abs(a) * 0.004, -0.004); q.rotation.set(-0.35, 0, -a * 0.9); head.add(on(q)); }); body.add(head);
+  const wings = [-1, 1].map((s) => { const w = new THREE.Group(); w.position.set(s * 0.0350, 0.0080, 0); [[0.0290, 0, 0.0300, 0.36], [0.0230, -0.0085, 0.0250, 0.30], [0.0170, -0.0160, 0.0200, 0.26]].forEach(([x, y, r, k], i) => { const q = sph(r, i ? dark : blue, s * x, y, 0, 1, k, 0.34); q.rotation.z = -s * 0.25 * i; w.add(q); }); body.add(w); return { w, s }; }); body.position.y = 0.074; bird.add(body); bird.position.set(BX, TOP + 0.0080, BZ); S.part(bird, 0.5, { rise: 0.05 }); const bg = glow(0x9fdcff, 0.40, 0); bg.position.set(BX, TOP + 0.09, BZ - 0.02); bg.renderOrder = 1; g.add(bg);
+
+  // ---------------- two columns on every country
+  const cols = C.map((c, i) => { const [x, z] = XZ[c.w], o = new THREE.Group(), pad = lathe([[0, 0], [0.0290, 0], [0.0300, 0.0014], [0.0280, 0.0030], [0, 0.0030]], enamel(0xffffff, { roughness: 0.3 }), 48), mkc = (v, max, col, dx) => { const h = Math.max(0.0040, v / max * HM), m = enamel(col, { roughness: 0.18 }), b = box(W, h, W, Math.min(0.0032, h * 0.4), m), q = new THREE.Group(), cap = box(W + 0.0024, 0.0024, W + 0.0024, 0.0010, gold), gl = glow(col, 0.09, 0); b.position.y = h / 2; m.emissive.setHex(col); cap.position.y = 0.0012; gl.position.y = h; gl.renderOrder = 5; q.add(on(b), on(cap), gl); q.position.set(dx, 0.0030, 0); o.add(q); return { q, h, m, gl }; }, r = mkc(c.u, 9.9, RED, 0.0118), p = mkc(c.p, 38.8, GREEN, -0.0118); o.add(on(pad)); o.position.set(x, Y, z); g.add(o); const tag = words(c.w, 0.084, { border: 0x9a7a3a, size: 100, px: 380 }); tag.position.set(x, Y + 0.002, z + 0.034); g.add(tag); return { c, i, o, r, p, tag, x, z, k: 0, sel: 0, seen: false, num: null }; });
+  const leg = [['المستخدمون بالملايين', RED, 0.205], ['النسبة من السكان', GREEN, -0.205]].map(([t, c, x]) => { const s = words(t, 0.186, { border: c, size: 82, px: 760 }), b = box(0.0220, 0.0220, 0.0220, 0.0036, enamel(c, { roughness: 0.18 })); b.position.set(x, TOP + 0.0110, -0.168); b.rotation.y = 0.5; S.part(on(b), 0.7, { rise: 0.03 }); s.position.set(x, TOP + 0.004, -0.132); g.add(s); return s; });
+
+  let cur = null, fin = false, chirp = 0; const seen = new Set(), dec = (n) => toAr(String(n)).replace('.', '٫'); ctx.ui.hud('قارن العمود الأحمر بالأخضر لكل دولة'); const nums = (q) => { if (q.num) return q.num; const a = words(`${dec(q.c.u)} مليون`, 0.118, { border: RED, size: 100, px: 500 }), b = words(`${dec(q.c.p)}٪`, 0.082, { border: GREEN, size: 100, px: 360 }); g.add(a, b); return (q.num = { a, b, k: 0 }); };
+  const touch = (q) => { if (S.now < 2.6) return; cur = q; nums(q); q.seen = true; seen.add(q.i); chirp = 1; ctx.sfx.pop?.(); S.burst(V(q.x, Y + 0.06, q.z), 0xffd27a, 20, 0.32, 0.024); ctx.ui.card({ tag: 'تويتر · ٢٠١٥', title: q.c.w, body: q.c.b, color: RED }); if (seen.size >= 6 && !fin) { fin = true; T.at(1.8, () => { S.burst(V(BX, TOP + 0.14, BZ), 0x9fdcff, 60, 0.7, 0.034); chirp = 1; ctx.sfx.good?.(); ctx.ui.card({ tag: 'الاستنتاج', title: 'العدد ليس النسبة', body: 'كثرة المستخدمين بالأرقام المطلقة لا تعني بالضرورة ارتفاع نسبة الانتشار بين السكان.', color: 0xd4ad55 }); ctx.ui.done(); }); } };
+  cols.forEach((q) => { const h = Math.max(q.r.h, q.p.h, 0.040) + 0.012; ctx.tap(zone(0.074, h, 0.062, V(q.x, Y + h / 2, q.z + 0.014)), () => touch(q)); }); ctx.tap(zone(0.130, 0.170, 0.070, V(BX, TOP + 0.080, BZ)), () => { if (S.now < 1.5) return; chirp = 1; ctx.sfx.pop?.(); ctx.ui.card({ tag: 'قبل الاستنتاج', title: 'كيف تقرأ الخريطة؟', body: 'العمود الأحمر يبيّن عدد المستخدمين بالملايين، والأخضر يبيّن نسبتهم إلى عدد السكان. قارن بينهما قبل أي استنتاج.', color: 0x4aa9e0 }); });
+
+  S.loop((t, dt, e) => {
+    T.run(t); chirp = Math.max(0, chirp - dt * 0.9); const h = smooth(clamp01((t - 1.1) / 0.9)); body.position.y = 0.050 + 0.024 * h + 0.0022 * Math.sin(t * 2.6) + 0.012 * Math.abs(Math.sin(chirp * Math.PI * 2)); body.scale.setScalar(0.6 + 0.4 * h); wings.forEach(({ w, s }) => { w.rotation.z = s * (0.20 + (0.32 + 0.40 * chirp) * Math.sin(t * 4 + chirp * 26) * h); w.scale.x = 0.3 + 0.7 * h; }); head.rotation.y = 0.35 * Math.sin(t * 0.8); head.rotation.z = 0.08 * Math.sin(t * 1.3); bk[0].rotation.x = -0.35 * Math.abs(Math.sin(chirp * Math.PI * 5)); bk[1].rotation.x = 0.35 * Math.abs(Math.sin(chirp * Math.PI * 5)); bg.material.opacity = (0.16 + 0.04 * Math.sin(t * 2) + 0.2 * chirp) * e;
+    cols.forEach((q, i) => { const a = clamp01((t - 1.2 - i * 0.12) / 0.9), v = easeBack(a) * e; q.sel = THREE.MathUtils.damp(q.sel, cur === q ? 1 : 0, 6, dt); q.o.visible = v > 0.01; q.o.scale.setScalar(Math.max(0.0001, Math.min(1, v * 1.4) * (1 + 0.14 * q.sel))); [q.r, q.p].forEach((c, j) => { c.q.scale.y = Math.max(0.001, v); c.m.emissiveIntensity = 0.08 + 0.42 * q.sel + (q.seen ? 0 : 0.10 + 0.08 * Math.sin(t * 2.4 + i + j)); c.gl.material.opacity = (0.10 + 0.5 * q.sel) * a * e; }); const l = easeBack(clamp01((t - 1.7 - i * 0.10) / 0.45)) * e; q.tag.visible = l > 0.02; setSpr(q.tag, 0.084, Math.max(0.001, l)); if (q.num) { const n = q.num; n.k = THREE.MathUtils.damp(n.k, cur === q ? 1 : 0, 8, dt); n.a.visible = n.b.visible = n.k > 0.03; const yy = Y + Math.max(q.r.h, q.p.h) * 1.14 + 0.030, x = Math.min(0.225, Math.max(-0.225, q.x)); n.a.position.set(x + 0.046, yy, q.z + 0.012); n.b.position.set(x - 0.060, yy, q.z + 0.012); setSpr(n.a, 0.118, Math.max(0.001, n.k * e)); setSpr(n.b, 0.082, Math.max(0.001, n.k * e)); } });
+    leg.forEach((s, i) => { const l = easeBack(clamp01((t - 1.3 - i * 0.12) / 0.45)) * e; s.visible = l > 0.02; setSpr(s, 0.186, Math.max(0.001, l)); });
   });
-  const lab = sprite('السعودية', 0.2, { size: 42, width: 330, weight: 800, border: '#c4194a', color: '#2b2620', bg: 'rgba(251,248,240,.97)' }); g.add(lab);
-  let labT = -9, labCol = null;
-
-  let now = 0, sel = -1, seen = new Set(), finished = false;
-  function touchCol(i) {
-    if (now < 2.6) return;
-    const k = cols[i]; sel = i; k.seen = true; seen.add(i); ctx.sfx.pop?.(); B.hit(k.holder, now, 0.05);
-    labT = now; labCol = k;
-    retext(lab, k.c.w, 0.2, { size: 42, width: 330, weight: 800, border: '#' + (k.c.p > k.c.u * 3 ? GREEN : RED).toString(16).padStart(6, '0'), color: '#2b2620', bg: 'rgba(251,248,240,.97)' });
-    burstAt(ctx, g, k.holder.position.clone().add(new THREE.Vector3(0, 0.08, 0)), 0xffd27a, 18, 0.3, 0.025);
-    ctx.ui.card({ tag: 'تويتر · ٢٠١٥', title: k.c.w, body: k.c.b, color: RED });
-    if (seen.size >= 6 && !finished) { finished = true; setTimeout(() => { ctx.sfx.good?.(); ctx.ui.card({ tag: 'الاستنتاج', title: 'العدد ليس النسبة', body: 'كثرة المستخدمين بالأرقام المطلقة لا تعني بالضرورة ارتفاع نسبة الانتشار بين السكان.', color: 0xd4ad55 }); ctx.ui.done(); }, 1800); }
-  }
-  cols.forEach((k, i) => ctx.tap(k.holder, () => touchCol(i)));
-  ctx.tap(bird, () => { ctx.sfx.pop?.(); B.hit(body, now, 0.12); ctx.ui.card({ tag: 'قبل الاستنتاج', title: 'كيف تقرأ الخريطة؟', body: 'العمود الأحمر يبيّن عدد المستخدمين بالملايين، والأخضر يبيّن نسبتهم إلى عدد السكان. قارن بينهما قبل أي استنتاج.', color: 0x4aa9e0 }); });
-  ctx.ui.hud('قارن العمود الأحمر بالأخضر لكل دولة');
-
-  const pv = new THREE.Vector3();
-  return {
-    update(t, dt, e) {
-      now = t; R.update(t, e); B.update(t);
-      const bk = stag(t, 0.3, 0.9, easeBack) * e; bird.visible = bk > 0.01; bird.scale.setScalar(Math.max(bk * 1.3, 0.001));
-      body.position.y = 0.105 + 0.02 * ease((t - 1.6) / 1.2) + 0.004 * Math.sin(t * 3);
-      wings.forEach(({ w, s }) => { w.rotation.z = s * (0.35 + 0.5 * Math.sin(t * 9)) * (0.5 + 0.5 * stag(t, 2.5, 1)); });
-      body.rotation.y = Math.sin(t * 0.8) * 0.4;
-      pulseHint(birdHint, t, 0, seen.size ? 0.4 : 1, 0.3);
-      cols.forEach((k, i) => {
-        const rise = ease((t - (0.9 + i * 0.3)) / 1.2) * e;
-        k.holder.visible = e > 0.01;
-        k.hl = THREE.MathUtils.damp(k.hl, sel === i ? 1 : 0, 6, dt);
-        [k.red, k.green].forEach((cc) => { cc.m.scale.y = Math.max(cc.h * rise, 0.0005); cc.m.material.emissiveIntensity = 0.15 + 0.5 * k.hl + 0.1 * Math.sin(t * 2 + i) * (k.seen ? 0 : 1); cc.m.scale.x = cc.m.scale.z = 1 + 0.25 * k.hl; });
-        k.capR.position.set(-0.016, k.red.h * rise + 0.01, 0); k.capG.position.set(0.016, k.green.h * rise + 0.01, 0);
-        const shine = (0.18 + 0.5 * k.hl) * rise; k.capR.material.opacity = shine; k.capG.material.opacity = shine;
-        pulseHint(k.hint, t, i * 0.8, k.seen ? 0 : stag(t, 2.0 + i * 0.2, 0.5) * e, 0.35);
-        k.disc.scale.setScalar(Math.max(rise, 0.001));
-      });
-      // name tag floats over the chosen pair, above its taller column
-      const lk = t - labT < 4 ? stag(t, labT, 0.4, easeBack) : Math.max(0, 1 - (t - labT - 4) / 0.4);
-      if (labCol) { const hh = Math.max(labCol.red.h, labCol.green.h) + 0.06; lab.position.copy(labCol.holder.position); lab.position.y = hh; }
-      setSpr(lab, 0.2, lk * e);
-    },
-  };
+  return { update: S.update };
 }

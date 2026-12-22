@@ -1,9 +1,10 @@
-// p365 — fat glossy letters spell "blog" on a laptop; word tiles sit on the keys. Touch the letters (they leap) and each word.
-import * as THREE from 'three';
-import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed } from '../../kit.js?v=48';
-import { TAU, canvasTex, rbox, lit, rig, hints, burstAt, lightPool } from '../lib/a7.js?v=48';
+// p365: the printed laptop with "blog" across its screen. The word has stepped out of the page as four fat enamel letters, and four
+// big keys are what makes a page a blog: press one and it lands on the screen.
+import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, box, many, words, setSpr, picture, TAU } from '../lib/atelier.js?v=49';
+import { slab, zones, timers, lit, on, TOP } from '../lib/table.js?v=49';
+import { icon, draw as ink } from '../lib/icons.js?v=49';
 
-export const meta = { free: true, center: [0.5, 0.5], typeLabel: 'مجسّم تفاعلي' };
+export const meta = { free: true, center: [0.5, 0.48], typeLabel: 'مجسّم تفاعلي' };
 
 const WORDS = [
   { w: 'follow', bg: '#7b7e84', fg: '#fff', c: 0x7b7e84, x: 0.285, t: 'يتابعه القرّاء', b: 'يدخل أصحاب البلوق عليه بشكل منتظم، ويتابعه القرّاء ليبقوا على اتصال بجديده.' },
@@ -11,81 +12,32 @@ const WORDS = [
   { w: 'networking', bg: '#fbfaf5', fg: '#23262c', c: 0x4a8fd0, x: -0.095, t: 'التواصل', b: 'تتواصل المؤسسات والمدارس والشركات مع القرّاء عبر مدوناتها بالأحداث والأخبار.' },
   { w: 'like', bg: '#7b7e84', fg: '#fff', c: 0xe0453c, x: -0.285, t: 'الإعجاب', b: 'مؤشر بسيط على تفاعل القارئ، ويكمل التعليق في بناء حوار حول المحتوى.' },
 ];
-
-function tileTex(w, bg, fg) {
-  return canvasTex(384, 128, (g, W, H) => {
-    g.fillStyle = bg; g.fillRect(0, 0, W, H);
-    g.fillStyle = fg; g.font = '700 74px Helvetica, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    let fs = 74; while (g.measureText(w).width > W - 30 && fs > 30) { fs -= 4; g.font = `700 ${fs}px Helvetica, Arial, sans-serif`; }
-    g.fillText(w, W / 2, H / 2 + 4);
-  });
-}
+const COL = [0x3b7fe0, 0x2fa38a, 0x8a63d2, 0xe0453c], IC = ['plus', 'chat', 'people', 'heart'], KX = [0.222, 0.074, -0.074, -0.222], KZ = 0.158, hex = (n) => '#' + n.toString(16).padStart(6, '0'), LW = 0.500, SH = 0.232, SW = 0.476, HZ = -0.098, TILT = -0.16;
 
 export default function build(ctx) {
-  const g = new THREE.Group(); g.position.copy(P(meta.center[0], meta.center[1])); ctx.stage.add(g); g.scale.setScalar(1.0);
-  const R = rig(), H = hints(g);
-  const seen = new Set(); let done = false, leap = -9, nowT = 0;
-  const finish = (id) => { seen.add(id); if (seen.size >= 5 && !done) { done = true; setTimeout(() => { ctx.sfx.good?.(); ctx.ui.done(); }, 1000); } };
+  const S = scene(ctx, meta), g = S.g, T = timers(S), zone = zones(g), gold = brass();
+  lay(S, sunlight(1.05, 0.95, { turn: 0.4, tile: 0.9, k: 0.8 }), { delay: 0.2 }); lay(S, contact(0.86, 0.72, 0.62), { delay: 0.1 }); const desk = slab(0.630, 0.460, 0xd9b483, { z: 0.028 }), pl = box(0.602, 0.0036, 0.432, 0.0014, wood(0xbf8650, { scale: 3.0 })); pl.position.set(0, 0.0216, 0.028); desk.add(on(pl)); S.part(desk, 0, { dur: 0.8, rise: 0.04 });
 
-  // ---- laptop deck, screen panel, keys
-  const base = new THREE.Group(); g.add(base);
-  const deck = new THREE.Mesh(rbox(0.86, 0.03, 0.66, 0.014), glossy(0xd4d8df, { roughness: 0.32 })); deck.position.y = 0.015; base.add(deck);
-  const sh = lightPool(0x000000, 0.55, 0.22); sh.position.y = -0.002; sh.scale.set(1.1, 0.9, 1); base.add(sh);
-  const panel = new THREE.Mesh(rbox(0.74, 0.012, 0.32, 0.01), glossy(0xfdfcf8)); panel.position.set(0, 0.036, -0.13); base.add(panel);
-  const bar = new THREE.Mesh(rbox(0.74, 0.004, 0.034, 0.002), mat(0x6dcdb4)); bar.position.set(0, 0.044, -0.255); base.add(bar);
-  const bar2 = bar.clone(); bar2.position.z = 0.0; bar2.scale.x = 0.0; // spare
-  const keys = new THREE.InstancedMesh(rbox(0.048, 0.01, 0.036, 0.006), glossy(0x1f2530), 15 * 3); const d = new THREE.Object3D(); let ki = 0;
-  for (let r = 0; r < 3; r++) for (let c = 0; c < 15; c++) { d.position.set(-0.382 + c * 0.0545, 0.034, 0.105 + r * 0.045); d.updateMatrix(); keys.setMatrixAt(ki++, d.matrix); }
-  base.add(keys);
-  R.add(base, 0.1, { dur: 0.9, rise: 0.06 });
+  // ---------------- the laptop
+  const has = [0, 0, 0, 0]; let web = 0; const page = (c, w, h) => { c.fillStyle = '#fdfdfb'; c.fillRect(0, 0, w, h); c.fillStyle = '#dfe5ec'; c.fillRect(0, 0, w, 44); ['#ff5f57', '#febc2e', '#28c840'].forEach((k, i) => { c.fillStyle = k; c.beginPath(); c.arc(30 + i * 30, 22, 9, 0, TAU); c.fill(); }); c.fillStyle = '#fff'; c.beginPath(); c.roundRect(150, 8, w - 190, 28, 14); c.fill(); c.fillStyle = '#6dcdb4'; c.fillRect(0, 44, w, 30); c.strokeStyle = 'rgba(80,100,130,.08)'; c.lineWidth = 2; for (let i = 0; i < 26; i++) { c.beginPath(); c.moveTo(i * 50, 74); c.lineTo(i * 50, h); c.stroke(); } const cell = (i, x, y, a, b) => { const k = has[i]; c.fillStyle = k ? hex(COL[i]) : 'rgba(110,130,160,.12)'; c.beginPath(); c.roundRect(x, y, a, b, 22); c.fill(); const o = document.createElement('canvas'); o.width = o.height = 256; ink(o.getContext('2d'), IC[i], k ? '#fff' : 'rgba(110,130,160,.45)'); c.drawImage(o, x + a / 2 - b * 0.42, y + b * 0.08, b * 0.84, b * 0.84); }; cell(3, 40, 96, 200, 124); cell(2, 270, 96, 200, 124); cell(1, w - 470, 96, 200, 124); cell(0, w - 240, 96, 200, 124); if (web) { c.fillStyle = 'rgba(47,163,138,.14)'; c.fillRect(0, 240, w, h - 240); } }, map = picture(1240, 604, page), base = new THREE.Group(), al = enamel(0xcdd3dc, { roughness: 0.25 }), dk = enamel(0x23262e, { roughness: 0.3 }), bs = box(LW, 0.0120, 0.236, 0.0056, al), well = box(LW - 0.040, 0.0016, 0.108, 0.0008, enamel(0xaab2bf, { roughness: 0.4 })); bs.position.set(0, 0.0060, 0.020); well.position.set(0, 0.0124, 0.010); base.add(on(bs), on(well)); const kk = many(box(0.0282, 0.0050, 0.0200, 0.0020, dk).geometry, dk, 42); for (let r = 0; r < 3; r++) for (let c = 0; c < 14; c++) kk.userData.put(r * 14 + c, (c - 6.5) * 0.0322, 0.0150, -0.022 + r * 0.0330, 0, 0, 0, 1); base.add(on(kk)); const lid = new THREE.Group(), lb = box(LW, SH + 0.022, 0.0070, 0.0034, al), bz = box(LW - 0.006, SH + 0.016, 0.0030, 0.0014, dk), sm = lit(map, 0.70), sf = mesh(new THREE.PlaneGeometry(SW, SH), sm, 0, 0, 0.0060), lg = glow(0xbfe8ff, 0.72, 0); bz.position.z = 0.0036; lid.add(on(lb), on(bz), sf, lg); lg.position.z = -0.03; lg.renderOrder = 1; lid.children.forEach((m) => { m.position.y += SH / 2 + 0.012; }); lid.position.set(0, 0.0100, HZ); lid.rotation.x = TILT; base.add(lid); const hg = mesh(new THREE.CylinderGeometry(0.0050, 0.0050, LW * 0.8, 20).rotateZ(Math.PI / 2), dk, 0, 0.0110, HZ); base.add(on(hg)); base.position.y = TOP; S.part(base, 0.3, { rise: 0.05 });
 
-  // ---- fat letters: b l o g
-  const BL = 0x16181d, TUBE = 0.021, BR = 0.05, Y0 = 0.045 + TUBE + BR;
-  const lm = glossy(BL, { roughness: 0.18 });
-  const caps = (parent, y0, y1, x = 0) => { const s = new THREE.Mesh(new THREE.CapsuleGeometry(TUBE, y1 - y0, 10, 20), lm); s.position.set(x, (y0 + y1) / 2, 0); parent.add(s); return s; };
-  const ring = (parent, x, y) => { const t = new THREE.Mesh(new THREE.TorusGeometry(BR, TUBE, 20, 48), lm); t.position.set(x, y, 0); parent.add(t); return t; };
-  const letters = [];
-  const mk = (x) => { const gr = new THREE.Group(); gr.position.set(x, 0, -0.13); g.add(gr); return gr; };
-  { const L = mk(-0.255); caps(L, 0.045, 0.05 + 0.26, -0.05); ring(L, 0.0, Y0); letters.push(L); }       // b
-  { const L = mk(-0.095); caps(L, 0.045, 0.05 + 0.26, 0); letters.push(L); }                                // l
-  { const L = mk(0.045); ring(L, 0.0, Y0); letters.push(L); }                                               // o
-  { const L = mk(0.2); ring(L, 0.0, Y0 + 0.07); caps(L, 0.1, Y0 + 0.07, 0.05); const hook = new THREE.Mesh(new THREE.TorusGeometry(0.04, TUBE, 16, 32, Math.PI), lm); hook.rotation.z = Math.PI; hook.position.set(0.01, 0.1, 0); L.add(hook); letters.push(L); } // g
-  const wordG = new THREE.Group(); g.add(wordG);
-  letters.forEach((L, i) => { R.add(L, 0.9 + i * 0.28, { dur: 0.8, rise: 0.18 }); shadowed(L); });
-  const caret = new THREE.Mesh(rbox(0.012, 0.2, 0.012, 0.004), lit(0x2fc9a4)); caret.position.set(0.305, 0.13, -0.13); g.add(caret);
-  const letterHit = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.34, 0.1), new THREE.MeshBasicMaterial({ visible: false })); letterHit.position.set(0.0, 0.2, -0.13); g.add(letterHit);
-  H.add(letterHit, 0xffffff, 0.2, new THREE.Vector3(-0.255, 0.2, -0.1));
-  ctx.tap(letterHit, () => {
-    leap = nowT; ctx.sfx.pop?.(); H.seen(letterHit);
-    letters.forEach((L, i) => burstAt(ctx, L, 0x2fc9a4, 8, 0.25, 0.022));
-    ctx.ui.card({ tag: 'Web Log', title: 'blog', body: 'اختصار Web Log، أي سجلّ في الشبكة؛ موقع إلكتروني يضم تأملات شخصية وتعليقات وروابط يقدمها الكاتب.', color: 0x2fc9a4 }); finish('blog');
+  // ---------------- b l o g
+  const ink1 = enamel(0x15171c, { roughness: 0.12 }), R = 0.0150, BR = 0.0330, Y0 = BR + R + 0.0420, LX = [-0.150, -0.066, 0.022, 0.128], cap = (o, x, y0, y1) => o.add(on(mesh(new THREE.CapsuleGeometry(R, y1 - y0 - 2 * R, 12, 28), ink1, x, (y0 + y1) / 2, 0))), ring = (o, x, y) => o.add(on(mesh(new THREE.TorusGeometry(BR, R, 24, 60), ink1, x, y, 0))), L = LX.map((x, i) => { const o = new THREE.Group(), v = new THREE.Group(); if (i === 0) { cap(v, -BR, 0.0420, 0.1880); ring(v, 0, Y0); } else if (i === 1) cap(v, 0, 0.0420, 0.1880); else if (i === 2) ring(v, 0, Y0); else { ring(v, 0, Y0); cap(v, BR, 0.0160, Y0 + BR + R); const h = mesh(new THREE.TorusGeometry(BR * 0.96, R, 20, 44, Math.PI * 0.86), ink1, 0.0012, 0.0300, 0); h.rotation.z = Math.PI + 0.02; h.scale.y = 0.84; v.add(on(h), on(mesh(new THREE.SphereGeometry(R, 24, 16), ink1, BR * 0.03 - BR * 0.90, 0.0190, 0))); } o.add(v); v.scale.setScalar(0.94); o.position.set(x, TOP + 0.0120, 0.004); g.add(o); const gl = glow(0x2fc9a4, 0.20, 0); gl.position.set(0, 0.060, 0.03); gl.renderOrder = 6; o.add(gl); return { o, v, gl, i, k: 0 }; });
+  const caret = box(0.0070, 0.1280, 0.0070, 0.0026, new THREE.MeshBasicMaterial({ color: 0x2fc9a4, toneMapped: false })); caret.position.set(0.196, TOP + 0.110, 0.004); g.add(caret);
+
+  // ---------------- four big keys
+  const keys = WORDS.map((w, i) => { const o = new THREE.Group(), cs = box(0.1140, 0.0160, 0.0720, 0.0070, enamel(0x2a2f3a, { roughness: 0.35 })), top = new THREE.Group(), kc = box(0.0980, 0.0220, 0.0580, 0.0090, enamel(COL[i], { roughness: 0.18 })), pic = mesh(new THREE.PlaneGeometry(0.0460, 0.0460).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: icon(IC[i]), transparent: true, depthWrite: false, toneMapped: false }), 0, 0.0114, 0), gl = glow(COL[i], 0.20, 0); kc.material.emissive.setHex(COL[i]); cs.position.y = 0.0080; pic.renderOrder = 4; gl.position.y = 0.03; gl.renderOrder = 6; top.add(on(kc), pic, gl); o.add(on(cs), top); o.position.set(KX[i], TOP, KZ); S.part(o, 0.7 + i * 0.1, { rise: 0.05 }); const tw = i === 2 ? 0.132 : 0.112, tag = words(w.w, tw, { border: COL[i], size: 96, px: Math.round(tw * 4143) }); tag.position.set(KX[i], TOP + 0.004, KZ + 0.056); g.add(tag); return { w, i, o, top, kc, gl, tag, tw, hit: 0 }; });
+  const fly = keys.map((k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.052, 0.052), new THREE.MeshBasicMaterial({ map: picture(256, 256, (c) => { c.clearRect(0, 0, 256, 256); c.fillStyle = hex(COL[k.i]); c.beginPath(); c.arc(128, 128, 124, 0, TAU); c.fill(); ink(c, IC[k.i]); }), transparent: true, depthWrite: false, toneMapped: false })); m.visible = false; m.renderOrder = 12; g.add(m); return { m, k: 9 }; });
+
+  const seen = new Set(); let fin = false, leap = -9; const see = (k) => { seen.add(k); if (seen.size >= 5 && !fin) { fin = true; T.at(1.2, () => { leap = S.now; S.burst(V(0, TOP + 0.16, 0.02), 0x2fc9a4, 64, 0.75, 0.034); ctx.sfx.good?.(); ctx.ui.done(); }); } }; ctx.ui.hud('المس الحروف والكلمات');
+  ctx.tap(zone(0.400, 0.170, 0.046, V(-0.005, TOP + 0.112, 0.004)), () => { if (S.now < 2) return; leap = S.now; web = 1; map.userData.redraw?.(page); ctx.sfx.pop?.(); L.forEach((l) => S.burst(l.o.position.clone().add(V(0, 0.08, 0)), 0x2fc9a4, 8, 0.28, 0.022)); ctx.ui.card({ tag: 'Web Log', title: 'blog', body: 'اختصار Web Log، أي سجلّ في الشبكة؛ موقع إلكتروني يضم تأملات شخصية وتعليقات وروابط يقدمها الكاتب.', color: 0x2fc9a4 }); see('blog'); });
+  keys.forEach((k) => ctx.tap(zone(0.136, 0.060, 0.120, V(KX[k.i], TOP + 0.024, KZ + 0.018)), () => { if (S.now < 2) return; k.hit = 1; ctx.sfx.pop?.(); S.burst(V(KX[k.i], TOP + 0.05, KZ), COL[k.i], 16, 0.32, 0.022); if (!has[k.i]) { fly[k.i].k = 0; T.at(0.85, () => { has[k.i] = 1; map.userData.redraw?.(page); ctx.sfx.good?.(); }); } ctx.ui.card({ tag: k.w.w, title: k.w.t, body: k.w.b, color: COL[k.i] }); see(k.w.w); }));
+
+  const A = V(), B = V(), SX = [0.175, 0.087, -0.087, -0.175]; S.loop((t, dt, e) => {
+    T.run(t); sm.emissiveIntensity = 0.70 + 0.02 * Math.sin(t * 2); lg.material.opacity = (0.12 + 0.05 * seen.size) * e; const open = smooth(clamp01((t - 0.5) / 0.9)); lid.rotation.x = 1.45 * (1 - open) + TILT * open;
+    L.forEach((l, i) => { const v = easeBack(clamp01((t - 1.2 - i * 0.14) / 0.55)) * e, k = clamp01((t - leap - i * 0.11) / 0.75), s = leap > 0 ? Math.sin(k * Math.PI) : 0, q = leap > 0 && k < 0.16 ? Math.sin(k / 0.16 * Math.PI) : 0; l.o.scale.set(Math.max(0.0001, v * (1 + 0.12 * q)), Math.max(0.0001, v * (1 - 0.18 * q + 0.06 * s)), Math.max(0.0001, v)); l.o.position.y = TOP + 0.0180 + 0.050 * s + 0.0016 * Math.sin(t * 1.6 + i); l.v.rotation.y = 0.16 * Math.sin(t * 0.8 + i * 0.7) + (leap > 0 ? smooth(k) * TAU : 0); l.gl.material.opacity = 0.45 * s * e; }); caret.visible = t > 2 && Math.sin(t * 5) > -0.2 && e > 0.5;
+    keys.forEach((k, i) => { k.hit = Math.max(0, k.hit - dt * 2.2); const s = Math.sin(k.hit * Math.PI), wait = seen.has(k.w.w) ? 0 : 1; k.top.position.y = 0.0260 - 0.0090 * s + 0.0018 * wait * Math.sin(t * 2.4 + i); k.kc.material.emissiveIntensity = 0.06 + 0.5 * s + (has[i] ? 0.16 : 0.06 * (1 + Math.sin(t * 2.4 + i))); k.gl.material.opacity = (0.06 + 0.5 * s + (has[i] ? 0.08 : 0)) * e; const v = easeBack(clamp01((t - 1.6 - i * 0.09) / 0.45)) * e; k.tag.visible = v > 0.02; setSpr(k.tag, k.tw, Math.max(0.001, v)); });
+    fly.forEach((f, i) => { f.k += dt / 0.85; const k = clamp01(f.k), q = smooth(k); f.m.visible = f.k < 1.02 && f.k >= 0; if (!f.m.visible) return; A.set(KX[i], TOP + 0.06, KZ); B.set(SX[i], TOP + 0.186, HZ - 0.018); f.m.position.lerpVectors(A, B, q); f.m.position.y += 0.090 * Math.sin(k * Math.PI); f.m.position.z += 0.05 * Math.sin(k * Math.PI); f.m.rotation.z = (1 - q) * 0.6; f.m.scale.setScalar(e * (0.5 + 0.7 * Math.sin(Math.min(1, k + 0.35) * Math.PI * 0.62))); });
   });
-
-  // ---- word tiles on the keys
-  const tiles = WORDS.map((wd, i) => {
-    const gp = new THREE.Group(); gp.position.set(wd.x, 0.045, 0.145 + (i % 2) * 0.02); gp.rotation.y = (i - 1.5) * -0.07; g.add(gp);
-    const body = new THREE.Mesh(rbox(0.18, 0.034, 0.062, 0.006), glossy(0xfdfcf8)); body.position.y = 0.022; gp.add(body);
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(0.168, 0.052), new THREE.MeshBasicMaterial({ map: tileTex(wd.w, wd.bg, wd.fg), toneMapped: false })); face.rotation.x = -Math.PI / 2; face.position.y = 0.0406; gp.add(face);
-    const ringM = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.002, 6, 40), lit(wd.c)); ringM.rotation.x = Math.PI / 2; ringM.position.y = 0.002; ringM.scale.set(1.6, 1, 0.75); gp.add(ringM);
-    R.add(gp, 2.1 + i * 0.22, { dur: 0.7, rise: 0.15 });
-    H.add(body, wd.c, 0.15);
-    const o = { wd, gp, lift: 0 };
-    ctx.tap(gp, () => { ctx.sfx.pop?.(); R.bounce(gp); burstAt(ctx, body, wd.c, 16, 0.28, 0.024); H.seen(body); o.lift = 1; ctx.ui.card({ tag: wd.w, title: wd.t, body: wd.b, color: wd.c }); finish(wd.w); });
-    return o;
-  });
-
-  ctx.ui.hud('المس الحروف والكلمات');
-  return {
-    update(t, dt, e) {
-      nowT = t; R.update(t, dt, e); H.update(t, e, stag(t, 3.6, 0.6));
-      letters.forEach((L, i) => {
-        const k = clamp01((t - leap - i * 0.12) / 0.7);
-        const jump = leap > -1 ? Math.sin(k * Math.PI) * 0.06 : 0;
-        L.position.y = jump + Math.sin(t * 1.3 + i) * 0.003;
-        L.rotation.y = Math.sin(t * 0.7 + i * 0.8) * 0.12 + (leap > -1 ? Math.sin(k * Math.PI) * 0.4 : 0);
-      });
-      caret.visible = Math.sin(t * 5) > -0.2 && R.k(letters[3]) > 0.9;
-      tiles.forEach((o, i) => { o.lift = Math.max(0, o.lift - dt * 1.2); o.gp.position.y = 0.045 + Math.sin(o.lift * Math.PI) * 0.05 + Math.sin(t * 1.4 + i) * 0.002; });
-    },
-  };
+  return { update: S.update };
 }

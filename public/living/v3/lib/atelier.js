@@ -5,6 +5,7 @@ import { scene, RoundedBox, TAU, shadowed, ease, easeBack, clamp01, stag, glow, 
 import { wood, brass, steel, clay, card, enamel, glass, glassBlock, caustics, sunlight, dusk, contact, detail, crystal, boxPlanes, blockPlanes } from '../../look.js?v=43';
 export { THREE, scene, RoundedBox, TAU, shadowed, ease, easeBack, clamp01, stag, glow, setSpr, P, toAr, wood, brass, steel, clay, card, enamel, glass, glassBlock, caustics, sunlight, dusk, contact, detail, crystal, boxPlanes, blockPlanes, mergeGeometries };
 
+import { sprite } from '../../kit.js?v=43';
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const mesh = (geo, material, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, material); m.position.set(x, y, z); return m; };
 export const lathe = (pts, material, seg = 56) => new THREE.Mesh(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg), material);
@@ -78,3 +79,6 @@ export function lay(S, layer, { x = 0, z = 0, delay = 0.2, dur = 1.6, k = 1 } = 
 export function gem(geo, color, planes, o = {}) { const m = new THREE.Mesh(geo, crystal(color, planes, o)); m.castShadow = true; m.renderOrder = o.order || 3; m.userData.glowTo = (k) => { m.material.userData.crystal.uGlow.value = k; }; return m; }
 export const gemCube = (s, h, color, o = {}) => gem(RoundedBox(s, h, s, Math.min(0.0032, h / 3)), color, boxPlanes(s, h, s), { depth: 0.034, floor: -h / 2 - 0.004, ...o });
 export const gemBlock = (w, d, h, color, { slope = 0, bevel = 0.0035, corner = 0.011, ...o } = {}) => gem(facetBlock(w, d, h, { slope, bevel, corner }), color, blockPlanes(w, d, h, slope, corner), { depth: 0.13, floor: -0.01, ...o });
+
+// A floating line of text that always faces the reader. → sprite (userData.aspect), width in page units.
+export const words = (text, w = 0.16, { border = 0xd4ad55, dark = false, size = 40, title = false, weight = 800 } = {}) => { const s = sprite(text, w, { size, weight, title, width: Math.round(Math.max(420, Math.max(...text.split('\n').map((l) => l.length)) * size * 0.62)), ...(dark ? { bg: 'rgba(31,27,22,.92)', color: '#f3dca2' } : { bg: 'rgba(253,250,243,.97)', border: '#' + new THREE.Color(border).getHexString() }) }); s.renderOrder = 12; s.material.depthTest = false; return s; };

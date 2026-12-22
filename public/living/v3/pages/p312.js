@@ -1,110 +1,51 @@
-import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow, sprite } from '../../kit.js?v=46';
-import { Rig, V, TAU } from '../lib/b5-kit.js?v=46';
-import { lightPool } from '../../v2/common.js?v=46';
+// p312: two ways to see technology. On one side the laptop is a luxury under glass; on the other it sits in the middle of a
+// woven carpet with the learners round it, and its light runs through every thread. Slide it from one to the other.
+import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, words, setSpr, picture, band, TAU } from '../lib/atelier.js?v=46';
+import { props, prop } from '../lib/props.js?v=46';
+import { people, student, pose } from '../lib/people.js?v=46';
 
 export const meta = { free: true, center: [0.5, 0.72], typeLabel: 'مقارنة بمنزلق' };
-
-const DX = 0.1, R = 0.28; // disc centre x, radius
-const PLX = -0.37;       // plinth x
-const hex = (c) => '#' + c.toString(16).padStart(6, '0');
-
-function screenTex() {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 180; const g = c.getContext('2d');
-  const gr = g.createLinearGradient(0, 0, 256, 180); gr.addColorStop(0, '#2b8fb5'); gr.addColorStop(1, '#1b4f86'); g.fillStyle = gr; g.fillRect(0, 0, 256, 180);
-  g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); g.moveTo(30, 130); g.lineTo(80, 90); g.lineTo(120, 110); g.lineTo(170, 60); g.lineTo(226, 40); g.stroke();
-  [[30, 130], [80, 90], [120, 110], [170, 60], [226, 40]].forEach(([x, y]) => { g.fillStyle = '#ffd27a'; g.beginPath(); g.arc(x, y, 9, 0, TAU); g.fill(); });
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
+const TOP = 0.024, PX = -0.204, PZ = -0.052, DX = 0.086, DZ = 0.018, CR = 0.186, CY = TOP + 0.0072, L0 = V(PX, TOP + 0.121, PZ), L1 = V(DX, CY + 0.026, DZ - 0.004), SEAT = [[0.126, 2.42], [0.126, 0.72], [0.128, -0.42]];
 
 export default function build(ctx) {
-  const g = new THREE.Group(); g.position.copy(P(meta.center[0], meta.center[1])); g.scale.setScalar(0.9); g.position.x += 0.1; ctx.stage.add(g);
-  const rig = new Rig(ctx);
-  const pool = lightPool(0xd9a21f, 0.5, 0); pool.position.set(0, 0.002, 0); pool.scale.set(1.7, 1.7, 1.0); g.add(pool); rig.fn((p) => { pool.material.opacity = 0.25 * p; }, 0.1, 1);
+  const S = scene(ctx, meta), g = S.g, gold = brass(), walnut = wood(0x6b3f24, { scale: 2.2 }), oak = wood(0x9a6136, { scale: 2.6 }), hoop = (...q) => { const b = band(...q); b.rotation.x = Math.PI / 2; return b; };
+  lay(S, sunlight(1.05, 0.95, { turn: 0.4, tile: 0.9, k: 0.8 }), { delay: 0.2 }); lay(S, contact(0.84, 0.62, 0.62), { delay: 0.1 });
+  const on = (o) => { o.traverse((m) => { if (m.isMesh && !m.material.transparent) m.castShadow = m.receiveShadow = true; }); return o; }, zone = (w, h, d, p) => { const m = mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ visible: false }), p.x, p.y, p.z); g.add(m); return m; };
+  const base = new THREE.Group(), slab = box(0.626, 0.021, 0.430, 0.008, walnut), fl = box(0.600, 0.004, 0.404, 0.0015, enamel(0xead9b8, { roughness: 0.6, clearcoat: 0.1 })); slab.position.set(0, 0.0105, 0.010); fl.position.set(0, 0.0212, 0.010); base.add(slab, fl); [[0.604, 0.0024, 0, 0.203], [0.604, 0.0024, 0, -0.203], [0.0024, 0.408, 0.301, 0], [0.0024, 0.408, -0.301, 0]].forEach(([w, d, x, z]) => { const m = box(w, 0.0024, d, 0.0008, gold); m.position.set(x, 0.0232, 0.010 + z); base.add(m); }); S.part(on(base), 0, { dur: 0.8, rise: 0.04 });
 
-  // institution disc
-  const disc = new THREE.Group(); disc.position.set(DX, 0, 0); g.add(disc);
-  const dBase = new THREE.Mesh(new THREE.CylinderGeometry(R, R * 1.03, 0.03, 72), glossy(0xf4ead4, { roughness: 0.45 })); dBase.position.y = 0.015; disc.add(shadowed(dBase));
-  const dRim = new THREE.Mesh(new THREE.TorusGeometry(R * 1.01, 0.006, 10, 90), goldMat()); dRim.rotation.x = Math.PI / 2; dRim.position.y = 0.03; disc.add(dRim);
-  const dTop = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.96, R * 0.96, 0.004, 72), mat(0x20364f, { roughness: 0.6 })); dTop.position.y = 0.031; disc.add(dTop);
-  rig.add(disc, 0.1, 0.9, 'pop');
+  // ---------------- a luxury: velvet, glass and a rope that keeps people out
+  const lux = new THREE.Group(); lux.position.set(PX, TOP, PZ); S.part(lux, 0.3, { rise: 0.06 }); const col = lathe([[0, 0], [0.066, 0], [0.069, 0.003], [0.069, 0.010], [0.060, 0.014], [0.053, 0.022], [0.049, 0.034], [0.049, 0.074], [0.053, 0.084], [0.060, 0.090], [0.063, 0.094], [0.063, 0.101], [0, 0.101]], enamel(0xf6efe2, { roughness: 0.28 }), 72), vel = lathe([[0, 0.101], [0.060, 0.101], [0.0625, 0.105], [0.0625, 0.110], [0.059, 0.1145], [0.040, 0.1165], [0, 0.117]], enamel(0x8a1f38, { roughness: 0.75, clearcoat: 0.1 }), 72); lux.add(on(col), on(vel)); [[0.0695, 0.0065], [0.0535, 0.0225], [0.0535, 0.0845], [0.0637, 0.0975]].forEach(([r, y]) => { const b = hoop(r, 0.003, 0.0034, gold); b.position.y = y; lux.add(b); }); for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + Math.PI / 4, t = lathe([[0, 0], [0.003, 0.001], [0.0046, 0.006], [0.002, 0.012], [0.0034, 0.0145], [0, 0.017]], gold, 20); t.position.set(Math.cos(a) * 0.0615, 0.0905, Math.sin(a) * 0.0615); lux.add(on(t)); }
+  const dome = new THREE.Group(); lux.add(dome); const pr = [[0.0565, 0.116], [0.0570, 0.150], [0.0545, 0.180], [0.0450, 0.205], [0.0270, 0.221], [0.0001, 0.227]].map(([x, y]) => new THREE.Vector2(x, y)), dg = new THREE.LatheGeometry(new THREE.SplineCurve(pr).getPoints(40), 64), gm = (o) => new THREE.MeshPhysicalMaterial({ color: 0xf0fbff, transparent: true, roughness: 0.03, clearcoat: 1, envMapIntensity: 1.7, depthWrite: false, ...o }), d1 = new THREE.Mesh(dg, gm({ opacity: 0.26, side: THREE.BackSide })), d2 = new THREE.Mesh(dg, gm({ opacity: 0.15 })), dk = lathe([[0, 0.226], [0.007, 0.227], [0.005, 0.231], [0.0085, 0.238], [0.006, 0.244], [0, 0.246]], gold, 28), dr = hoop(0.0575, 0.003, 0.003, gold); d1.renderOrder = 2; d2.renderOrder = 9; dr.position.y = 0.117; dome.add(d1, d2, on(dk), dr);
+  const POST = [[-0.082, 0.072], [0.012, 0.104], [0.092, 0.060]]; POST.forEach(([x, z]) => { const p = lathe([[0, 0], [0.012, 0], [0.013, 0.002], [0.011, 0.005], [0.003, 0.008], [0.0026, 0.046], [0.0044, 0.049], [0.0026, 0.052], [0.0052, 0.057], [0.0030, 0.062], [0, 0.063]], gold, 26); p.position.set(x, 0, z); lux.add(on(p)); }); [0, 1].forEach((i) => { const a = POST[i], b = POST[i + 1], c = new THREE.CatmullRomCurve3([V(a[0], 0.048, a[1]), V((a[0] * 3 + b[0]) / 4, 0.034, (a[1] * 3 + b[1]) / 4), V((a[0] + b[0]) / 2, 0.029, (a[1] + b[1]) / 2), V((a[0] + b[0] * 3) / 4, 0.034, (a[1] + b[1] * 3) / 4), V(b[0], 0.048, b[1])]), r = new THREE.Mesh(new THREE.TubeGeometry(c, 30, 0.0031, 10), enamel(0x8a1f38, { roughness: 0.6 })); lux.add(on(r)); }); const spot = glow(0xffe2a0, 0.34, 0); spot.position.set(0, 0.16, -0.01); spot.renderOrder = 1; lux.add(spot);
 
-  // woven fabric (instanced short threads)
-  const S = 0.046, cells = [];
-  for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) { const x = i * S, z = j * S; if (Math.hypot(x, z) < R * 0.93) cells.push({ x, z, h: (i + j) & 1 }); }
-  const th = new THREE.InstancedMesh(new RoundedBoxGeometry(1, 1, 1, 2, 0.4), new THREE.MeshStandardMaterial({ roughness: 0.45 }), cells.length);
-  const cols = [0x1c8fa8, 0xe0a52f, 0x2b6fc0, 0xd9663f]; const colr = new THREE.Color();
-  cells.forEach((c, k) => { colr.setHex(cols[(c.h ? 0 : 2) + ((k * 7) % 2)]); th.setColorAt(k, colr); });
-  th.position.y = 0.036; disc.add(th); th.castShadow = true;
-  const dm = new THREE.Object3D();
-  const setThreads = (w, lp, t) => {
-    cells.forEach((c, k) => {
-      const d = Math.hypot(c.x - lp.x, c.z - lp.z) / R;
-      const p = clamp01(w * 1.6 - d * 0.9); const e = 0.2 + 0.8 * easeBack(p);
-      dm.position.set(c.x, (c.h ? 0.003 : -0.001) * e + Math.sin(t * 2 + c.x * 12 + c.z * 9) * 0.0012 * p, c.z);
-      dm.rotation.set(0, 0, 0);
-      if (c.h) dm.scale.set(S * 0.98 * e + 0.0001, 0.006 * e + 0.0001, S * 0.32 * e + 0.0001); else dm.scale.set(S * 0.32 * e + 0.0001, 0.006 * e + 0.0001, S * 0.98 * e + 0.0001);
-      dm.updateMatrix(); th.setMatrixAt(k, dm.matrix);
-    });
-    th.instanceMatrix.needsUpdate = true;
-  };
-  setThreads(0, V(0, 0, 0), 0);
+  // ---------------- the fabric: a round carpet, really woven, and a second weave made of light
+  const W = 1024, weave = (c, w, h) => { const n = 52, s = w / n, C = ['#1d5f74', '#174e62', '#24758a', '#e9b23f', '#d7663a']; c.fillStyle = '#123c4c'; c.fillRect(0, 0, w, h); const at = (x, y) => { const r = Math.hypot(x - n / 2 + 0.5, y - n / 2 + 0.5) / (n / 2), a = Math.atan2(y - n / 2 + 0.5, x - n / 2 + 0.5); if (r > 0.86) return (Math.floor(a / TAU * 64) & 1) ? C[3] : C[4]; if (r > 0.79) return '#f3e6c8'; if (r > 0.52 && r < 0.72 && Math.abs(Math.sin(a * 6)) > 1.32 * Math.abs(r - 0.62) / 0.1) return Math.abs(r - 0.62) < 0.035 ? C[4] : C[3]; return C[(x * 3 + y * 5) % 3]; }; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const v = (x + y) & 1; c.save(); c.translate((x + 0.5) * s, (y + 0.5) * s); if (v) c.rotate(Math.PI / 2); c.fillStyle = at(x, y); c.beginPath(); c.roundRect(-s * 0.60, -s * 0.38, s * 1.2, s * 0.76, s * 0.34); c.fill(); c.fillStyle = 'rgba(255,255,255,.17)'; c.fillRect(-s * 0.46, -s * 0.26, s * 0.92, s * 0.15); c.fillStyle = 'rgba(0,0,0,.24)'; c.fillRect(-s * 0.56, s * 0.20, s * 1.12, s * 0.15); c.restore(); } }, wmap = picture(W, W, weave), disc = new THREE.Group(); disc.position.set(DX, TOP, DZ); S.part(disc, 0.4, { rise: 0.04 }); const thick = lathe([[0, 0], [CR - 0.001, 0], [CR + 0.001, 0.0022], [CR, 0.0056], [CR - 0.003, 0.0068], [0, 0.0068]], enamel(0x174e62, { roughness: 0.9, clearcoat: 0 }), 96), top = mesh(new THREE.CircleGeometry(CR - 0.001, 96).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: wmap, roughness: 0.92 }), 0, 0.0071, 0); top.receiveShadow = true; disc.add(on(thick), top); const fr = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.0011, 0.011, 3, 6).rotateZ(Math.PI / 2), enamel(0xf3e6c8, { roughness: 0.8, clearcoat: 0 }), 110), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = V(0, 1, 0); for (let i = 0; i < 110; i++) { const a = i / 110 * TAU; Q.setFromAxisAngle(UP, -a + Math.sin(i * 2.7) * 0.18); M4.compose(V(Math.cos(a) * (CR + 0.0055), 0.0024, Math.sin(a) * (CR + 0.0055)), Q, V(1, 1, 1)); fr.setMatrixAt(i, M4); } fr.castShadow = true; disc.add(fr);
+  const TH = [], add = (a, b, h, w) => { const c = new THREE.QuadraticBezierCurve3(a, a.clone().add(b).multiplyScalar(0.5).add(V(0, h, 0)), b), t = new THREE.Mesh(new THREE.TubeGeometry(c, 34, w, 6), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, uniforms: { uT: { value: 0 }, uK: { value: 0 }, uC: { value: new THREE.Color(TH.length % 3 === 0 ? 0xffd27a : TH.length % 3 === 1 ? 0x7feaff : 0xff9a6a) } }, vertexShader: 'varying float vU; void main(){ vU = uv.x; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying float vU; uniform float uT, uK; uniform vec3 uC; void main(){ float p = fract(uT); float a = exp(-pow((vU - p) / 0.10, 2.0)); gl_FragColor = vec4(mix(uC, vec3(1.0), a * 0.7), step(vU, uK) * (0.42 + 1.1 * a) * smoothstep(0.0, 0.04, vU)); }' })); t.renderOrder = 5; disc.add(t); TH.push(t); }; for (let i = 0; i < 18; i++) { const a = i / 18 * TAU + 0.1, r = CR * 0.93; add(V(Math.cos(a) * 0.030, 0.010, Math.sin(a) * 0.024), V(Math.cos(a + 0.5) * r, 0.0085, Math.sin(a + 0.5) * r), 0.006 + (i % 3) * 0.004, 0.0011); } const hub = glow(0x9fe8ff, 0.46, 0); hub.position.set(0, 0.03, -0.01); hub.renderOrder = 1; disc.add(hub);
 
-  // plinth + glass case at the margin
-  const pl = new THREE.Group(); pl.position.set(PLX, 0, 0.0); g.add(pl);
-  const plb = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.09, 0.1, 40), glossy(0xe0b85e, { roughness: 0.25, metalness: 0.3 })); plb.position.y = 0.05; pl.add(shadowed(plb));
-  const plt = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.014, 40), goldMat()); plt.position.y = 0.107; pl.add(plt);
-  const case_ = new THREE.Mesh(new THREE.SphereGeometry(0.13, 36, 18, 0, TAU, 0, Math.PI / 2), new THREE.MeshPhysicalMaterial({ color: 0xe6f1f6, transparent: true, opacity: 0.28, roughness: 0.04, side: THREE.DoubleSide, depthWrite: false })); case_.position.y = 0.114; pl.add(case_);
-  const caseRing = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.003, 6, 40), goldMat()); caseRing.rotation.x = Math.PI / 2; caseRing.position.y = 0.114; pl.add(caseRing);
-  rig.add(pl, 0.4, 0.9, 'pop');
+  // ---------------- the learners and their blocks
+  const kids = [], links = []; people().then((P) => { SEAT.forEach(([r, a], i) => { const k = student(P, [0, 3, 4][i]); k.g.position.set(Math.cos(a) * r, 0.0072, Math.sin(a) * r); k.g.scale.setScalar(1.12); k.look = Math.atan2(Math.cos(a), Math.sin(a)); k.g.rotation.y = k.look; disc.add(k.g); kids.push(k); }); });
+  const blocks = new THREE.Group(); blocks.position.set(-0.002, 0.0072, 0.106); disc.add(blocks); const BL = [[box(0.030, 0.024, 0.026, 0.003, enamel(0x7ec34d, { roughness: 0.3 })), V(-0.046, 0.012, 0.018), V(-0.0155, 0.012, 0), 0.5], [box(0.030, 0.024, 0.026, 0.003, enamel(0x2f8fe0, { roughness: 0.3 })), V(0.048, 0.012, 0.022), V(0.0155, 0.012, 0), -0.6], [lathe([[0, -0.012], [0.0125, -0.012], [0.0135, -0.010], [0.0135, 0.010], [0.0125, 0.012], [0, 0.012]], enamel(0xf2b630, { roughness: 0.3 }), 36), V(0.006, 0.012, 0.040), V(0, 0.036, 0), 0.2], [mesh(new THREE.ConeGeometry(0.0205, 0.026, 4).rotateY(Math.PI / 4), enamel(0xe86fa6, { roughness: 0.3 })), V(-0.012, 0.013, 0.004), V(0, 0.061, 0), 0.9]].map(([m, a, b, r]) => { on(m); blocks.add(m); return { m, a, b, r }; }); const bh = glow(0xe86fa6, 0.2, 0); bh.position.y = 0.03; bh.renderOrder = 6; blocks.add(bh);
 
-  // laptop
-  const lap = new THREE.Group(); g.add(lap);
-  const lb = new THREE.Mesh(new RoundedBoxGeometry(0.2, 0.012, 0.14, 3, 0.005), glossy(0xdfe3ea, { roughness: 0.3 })); lb.position.y = 0.006; lap.add(shadowed(lb));
-  const keys = new THREE.InstancedMesh(new RoundedBoxGeometry(0.014, 0.005, 0.014, 2, 0.002), mat(0x3a3f4a), 40); let kk = 0;
-  for (let r = 0; r < 4; r++) for (let c = 0; c < 10; c++) { dm.position.set(-0.09 + c * 0.02, 0.014, -0.02 + r * 0.02 - 0.01); dm.scale.set(1, 1, 1); dm.rotation.set(0, 0, 0); dm.updateMatrix(); keys.setMatrixAt(kk++, dm.matrix); }
-  lap.add(keys);
-  const pad = new THREE.Mesh(new RoundedBoxGeometry(0.06, 0.002, 0.03, 2, 0.001), mat(0xc3c8d0)); pad.position.set(0, 0.0125, 0.052); lap.add(pad);
-  const hinge = new THREE.Group(); hinge.position.set(0, 0.012, -0.07); hinge.rotation.x = -0.28; lap.add(hinge);
-  const lid = new THREE.Mesh(new RoundedBoxGeometry(0.2, 0.14, 0.008, 3, 0.004), glossy(0xdfe3ea, { roughness: 0.3 })); lid.position.set(0, 0.07, 0); hinge.add(shadowed(lid));
-  const sc = new THREE.Mesh(new THREE.PlaneGeometry(0.185, 0.127), new THREE.MeshBasicMaterial({ map: screenTex(), toneMapped: false })); sc.position.set(0, 0.07, 0.0045); hinge.add(sc);
-  const lgl = glow(0x6fd0ff, 0.34, 0.5); lgl.position.set(0, 0.07, 0.04); hinge.add(lgl);
-  rig.add(lap, 0.8, 0.8, 'pop');
-  // blocks (the learners' toys)
-  const blocks = new THREE.Group(); disc.add(blocks); rig.add(blocks, 1.1, 0.8, 'pop');
-  const b1 = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.05, 3), glossy(0xe86fa6)); b1.rotation.z = Math.PI / 2; b1.position.set(-0.16, 0.06, 0.14); b1.rotation.set(0, 0.5, Math.PI / 2);
-  const b2 = new THREE.Mesh(new RoundedBoxGeometry(0.05, 0.06, 0.05, 3, 0.006), glossy(0x7ec34d)); b2.position.set(0.12, 0.066, 0.17); b2.rotation.y = 0.6;
-  const b3 = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.05, 28), glossy(0x2f8fe0)); b3.position.set(0.19, 0.06, -0.08);
-  [b1, b2, b3].forEach((b) => blocks.add(shadowed(b)));
+  // ---------------- the laptop that travels
+  const lap = new THREE.Group(); g.add(lap); const lg = glow(0x9fe0ff, 0.2, 0); lg.position.set(0, 0.045, 0.012); lg.renderOrder = 7; lap.add(lg); const cush = lathe([[0, 0], [0.050, 0], [0.053, 0.003], [0.053, 0.007], [0.049, 0.010], [0, 0.010]], oak, 60), cr = hoop(0.0520, 0.003, 0.003, gold); const st = new THREE.Group(); cr.position.y = 0.0095; st.add(on(cush), cr, ...[0, 1, 2].map((i) => { const a = i / 3 * TAU, l = mesh(new THREE.CylinderGeometry(0.004, 0.003, 0.018, 12), gold, Math.cos(a) * 0.038, -0.009, Math.sin(a) * 0.038); return l; })); st.position.set(0, 0.0072 + 0.0178 - 0.010, -0.004); st.scale.set(1, 0.85, 0.88); disc.add(st);
+  props('a').then((M) => { const l = prop(M, 'laptop', {}, { k: 0.98 }); lap.add(l); });
 
-  const lab1 = sprite('على الهامش', 0.2, { size: 50, width: 420, weight: 800, border: '#d9a21f' }); lab1.position.set(PLX, 0.36, 0.0); g.add(lab1);
-  const lab2 = sprite('في الصميم', 0.19, { size: 50, width: 420, weight: 800, border: '#1c8fa8' }); lab2.position.set(DX, 0.34, -0.36); g.add(lab2);
-  lab1.userData.w = 0.2; lab2.userData.w = 0.19;
+  const tag1 = words('على الهامش', 0.164, { border: 0xd9a21f, size: 84, px: 640 }), tag2 = words('في الصميم', 0.164, { border: 0x1c8fa8, size: 84, px: 640 }); tag1.position.set(PX, TOP + 0.010, PZ + 0.196); tag2.position.set(DX, TOP + 0.010, DZ + CR + 0.012); g.add(tag1, tag2);
+  let s = 0, target = 0, auto = true, over = false, hop = 0, luxHop = 0; const seen = new Set(), later = [], at = (d, f) => later.push([S.now + d, f]), see = (k) => { seen.add(k); }, go = (v) => { target = v; auto = false; };
+  ctx.tap(zone(0.20, 0.13, 0.11, V(PX, TOP + 0.050, PZ + 0.05)), () => { ctx.sfx.pop?.(); luxHop = 1; ctx.ui.card({ tag: 'الاعتقاد السائد', title: 'نوع من الرفاهية', body: 'ينظر بعضهم إلى التكنولوجيا على أنها رفاهية، لا مكوّن أصيل في العملية التعليمية.', color: 0xd9a21f }); see('p'); });
+  const lz = zone(0.13, 0.11, 0.10, L0.clone().add(V(0, 0.045, 0))); ctx.tap(lz, () => { ctx.sfx.whoosh?.(); go(target > 0.5 ? 0 : 1); if (target > 0.5) ctx.ui.card({ tag: 'نظرة الدول المتقدمة', title: 'جزء من النسيج', body: 'التكنولوجيا جزء من نسيج العملية التعليمية بل والمجتمع، وليست مجرد ترف.', color: 0x1c8fa8 }); else ctx.ui.card({ tag: 'الاعتقاد السائد', title: 'جهاز مستورد', body: 'ظنّوا أن استيراد الأجهزة والمواد وإدخالها في المدارس يحقق الحداثة.', color: 0xd9a21f }); see('l'); });
+  ctx.tap(zone(0.13, 0.08, 0.08, V(DX - 0.010, TOP + 0.045, DZ + 0.112)), () => { ctx.sfx.pop?.(); hop = 1; ctx.ui.card({ tag: 'سؤال', title: 'أين المستفيد؟', body: 'يُنسى المستفيد الحقيقي من ذلك كله.', color: 0xe86fa6 }); see('b'); });
+  ctx.ui.slider?.({ label: 'الموقع', value: 0, onInput: (v) => { go(v); see('s'); } });
 
-  let s = 0, target = 0, now = 0, seen = new Set(), doneF = false, auto = true; let slideEl;
-  const LAP0 = V(PLX, 0.114, 0), LAP1 = V(DX, 0.035, 0.02);
-  const see = (k) => { seen.add(k); if (seen.size >= 4 && !doneF && s > 0.8) { doneF = true; setTimeout(() => ctx.ui.done(), 2500); } };
-  const setTarget = (v) => { target = v; auto = false; };
-  rig.touch(lap, () => { ctx.sfx.whoosh?.(); setTarget(target > 0.5 ? 0 : 1); if (target > 0.5) ctx.ui.card({ tag: 'نظرة الدول المتقدمة', title: 'جزء من النسيج', body: 'التكنولوجيا جزء من نسيج العملية التعليمية بل والمجتمع، وليست مجرد ترف.', color: 0x1c8fa8 }); else ctx.ui.card({ tag: 'الاعتقاد السائد', title: 'جهاز مستورد', body: 'ظنّوا أن استيراد الأجهزة والمواد وإدخالها في المدارس يحقق الحداثة.', color: 0xd9a21f }); see('l'); }, { color: 0x6fd0ff, size: 0.3, at: V(0, 0.07, 0), show: 3 });
-  rig.touch(pl, (h) => { ctx.sfx.pop?.(); h.on = false; ctx.ui.card({ tag: 'الاعتقاد السائد', title: 'نوع من الرفاهية', body: 'ينظر بعضهم إلى التكنولوجيا على أنها رفاهية، لا مكوّن أصيل في العملية التعليمية.', color: 0xd9a21f }); see('p'); }, { color: 0xe0b85e, size: 0.22, at: V(0, 0.12, 0), show: 3.4 });
-  rig.touch(blocks, (h) => { ctx.sfx.pop?.(); h.on = false; blocks.userData.bounce = now; ctx.ui.card({ tag: 'سؤال', title: 'أين المستفيد؟', body: 'يُنسى المستفيد الحقيقي من ذلك كله.', color: 0xe86fa6 }); see('b'); }, { color: 0xe86fa6, size: 0.2, at: V(0.0, 0.08, 0.1), show: 3.8 });
-  ctx.ui.slider?.({ label: 'الموقع', value: 0, onInput: (v) => { setTarget(v); } });
-
-  return {
-    update(t, dt, e) {
-      now = t; rig.update(t, dt, e);
-      if (auto && t > 4.2) target = 1;
-      s += (target - s) * Math.min(1, dt * 1.8); const k = ease(s);
-      lap.position.lerpVectors(LAP0, LAP1, k); lap.position.y += Math.sin(k * Math.PI) * 0.1 + (k < 0.02 ? Math.sin(t * 1.4) * 0.004 : 0); lap.rotation.y = (1 - k) * 0.35 + Math.sin(k * Math.PI) * 0.5;
-      lgl.material.opacity = 0.35 + 0.15 * Math.sin(t * 2);
-      const lw = lap.position.x - DX; setThreads(clamp01((k - 0.35) / 0.65) * e, V(lw * 0.2, 0, lap.position.z), t);
-      case_.material.opacity = 0.28; caseRing.visible = true;
-      const bb = clamp01(1 - (now - (blocks.userData.bounce ?? -9)) / 0.7); blocks.position.y = Math.sin(bb * Math.PI) * 0.03 + clamp01((k - 0.4) * 2) * 0.004;
-      b1.rotation.y = 0.5 + clamp01((k - 0.5) * 2) * Math.sin(t * 2) * 0.3; b2.rotation.y = 0.6 + (1 - Math.min(1, k * 2)) * 0;
-      const f1 = clamp01((t - 3.6) / 0.6) * (1 - k) * e, f2 = clamp01((t - 3.6) / 0.6) * k * e;
-      lab1.scale.set(lab1.userData.w * f1 + 0.0001, lab1.userData.w * lab1.userData.aspect * f1 + 0.0001, 1); lab2.scale.set(lab2.userData.w * f2 + 0.0001, lab2.userData.w * lab2.userData.aspect * f2 + 0.0001, 1);
-      lab1.visible = f1 > 0.05; lab2.visible = f2 > 0.05;
-    },
-  };
+  S.loop((t, dt, e) => {
+    for (let i = later.length - 1; i >= 0; i--) if (t >= later[i][0]) { const f = later[i][1]; later.splice(i, 1); f(); }
+    if (auto && t > 4.2) target = 1; s += (target - s) * Math.min(1, dt * 1.9); const k = smooth(s), lift = Math.sin(Math.PI * k), in1 = easeBack(clamp01((t - 0.9) / 0.6)) * e; if (!over && s > 0.8 && seen.has('l') && seen.has('p') && seen.has('b')) { over = true; at(2.2, () => ctx.ui.done()); }
+    lap.position.lerpVectors(L0, L1, k); lap.position.y += lift * 0.12 + (k < 0.03 ? Math.sin(t * 1.4) * 0.002 : 0); lap.rotation.y = (1 - k) * (0.30 + Math.sin(t * 0.6) * 0.25) + lift * 0.9; lap.scale.setScalar(Math.max(0.0001, in1 * (0.78 + 0.30 * k))); lz.position.copy(lap.position).add(V(0, 0.045, 0)); lg.material.opacity = (0.12 + 0.18 * k + 0.05 * Math.sin(t * 2)) * in1; st.visible = k > 0.4; st.scale.setScalar(Math.max(0.0001, smooth((k - 0.4) / 0.4))); st.scale.z *= 0.88;
+    dome.position.y = 0.150 * smooth(clamp01(lift * 1.7)) * (k < 0.55 ? 1 : 1) ; dome.position.x = -0.02 * lift; dome.rotation.z = lift * 0.16; luxHop = Math.max(0, luxHop - dt * 1.1); spot.material.opacity = (0.22 * (1 - k) + 0.04 + 0.4 * luxHop) * e;
+    const w = clamp01((k - 0.55) / 0.45) * e; TH.forEach((m, i) => { m.visible = w > 0.01; m.material.uniforms.uK.value = clamp01(w * 1.5 - (i % 6) * 0.08) * 1.02; m.material.uniforms.uT.value = t * (0.35 + (i % 4) * 0.06) + i * 0.31; }); hub.material.opacity = (0.30 + 0.06 * Math.sin(t * 2)) * w;
+    hop = Math.max(0, hop - dt * 1.1); const bk = smooth((k - 0.35) / 0.6); BL.forEach((b, i) => { const q = smooth(clamp01(bk * 1.6 - i * 0.18)); b.m.position.lerpVectors(b.a, b.b, q); b.m.position.y += Math.sin(Math.PI * q) * 0.035 + Math.sin(clamp01(hop * 1.4 - i * 0.12) * Math.PI) * 0.018; b.m.rotation.y = b.r * (1 - q) + q * 0.35; }); bh.material.opacity = (0.10 + 0.04 * Math.sin(t * 2.4) + 0.4 * hop) * e;
+    kids.forEach((c, i) => { const h = i === Math.floor(t * 0.45) % 3; pose(c.as[0], w > 0.5 && h ? -2.75 : -0.62 * w - 0.12, w > 0.5 && h ? -0.1 : -0.75 * w - 0.15, 0, dt, 5); pose(c.as[1], -0.62 * w - 0.12, -0.75 * w - 0.15, 0, dt, 5); c.g.rotation.y = c.look + (1 - w) * [1.2, -1.1, 0.9][i]; c.head.rotation.y = Math.sin(t * 0.7 + i * 2) * 0.24; c.head.rotation.x = 0.20 * (1 - w) + 0.05 * Math.sin(t * 1.3 + i); c.body.position.y = w * Math.abs(Math.sin(t * 2.6 + i * 1.7)) * 0.0024; });
+    const f0 = clamp01((t - 1.7) * 2.2) * e; tag1.visible = tag2.visible = f0 > 0.02; setSpr(tag1, 0.164 * (1 - 0.16 * k), f0); setSpr(tag2, 0.164 * (0.84 + 0.16 * k), f0);
+  });
+  return { update: S.update };
 }

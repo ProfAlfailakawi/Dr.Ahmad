@@ -1,9 +1,9 @@
-import * as THREE from 'three';
-import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow } from '../../kit.js?v=46';
-import { scene, RoundedBox, TAU, contactShadow, lightPool } from '../lib/a8-kit.js?v=46';
-export const meta = { flat: true, free: true, center: [0.5, 0.666], typeLabel: 'مجسّم تفاعلي' };
+// p387: the printed chart stands up. Ten arms in dark sleeves rise to the height the page gives them, each holding a
+// phone; six of the phones carry a statement to judge. Brass rods mark every quarter.
+import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, picture, band, TAU } from '../lib/atelier.js?v=46';
+import { zones, timers, on, hoop } from '../lib/table.js?v=46';
 
-// Ten dark columns grow from the printed chart; a big phone crowns each. Six phones carry a statement to judge.
+export const meta = { flat: true, free: true, center: [0.5, 0.666], typeLabel: 'مجسّم تفاعلي' };
 const H = [0.63, 0.52, 0.45, 0.58, 0.42, 0.33, 0.28, 0.12, 0.25, 0.24];
 const COL = [0x3b8fe0, 0x6f5bd6, 0x8a5ad8, 0xe0527f, 0x2fbf8a, 0x7ac143, 0xa3c93a, 0xf29a2e, 0xf0803c, 0xf26b3a];
 const ST = [
@@ -14,92 +14,29 @@ const ST = [
   { t: 'يعرض المخطط نسب استخدام الهواتف الذكية لدى جميع فئات المجتمع في الدول العربية.', wrong: true, fix: 'يخص المخطط فئة الشباب بين ١٨ و٣٠ سنة في بعض الدول العربية عام ٢٠١٢.' },
   { t: 'استند المخطط إلى ما جاء في مؤتمر منظمة اليونسكو الثاني حول التعليم بالأجهزة المحمولة الذي عُقد في باريس.', wrong: false },
 ];
-function glyphTex(ch, c) {
-  const k = document.createElement('canvas'); k.width = k.height = 128; const x = k.getContext('2d');
-  const gr = x.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#' + c.toString(16).padStart(6, '0')); x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
-  x.fillStyle = '#1f2a3a'; x.font = '800 78px Tajawal, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(ch, 64, 70);
-  const t = new THREE.CanvasTexture(k); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-function tickTex(bg) {
-  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
-  x.fillStyle = bg; x.fillRect(0, 0, 128, 128); x.strokeStyle = '#fff'; x.lineWidth = 14; x.lineCap = 'round'; x.lineJoin = 'round';
-  x.beginPath(); x.moveTo(34, 66); x.lineTo(56, 90); x.lineTo(96, 40); x.stroke();
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
+const X0 = -0.3060, DX = 0.0680, K = 0.36, WHO = ['السعودية', 'البحرين', 'الإمارات', 'الكويت', 'قطر', 'مصر', 'تونس', 'السودان', 'العراق', 'الأردن'], BASE = 0.014, Z = 0.010, SK = [0xe9b48c, 0xd79e74, 0xf0c49e, 0xc98a60], hx = (c) => '#' + new THREE.Color(c).getHexString();
 
 export default function build(ctx) {
-  const S = scene(ctx, meta); const g = S.g;
-  // warm light pool under the chart echoes the printed orange panel
-  const pool = lightPool(0xf29a2e, 0.5, 0.0); pool.scale.set(1.1, 0.5, 1); pool.position.y = 0.002; g.add(pool);
-  const base = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.004, 0.006), mat(0x2b2620)); base.position.set(0, 0.002, 0.045); g.add(base);
-  S.part(base, 0.1, { rise: 0.0 });
-  const bars = [], phones = [], rips = [], tex = ST.map((s, k) => glyphTex('؟', COL[k])), tickG = tickTex('#2fa86a'), tickA = tickTex('#e0a02f');
-  const x0 = -0.351, dx = 0.078;
-  H.forEach((h, i) => {
-    const bh = Math.max(0.03, h * 0.36), x = x0 + i * dx;
-    const sh = contactShadow(0.1, 0.12, 0.38); sh.position.set(x, 0.0015, 0.03); g.add(sh);
-    const tubeGeo = new THREE.CylinderGeometry(0.034, 0.034, 1, 32, 1, true); tubeGeo.translate(0, 0.5, 0);
-    const bar = new THREE.Mesh(tubeGeo, new THREE.MeshPhysicalMaterial({ color: COL[i], roughness: 0.04, transparent: true, opacity: 0.32, clearcoat: 1, emissive: COL[i], emissiveIntensity: 0.12, side: THREE.DoubleSide, depthWrite: false }));
-    bar.position.set(x, 0, 0.02); bar.scale.set(1, 0.0001, 1); bar.renderOrder = 4; g.add(bar);
-    const fillGeo = new THREE.CylinderGeometry(0.027, 0.027, 1, 28); fillGeo.translate(0, 0.5, 0);
-    const fill = new THREE.Mesh(fillGeo, new THREE.MeshStandardMaterial({ color: COL[i], emissive: COL[i], emissiveIntensity: 0.55, roughness: 0.25 }));
-    fill.position.set(x, 0.006, 0.02); fill.scale.set(1, 0.0001, 1); g.add(fill);
-    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.01, 28), glossy(0xf6efdf)); foot.position.set(x, 0.005, 0.02); g.add(shadowed(foot));
-    const stripe = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.0035, 8, 32), goldMat()); stripe.rotation.x = Math.PI / 2; g.add(stripe);
-    const ph = new THREE.Group(); ph.position.set(x, bh + 0.004, 0.02); g.add(ph);
-    const body = new THREE.Mesh(new RoundedBox(0.074, 0.132, 0.014, 0.012), glossy(COL[i], { roughness: 0.2 })); body.position.y = 0.064; ph.add(body);
-    const sm = new THREE.MeshStandardMaterial({ color: 0xffffff, map: i < ST.length ? tex[i] : null, emissive: 0xffffff, emissiveIntensity: 0.12, roughness: 0.3 });
-    if (i >= ST.length) { sm.color.set(0xffffff); sm.emissive.set(COL[i]); sm.emissiveIntensity = 0.5; }
-    const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 0.112), sm); scr.position.set(0, 0.066, 0.0066); ph.add(scr);
-    const hal = glow(COL[i], 0.2, 0.25); hal.position.set(0, 0.066, 0.016); ph.add(hal);
-    ph.scale.setScalar(0.0001);
-    bars.push({ bar, fill, stripe, bh, i, x }); phones.push({ ph, sm, scr, hal, i, y0: ph.position.y, lift: 0, state: 'idle', shakeT: -9 });
-    if (i < ST.length) for (let r = 0; r < 2; r++) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.0016, 6, 36), new THREE.MeshBasicMaterial({ color: COL[i], transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); ring.rotation.x = Math.PI / 2; g.add(ring); rips.push({ ring, i, r, bx: x, by: bh }); }
+  const S = scene(ctx, meta), g = S.g, T = timers(S), zone = zones(g), gold = brass(), walnut = wood(0x6b3f24, { scale: 2.2 }), cloth = enamel(0x1f2a40, { roughness: 0.75, clearcoat: 0.1 }), linen = enamel(0xfbf8f0, { roughness: 0.6, clearcoat: 0 });
+  lay(S, contact(0.84, 0.28, 0.55), { delay: 0.1 }); const beam = new THREE.Group(), b0 = box(0.690, BASE - 0.002, 0.074, 0.004, walnut), b1 = box(0.680, 0.003, 0.064, 0.001, enamel(0xef8a1c, { roughness: 0.6 })), b2 = box(0.692, 0.0026, 0.0026, 0.0008, gold); b0.position.set(0, BASE / 2, Z); b1.position.set(0, BASE - 0.001, Z); b2.position.set(0, BASE - 0.003, Z + 0.0372); const nm = mesh(new THREE.PlaneGeometry(0.682, 0.030), new THREE.MeshStandardMaterial({ roughness: 0.5, map: picture(2046, 90, (c, w, h) => { c.fillStyle = '#fff6e2'; c.fillRect(0, 0, w, h); WHO.forEach((s, i) => { const x = w / 2 + (X0 + i * DX) / 0.682 * w; c.fillStyle = hx(new THREE.Color(COL[i]).multiplyScalar(0.72)); c.fillRect(x - 92, h - 9, 184, 9); c.fillStyle = '#26221c'; c.font = '900 43px Tajawal, "Reem Kufi", sans-serif'; c.direction = 'rtl'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s, x, h / 2 - 1); }); }) }), 0, 0.0085, Z + 0.0520), nb = box(0.690, 0.034, 0.004, 0.002, gold); nm.rotation.x = nb.rotation.x = -1.02; nb.position.set(0, 0.0066, Z + 0.0510); nm.receiveShadow = true; beam.add(b0, b1, b2, nb, nm); S.part(on(beam), 0, { dur: 0.7, rise: 0.02 });
+  // the scale: two posts and a rod for every quarter
+  const rail = new THREE.Group(); [-1, 1].forEach((s) => { rail.add(lathe([[0, 0], [0.0080, 0], [0.0086, 0.002], [0.0036, 0.006], [0.0030, 0.012], [0.0030, K - 0.002], [0.0052, K + 0.001], [0.0036, K + 0.006], [0.0056, K + 0.011], [0, K + 0.016]], gold, 24)); rail.children[rail.children.length - 1].position.x = s * 0.342; }); [0.25, 0.5, 0.75, 1].forEach((q) => rail.add(mesh(new THREE.CylinderGeometry(0.0013, 0.0013, 0.684, 8).rotateZ(Math.PI / 2), gold, 0, q * K, 0))); rail.position.set(0, BASE, Z - 0.030); S.part(on(rail), 0.2, { rise: 0.05 });
+
+  // ---------------- an arm: sleeve, cuff, hand; the hand closes round a phone
+  const PW = 0.054, PHH = 0.100, sleeve = (h) => { const p = []; for (let i = 0; i <= 14; i++) { const f = i / 14, y = f * h; p.push([0.0252 - 0.0056 * f + 0.0004 * Math.sin(f * 19) * (1 - f * 0.4), y]); } return lathe([[0, 0], ...p, [0.0172, h + 0.0012], [0, h + 0.0012]], cloth, 40); }, finger = (m, a, b, r) => { const d = b.clone().sub(a), q = new THREE.Mesh(new THREE.CapsuleGeometry(r, d.length(), 6, 14), m); q.position.copy(a).add(b).multiplyScalar(0.5); q.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); return q; };
+  const hand = (m) => { const o = new THREE.Group(), wr = lathe([[0, 0], [0.0128, 0], [0.0134, 0.006], [0.0150, 0.014], [0, 0.014]], m, 28), pm = box(0.040, 0.034, 0.018, 0.0085, m); wr.scale.z = 0.80; pm.position.set(0, 0.029, -0.004); o.add(wr, pm); for (let i = 0; i < 4; i++) { const y = 0.024 + i * 0.0100, x = 0.0272; o.add(finger(m, V(x - 0.006, y, -0.008), V(x, y + 0.001, 0.006), 0.0052), finger(m, V(x, y + 0.001, 0.007), V(x - 0.010, y + 0.0018, 0.0132), 0.0048)); } o.add(finger(m, V(-0.018, 0.018, 0.002), V(-0.0262, 0.036, 0.008), 0.0064), finger(m, V(-0.0262, 0.037, 0.0085), V(-0.0170, 0.054, 0.0130), 0.0056)); return o; };
+  const q = (c, w, h, k, mode) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, mode === 'ask' ? hx(new THREE.Color(COL[k]).lerp(new THREE.Color(0xffffff), 0.62)) : mode); c.fillStyle = gr; c.fillRect(0, 0, w, h); if (mode === 'ask') { c.fillStyle = hx(COL[k]); c.beginPath(); c.arc(w / 2, h * 0.47, w * 0.36, 0, TAU); c.fill(); c.fillStyle = '#fff'; c.font = '900 118px Tajawal, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('؟', w / 2, h * 0.49); } else { c.strokeStyle = '#fff'; c.lineWidth = 22; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(w * 0.26, h * 0.50); c.lineTo(w * 0.44, h * 0.62); c.lineTo(w * 0.76, h * 0.36); c.stroke(); } }, apps = (k) => (c, w, h) => { const gr = c.createLinearGradient(0, 0, w, h); gr.addColorStop(0, hx(new THREE.Color(COL[k]).lerp(new THREE.Color(0xffffff), 0.35))); gr.addColorStop(1, hx(COL[k])); c.fillStyle = gr; c.fillRect(0, 0, w, h); for (let i = 0; i < 12; i++) { c.fillStyle = ['#ffffff', '#ffe08a', '#a7e9ff', '#ffc0d4', '#c9f2a8'][(i * 3 + k) % 5]; c.beginPath(); c.roundRect(24 + (i % 3) * 58, 40 + Math.floor(i / 3) * 66, 42, 42, 11); c.fill(); } };
+  const U = H.map((h, i) => {
+    const L = Math.max(0.030, h * K - 0.030), o = new THREE.Group(), m = enamel(SK[(i * 3) % 4], { roughness: 0.5, clearcoat: 0.15 }), x = X0 + i * DX; o.position.set(x, BASE, Z); g.add(o); const arm = new THREE.Group(); o.add(arm); const sl = sleeve(L), cf = lathe([[0, 0], [0.0188, 0], [0.0196, 0.0014], [0.0190, 0.0110], [0.0180, 0.0120], [0, 0.0120]], linen, 40), bt = lathe([[0, 0], [0.0024, 0], [0.0028, 0.0008], [0, 0.0014]], enamel(COL[i], { roughness: 0.2 }), 18), ft = hoop(0.0278, 0.004, 0.003, gold); cf.position.y = L; bt.rotation.x = Math.PI / 2; bt.position.set(0.004, L + 0.006, 0.0192); ft.position.y = 0.002; arm.add(sl, cf, bt); o.add(ft); const hd = hand(m); hd.position.y = L + 0.010; arm.add(hd);
+    const ph = new THREE.Group(); ph.position.set(0, L + 0.010 + 0.072, 0.0068); arm.add(ph); const bd = box(PW, PHH, 0.0076, 0.0075, enamel(COL[i], { roughness: 0.18 })), ed = box(PW + 0.0014, PHH + 0.0014, 0.0030, 0.003, gold), map = picture(220, 340, i < ST.length ? (c, w, hh) => q(c, w, hh, i, 'ask') : apps(i)), sm = new THREE.MeshStandardMaterial({ map, roughness: 0.2, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.25 }), sc = mesh(new THREE.PlaneGeometry(PW - 0.008, PHH - 0.016), sm, 0, 0, 0.0042), hb = lathe([[0, 0], [0.0021, 0], [0, 0.0006]], gold, 14), hal = glow(COL[i], 0.17, 0); hb.rotation.x = Math.PI / 2; hb.position.set(0, -PHH / 2 + 0.0044, 0.0039); hal.position.z = -0.012; hal.renderOrder = 1; ph.add(bd, ed, sc, hb, hal); on(arm);
+    const u = { i, o, arm, ph, sm, map, hal, L, h: L + 0.10, x, st: 'idle', lift: 0, shake: 0, hop: 0 }; if (i < ST.length) ctx.tap(zone(0.068, 0.16, 0.06, V(x, BASE + L + 0.060, Z + 0.004)), () => touch(u)); return u;
   });
 
-  let open = -1, solved = 0;
-  const setOpen = (k) => { phones.forEach((p) => { if (p.state === 'open') p.state = 'idle'; }); if (k >= 0) phones[k].state = 'open'; open = k; };
-  const judge = (k, sayWrong) => {
-    const s = ST[k], p = phones[k];
-    if (sayWrong === s.wrong) {
-      p.state = 'done'; solved++; open = -1;
-      p.sm.map = s.wrong ? tickA : tickG; p.sm.emissive.set(s.wrong ? 0xe0a02f : 0x35c27c); p.sm.emissiveIntensity = 0.3; p.sm.needsUpdate = true;
-      p.hal.material.color.set(0x35c27c); p.hal.material.opacity = 0.55;
-      S.burst(new THREE.Vector3(p.ph.position.x, 0.3, 0.05), 0x35c27c, 28);
-      ctx.sfx.good?.(); ctx.ui.choices([]);
-      ctx.ui.card({ tag: s.wrong ? 'أصبت · خاطئة' : 'أصبت · صحيحة', title: s.wrong ? 'التصحيح' : 'عبارة صحيحة', body: s.wrong ? s.fix : 'هذه العبارة توافق ما يقرره الكتاب.', color: 0x35c27c });
-      ctx.ui.hud(solved >= ST.length ? 'راجعت كل العبارات' : `${['', 'واحدة', 'اثنتان', 'ثلاث', 'أربع', 'خمس'][solved]} من ست`);
-      if (solved >= ST.length) setTimeout(() => ctx.ui.done(), 1800);
-    } else { p.shakeT = S.now; ctx.sfx.bad?.(); ctx.ui.toast('أعد قراءة العبارة بتأنٍّ'); }
-  };
-  ST.forEach((s, k) => {
-    const p = phones[k];
-    S.touch(p.ph, () => {
-      if (p.state === 'done') { ctx.ui.card({ tag: 'تمت مراجعتها', title: s.wrong ? 'التصحيح' : 'عبارة صحيحة', body: s.wrong ? s.fix : s.t, color: 0x35c27c }); return; }
-      setOpen(k); ctx.ui.card({ tag: 'صحيحة أم خاطئة؟', title: 'راجع هذه العبارة', body: s.t, color: COL[k] });
-      ctx.ui.choices([{ label: 'صحيحة', primary: true, onPick: () => judge(k, false) }, { label: 'خاطئة', onPick: () => judge(k, true) }]);
-    }, { color: COL[k], size: 0.3, at: new THREE.Vector3(0, 0.066, 0.016), wake: 3.6 });
-  });
+  let open = -1, solved = 0; const setOpen = (k) => { U.forEach((p) => { if (p.st === 'open') p.st = 'idle'; }); if (k >= 0) U[k].st = 'open'; open = k; };
+  const judge = (k, sayWrong) => { const s = ST[k], p = U[k]; if (sayWrong === s.wrong) { p.st = 'done'; solved++; open = -1; p.hop = 1; p.map.userData.redraw((c, w, h) => q(c, w, h, k, s.wrong ? '#e0a02f' : '#2fa86a')); p.hal.material.color.set(0x35c27c); S.burst(V(p.x, BASE + p.h, Z + 0.03), 0x35c27c, 28, 0.4, 0.028); ctx.sfx.good?.(); ctx.ui.choices([]); ctx.ui.card({ tag: s.wrong ? 'أصبت · خاطئة' : 'أصبت · صحيحة', title: s.wrong ? 'التصحيح' : 'عبارة صحيحة', body: s.wrong ? s.fix : 'هذه العبارة توافق ما يقرره الكتاب.', color: 0x35c27c }); ctx.ui.hud(solved >= ST.length ? 'راجعت كل العبارات' : `${['', 'واحدة', 'اثنتان', 'ثلاث', 'أربع', 'خمس'][solved]} من ست`); if (solved >= ST.length) T.at(1.8, () => { U.forEach((v, i) => T.at(i * 0.07, () => { v.hop = 1; })); ctx.ui.done(); }); } else { p.shake = 1; ctx.sfx.bad?.(); ctx.ui.toast('أعد قراءة العبارة بتأنٍّ'); } };
+  function touch(p) { const k = p.i, s = ST[k]; if (S.now < 2.2) return; if (p.st === 'done') { p.hop = 1; ctx.ui.card({ tag: 'تمت مراجعتها', title: s.wrong ? 'التصحيح' : 'عبارة صحيحة', body: s.wrong ? s.fix : s.t, color: 0x35c27c }); return; } setOpen(k); ctx.sfx.pop?.(); ctx.ui.card({ tag: 'صحيحة أم خاطئة؟', title: 'راجع هذه العبارة', body: s.t, color: COL[k] }); ctx.ui.choices([{ label: 'صحيحة', primary: true, onPick: () => judge(k, false) }, { label: 'خاطئة', onPick: () => judge(k, true) }]); }
   ctx.ui.hud('المس هاتفاً واحكم على عبارته');
 
-  S.loop((t, dt, e) => {
-    pool.material.opacity = 0.5 * ease((t - 0.2) / 1.2) * e;
-    bars.forEach((b, i) => { const k = stag(t, 0.2 + i * 0.16, 0.8, ease) * e; b.bar.scale.y = Math.max(0.0001, b.bh * k); b.fill.scale.y = Math.max(0.0001, (b.bh - 0.012) * k * (0.97 + 0.03 * Math.sin(t * 2.4 + i))); b.fill.material.emissiveIntensity = 0.5 + 0.2 * Math.sin(t * 2 + i); b.stripe.position.set(b.x, b.bh * k + 0.002, 0.02); b.stripe.visible = k > 0.02; });
-    phones.forEach((p, i) => {
-      const k = stag(t, 1.1 + i * 0.14, 0.7, easeBack) * e;
-      p.lift = THREE.MathUtils.damp(p.lift, p.state === 'open' ? 1 : 0, 6, dt);
-      const sh = clamp01(1 - (t - p.shakeT) / 0.5) * Math.sin((t - p.shakeT) * 55) * 0.01;
-      p.ph.scale.setScalar(Math.max(0.0001, k * (1 + p.lift * 0.28)));
-      p.ph.position.y = p.y0 + 0.02 * (1 - clamp01(k)) + p.lift * 0.1 + Math.sin(t * 1.6 + i) * 0.003;
-      p.ph.position.x = bars[i].x + sh; p.ph.rotation.y = p.lift * Math.sin(t * 1.3) * 0.5 + Math.sin(t * 0.8 + i) * 0.06;
-      p.hal.material.opacity = (p.state === 'done' ? 0.55 : 0.3 + 0.12 * Math.sin(t * 2 + i)) * k * (i >= ST.length ? 0.6 : 1);
-      p.sm.emissiveIntensity = i >= ST.length ? 0.5 : (p.state === 'open' ? 0.35 : 0.12 + 0.05 * Math.sin(t * 2.2 + i));
-    });
-    rips.forEach((r) => {
-      const ph = phones[r.i]; const u = ((t * 0.55 + r.r * 0.5 + r.i * 0.13) % 1);
-      r.ring.position.set(r.bx, ph.ph.position.y + 0.13 + u * 0.1, 0.02); r.ring.scale.setScalar(0.5 + u * 1.3);
-      r.ring.material.opacity = (ph.state === 'done' ? 0 : 0.45 * (1 - u)) * clamp01((t - 2.4) / 0.6) * e;
-    });
-  });
+  S.loop((t, dt, e) => { T.run(t); U.forEach((p, i) => { const k = easeBack(clamp01((t - 0.5 - i * 0.11) / 0.75)) * e; p.lift = THREE.MathUtils.damp(p.lift, p.st === 'open' ? 1 : 0, 6, dt); p.shake = Math.max(0, p.shake - dt * 1.8); p.hop = Math.max(0, p.hop - dt * 1.2); const h = Math.sin(p.hop * Math.PI); p.arm.visible = k > 0.01; p.arm.position.y = -(1 - k) * p.h * 0.5; p.arm.scale.set(Math.max(0.0001, Math.min(1, k * 1.4)), Math.max(0.0001, k * (1 + 0.05 * p.lift + 0.05 * h)), Math.max(0.0001, Math.min(1, k * 1.4))); p.arm.rotation.z = Math.sin(t * 1.1 + i * 0.8) * 0.012 + Math.sin(p.shake * 34) * 0.10 * p.shake; p.arm.position.z = 0.020 * p.lift; p.arm.rotation.y = Math.sin(t * 0.8 + i) * 0.05 + p.lift * Math.sin(t * 1.4) * 0.16 + h * 0.5; p.hal.material.opacity = ((p.st === 'done' ? 0.42 : i < ST.length ? 0.22 + 0.10 * Math.sin(t * 2.4 + i) : 0.10) + 0.35 * p.lift) * k; p.sm.emissiveIntensity = p.st === 'open' ? 0.45 : 0.22; }); });
   return { update: S.update };
 }

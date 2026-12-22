@@ -1,12 +1,10 @@
-// p363: the blog as a six-sided jewel cube. Touch it and it tumbles to a new face; or touch one of the six glyph coins around its base to roll that face to you.
-import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow } from '../../kit.js?v=46';
-import { inked } from '../../pencil.js?v=46';
-import { TAU, css, rising, halos, motes, blob, dais, canvasTex, glyph, paintWrap, roundRect, faceMat } from '../lib/b6-kit.js?v=46';
+// p363: the anatomy of blogging. A cabinet cube of enamel and brass floats over its cradle; every side is a niche with its
+// own carved object. Turn it, and one side of the blog after another comes to the front.
+import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, picture, band, toAr, TAU } from '../lib/atelier.js?v=46';
+import { props, prop } from '../lib/props.js?v=46';
+import { hexagon, plinth, zones, timers, on, hoop, peg, TOP } from '../lib/table.js?v=46';
 
 export const meta = { free: true, center: [0.5, 0.56], typeLabel: 'مجسّم تفاعلي', title: 'تشريح التدوين' };
-
 const FACES = [
   { t: 'مدونات الأشخاص', gl: 'person', c: 0x2fae96, body: 'يكتبها أشخاص بصفتهم الشخصية للمتعة فقط، وهي أحد أنواع المدونات الثلاثة.' },
   { t: 'المدونات التحريرية', gl: 'pen', c: 0xe9645f, body: 'يقوم محررون محترفون بكتابتها وتحريرها، فتخضع لمعايير أعلى من المدونات الشخصية.' },
@@ -15,117 +13,42 @@ const FACES = [
   { t: 'حفظ وأرشفة', gl: 'archive', c: 0x7a62d6, body: 'يتيح للمعلم كتابة مواضيع المقرر ومفرداته، وللمتعلمين إضافة تعليقات، مع حفظ المحتويات وأرشفتها وتصنيفها.' },
   { t: 'من أي مكان', gl: 'globe', c: 0x2c9a63, body: 'يمكن استخدام خدمات التدوين من أي مكان تتوافر فيه شبكة الإنترنت، وبعضها عبر رسائل الهاتف المحمول.' },
 ];
-// cube side that faces the viewer for face k -> Euler that brings it to the front (+z)
-const SIDE = [
-  { pos: [0, 0, 1], rot: [0, 0, 0], front: [0, 0, 0] },
-  { pos: [1, 0, 0], rot: [0, Math.PI / 2, 0], front: [0, -Math.PI / 2, 0] },
-  { pos: [-1, 0, 0], rot: [0, -Math.PI / 2, 0], front: [0, Math.PI / 2, 0] },
-  { pos: [0, 1, 0], rot: [-Math.PI / 2, 0, 0], front: [Math.PI / 2, 0, 0] },
-  { pos: [0, 0, -1], rot: [0, Math.PI, 0], front: [0, Math.PI, 0] },
-  { pos: [0, -1, 0], rot: [Math.PI / 2, 0, 0], front: [-Math.PI / 2, 0, 0] },
-];
-const S = 0.31;
+const SIDE = [[[0, 0, 0], [0, 0, 0]], [[0, Math.PI / 2, 0], [0, -Math.PI / 2, 0]], [[0, -Math.PI / 2, 0], [0, Math.PI / 2, 0]], [[-Math.PI / 2, 0, 0], [Math.PI / 2, 0, 0]], [[0, Math.PI, 0], [0, Math.PI, 0]], [[Math.PI / 2, 0, 0], [-Math.PI / 2, 0, 0]]];
+const A = 0.222, HF = A / 2, CY = TOP + 0.224, CZ = -0.040, JX = [0.232, 0.142, 0.047, -0.047, -0.142, -0.232], JZ = [0.082, 0.140, 0.166, 0.166, 0.140, 0.082];
+
+// the sign of each side, cut in white
+function sign(c, k, x, y, s) { c.save(); c.translate(x, y); c.scale(s, s); c.fillStyle = '#fff'; c.strokeStyle = '#fff'; c.lineWidth = 9; c.lineCap = c.lineJoin = 'round'; const P = (f) => { c.beginPath(); f(); c.fill(); };
+  if (k === 'person') { P(() => c.arc(0, -20, 19, 0, TAU)); P(() => { c.moveTo(-34, 40); c.quadraticCurveTo(-34, 6, 0, 6); c.quadraticCurveTo(34, 6, 34, 40); c.closePath(); }); }
+  if (k === 'pen') { c.rotate(0.7); P(() => c.roundRect(-10, -46, 20, 60, 5)); P(() => { c.moveTo(-10, 20); c.lineTo(10, 20); c.lineTo(0, 42); c.closePath(); }); }
+  if (k === 'building') { P(() => { c.moveTo(-42, -14); c.lineTo(0, -42); c.lineTo(42, -14); c.closePath(); }); [-28, -9, 10].forEach((q) => c.fillRect(q, -6, 11, 34)); c.fillRect(28, -6, 11, 34); c.fillRect(-42, 32, 86, 9); }
+  if (k === 'play') { c.beginPath(); c.roundRect(-42, -30, 84, 60, 14); c.stroke(); P(() => { c.moveTo(-12, -16); c.lineTo(-12, 16); c.lineTo(18, 0); c.closePath(); }); }
+  if (k === 'archive') { c.fillRect(-42, -34, 84, 20); P(() => c.roundRect(-36, -8, 72, 44, 5)); c.clearRect(-14, 2, 28, 9); }
+  if (k === 'globe') { c.beginPath(); c.arc(0, 0, 38, 0, TAU); c.moveTo(-38, 0); c.lineTo(38, 0); c.stroke(); c.beginPath(); c.ellipse(0, 0, 17, 38, 0, 0, TAU); c.stroke(); } c.restore(); }
 
 export default function build(ctx) {
-  const g = new THREE.Group(); g.position.copy(P(meta.center[0], meta.center[1])); g.scale.setScalar(1.08); ctx.stage.add(g);
-  const rise = rising(), hal = halos();
-  g.add(blob(0.5, 0.3));
-  const mo = motes(g, 26, { r: 0.4, h: 0.8, color: 0xcfeee6 });
+  const S = scene(ctx, meta), g = S.g, T = timers(S), zone = zones(g), gold = brass(), oak = wood(0x9a6136, { scale: 2.6 }), walnut = wood(0x5e3720, { scale: 3 });
+  lay(S, sunlight(1.05, 0.95, { turn: 0.4, tile: 0.9, k: 0.8 }), { delay: 0.2 }); lay(S, contact(0.84, 0.70, 0.62), { delay: 0.1 }); S.part(hexagon(0.310, 0x2f7fd0, 0x2aa794, { sz: 0.90, z: 0.024 }), 0, { dur: 0.8, rise: 0.04 });
 
-  const dz = dais(0.36, { top: 0xf6f0e2, h: 0.03 }); g.add(dz); rise.add(dz, 0, 0.05, 0.6);
+  // ---------------- the cradle, and the air under the cube
+  const cr = new THREE.Group(); cr.position.set(0, TOP, CZ); S.part(cr, 0.3, { rise: 0.05 }); cr.add(on(lathe([[0, 0], [0.076, 0], [0.080, 0.003], [0.078, 0.010], [0.060, 0.015], [0.052, 0.022], [0.046, 0.026], [0, 0.026]], oak, 72)), on(lathe([[0, 0.026], [0.030, 0.026], [0.032, 0.029], [0.016, 0.034], [0.013, 0.040], [0.030, 0.050], [0.047, 0.066], [0.0455, 0.0675], [0.028, 0.053], [0, 0.047]], gold, 64))); const q0r = hoop(0.0785, 0.003, 0.003, gold); q0r.position.y = 0.0062; cr.add(q0r); const pool = glow(0x9ff0e0, 0.28, 0), back = glow(0xfff0c8, 0.62, 0); pool.position.y = 0.075; pool.renderOrder = 6; back.position.set(0, 0.20, -0.10); back.renderOrder = 1; cr.add(pool, back); const rings = [0, 1].map((i) => { const m = new THREE.Mesh(new THREE.TorusGeometry(0.050, 0.0011, 8, 60).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xbff6ea, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); m.renderOrder = 6; cr.add(m); return m; });
 
-  // ---------- the cube
-  const lift = new THREE.Group(); lift.position.y = 0.36; g.add(lift);
-  const tiltG = new THREE.Group(); tiltG.rotation.x = -0.3; lift.add(tiltG);
-  const cube = new THREE.Group(); tiltG.add(cube);
-  const body = inked(new RoundedBoxGeometry(S, S, S, 5, 0.035), { color: 0x2b3a55 }); cube.add(body);
-  const core = new THREE.Mesh(new RoundedBoxGeometry(S - 0.004, S - 0.004, S - 0.004, 5, 0.034), glossy(0x24324d, { clearcoat: 0.6 })); cube.add(core);
-  const faces = FACES.map((f, k) => {
-    const cv = document.createElement('canvas'); cv.width = cv.height = 512; const gg = cv.getContext('2d');
-    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-    const draw = (lit) => {
-      const c = css(f.c); gg.clearRect(0, 0, 512, 512);
-      const gr = gg.createLinearGradient(0, 0, 0, 512); gr.addColorStop(0, '#fffaf0'); gr.addColorStop(1, '#f3ead8'); gg.fillStyle = gr; roundRect(gg, 0, 0, 512, 512, 60); gg.fill();
-      gg.fillStyle = c; gg.beginPath(); gg.arc(256, 200, 150, 0, TAU); gg.fill();
-      gg.fillStyle = 'rgba(255,255,255,.18)'; gg.beginPath(); gg.arc(206, 150, 90, 0, TAU); gg.fill();
-      glyph(gg, f.gl, 256, 200, 200, '#ffffff', c);
-      gg.fillStyle = c; roundRect(gg, 46, 372, 420, 102, 40); gg.fill();
-      paintWrap(gg, f.t, 256, 424, 390, 62, '#ffffff', 900, 1.2, 1);
-      tex.needsUpdate = true;
-    };
-    draw(false);
-    const pl = new THREE.Mesh(new THREE.PlaneGeometry(S - 0.02, S - 0.02), faceMat(tex));
-    const sd = SIDE[k]; pl.position.set(sd.pos[0] * (S / 2 + 0.0015), sd.pos[1] * (S / 2 + 0.0015), sd.pos[2] * (S / 2 + 0.0015)); pl.rotation.set(...sd.rot); cube.add(pl);
-    return { f, pl };
+  // ---------------- the cube: frame, niches, objects
+  const cube = new THREE.Group(); cube.position.set(0, CY, CZ); g.add(cube); const rod = (x, y, z, ax) => { const m = mesh(new THREE.CylinderGeometry(0.0050, 0.0050, A, 16), gold, x, y, z); if (ax === 0) m.rotation.z = Math.PI / 2; if (ax === 2) m.rotation.x = Math.PI / 2; cube.add(on(m)); }; [-1, 1].forEach((a) => [-1, 1].forEach((b) => { rod(0, a * HF, b * HF, 0); rod(a * HF, 0, b * HF, 1); rod(a * HF, b * HF, 0, 2); [-1, 1].forEach((c) => cube.add(on(mesh(new THREE.SphereGeometry(0.0098, 22, 16), gold, a * HF, b * HF, c * HF)))); })); const core = box(A - 0.074, A - 0.074, A - 0.074, 0.004, walnut); cube.add(core); const D = 0.034;
+  const sides = FACES.map((f, k) => { const o = new THREE.Group(); o.rotation.set(...SIDE[k][0]); cube.add(o); const s = A - 0.012, em = enamel(f.c, { roughness: 0.32 }), dk = enamel(new THREE.Color(f.c).multiplyScalar(0.55).getHex(), { roughness: 0.5 }), bk = mesh(new THREE.PlaneGeometry(s - 0.02, s - 0.02), dk, 0, 0, HF - D); bk.receiveShadow = true; o.add(bk); const shp = new THREE.Shape(), r = s / 2; shp.moveTo(-r, -r); shp.lineTo(r, -r); shp.lineTo(r, r); shp.lineTo(-r, r); shp.closePath(); const hl = new THREE.Path(), w = 0.074, y0 = -0.044, y1 = 0.046; hl.moveTo(-w, y0); hl.lineTo(-w, y1); hl.absarc(0, y1, w, Math.PI, 0, true); hl.lineTo(w, y0); hl.closePath(); shp.holes.push(hl); const fr = new THREE.Mesh(new THREE.ExtrudeGeometry(shp, { depth: D, bevelEnabled: false, curveSegments: 40 }), em); fr.position.z = HF - D - 0.001; o.add(on(fr)); const pts = [V(-w, y0, 0), V(-w, y1, 0)]; for (let i = 1; i < 24; i++) { const a = Math.PI - i / 24 * Math.PI; pts.push(V(Math.cos(a) * w, y1 + Math.sin(a) * w, 0)); } pts.push(V(w, y1, 0), V(w, y0, 0)); const arch = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.02), 90, 0.0024, 8), gold); arch.position.z = HF; o.add(on(arch)); const sh = box(w * 2 + 0.010, 0.005, D + 0.022, 0.002, oak); sh.position.set(0, y0 - 0.001, HF - D / 2 + 0.010); o.add(on(sh)); const pl = box(s - 0.022, 0.036, 0.005, 0.003, gold), tx = mesh(new THREE.PlaneGeometry(s - 0.028, 0.030), new THREE.MeshStandardMaterial({ roughness: 0.45, map: picture(832, 134, (c, W, H) => { c.fillStyle = '#fffaf0'; c.fillRect(0, 0, W, H); c.fillStyle = '#26221c'; c.direction = 'rtl'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '900 92px Tajawal, "Reem Kufi", sans-serif'; c.fillText(f.t, W / 2, H / 2 + 6); }) }), 0, 0, 0.0028); const pg = new THREE.Group(); pg.position.set(0, -0.076, HF + 0.002); pg.add(on(pl), tx); o.add(pg); const lp = glow(0xfff2cf, 0.16, 0); lp.position.set(0, 0.03, HF - 0.012); lp.renderOrder = 4; o.add(lp); const spot = new THREE.Group(); spot.position.set(0, y0 + 0.0016, HF - D / 2 + 0.008); o.add(spot); return { o, spot, lp, k: 0 }; });
+  { const p = peg(0xf6c445, 0xf0c49c, 2.7); sides[0].spot.add(p); } props('abc').then((M) => { [[1, 'quill', 0.98], [2, 'campus', 1.12], [3, 'cine', 0.94], [4, 'cabinet', 0.92], [5, 'globe', 0.92]].forEach(([i, n, k]) => sides[i].spot.add(prop(M, n, {}, { k }))); });
+
+  // ---------------- six enamel seals, one for every side
+  const seals = FACES.map((f, k) => { const o = plinth(f.c, 0.039, 0.016, { glowSize: 0.18 }); o.position.set(JX[k], TOP, JZ[k]); S.part(o, 0.6 + k * 0.08, { rise: 0.04 }); const m = mesh(new THREE.CircleGeometry(0.0295, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ roughness: 0.3, map: picture(192, 192, (c, w) => { c.fillStyle = '#' + f.c.toString(16).padStart(6, '0'); c.fillRect(0, 0, w, w); sign(c, f.gl, w / 2, w / 2, 1.28); }), transparent: false }), 0, o.userData.top + 0.0004, 0); m.receiveShadow = true; o.add(m); ctx.tap(zone(0.086, 0.04, 0.076, V(JX[k], TOP + 0.02, JZ[k])), () => roll(k)); return { o, m, seen: false, hit: 0, y: TOP }; });
+
+  let cur = 0, rolling = false, rt = 0, n = 0, over = false, kick = 0; const a0 = new THREE.Quaternion(), a1 = new THREE.Quaternion(), qs = new THREE.Quaternion(), qb = new THREE.Quaternion(), eu = new THREE.Euler();
+  function roll(k) { if (S.now < 2.6 || rolling) return; a0.copy(qb); eu.set(...SIDE[k][1]); a1.setFromEuler(eu); rolling = true; rt = 0; cur = k; ctx.sfx.whoosh?.(); ctx.sfx.pop?.(); const s = seals[k]; s.hit = 1; if (!s.seen) { s.seen = true; n++; } ctx.ui.card({ tag: ['نوع ١ من ٣', 'نوع ٢ من ٣', 'نوع ٣ من ٣', 'صورة للتدوين', 'ميزة', 'ميزة'][k], title: FACES[k].t, body: FACES[k].body, color: FACES[k].c }); ctx.ui.hud(n < 6 ? `اكتشفت ${['', '١', '٢', '٣', '٤', '٥'][n]} من ٦ وجوه` : 'تدوينٌ بوجوه كثيرة'); if (n === 6 && !over) { over = true; T.at(1.4, () => { S.burst(V(0, CY + 0.05, CZ), 0xffd27a, 54, 0.6, 0.036); ctx.sfx.good?.(); ctx.ui.done(); }); } }
+  ctx.tap(zone(A, A, A, V(0, CY, CZ)), () => { let k = (cur + 1) % 6; for (let i = 1; i <= 6; i++) { const c = (cur + i) % 6; if (!seals[c].seen) { k = c; break; } } roll(k); }); ctx.ui.hud('المس المكعب ليدور');
+
+  S.loop((t, dt, e) => {
+    T.run(t); if (rolling) { rt = Math.min(1, rt + dt / 1.05); qb.slerpQuaternions(a0, a1, easeBack(rt)); if (rt >= 1) { rolling = false; qb.copy(a1); S.burst(V(0, CY - 0.02, CZ + HF), FACES[cur].c, 18, 0.3, 0.024); } } const b = Math.sin(Math.PI * rt) * (rolling ? 1 : 0), k = easeBack(clamp01((t - 0.7) / 0.7)) * e; eu.set(Math.sin(t * 0.7) * 0.05 - 0.06, Math.sin(t * 0.5) * 0.24, 0); qs.setFromEuler(eu); cube.quaternion.copy(qs).multiply(qb); cube.position.y = CY + Math.sin(t * 1.3) * 0.005 + b * 0.030; cube.scale.setScalar(Math.max(0.0001, k * (1 - 0.10 * b)));
+    sides.forEach((s, i) => { s.k = THREE.MathUtils.damp(s.k, i === cur && !rolling ? 1 : 0, 5, dt); s.lp.material.opacity = (0.12 + 0.30 * s.k) * k; s.spot.rotation.y = Math.sin(t * 0.8 + i) * 0.3 * s.k; s.spot.position.z = HF - D / 2 + 0.008 + 0.012 * smooth(s.k); });
+    pool.material.opacity = (0.30 + 0.10 * Math.sin(t * 2.6)) * k; back.material.opacity = (0.16 + (over ? 0.10 : 0)) * k; rings.forEach((r, i) => { const u = (t * 0.45 + i * 0.5) % 1; r.position.y = 0.068 + u * 0.036; r.scale.setScalar(1 - 0.35 * u); r.material.opacity = 0.6 * Math.sin(Math.PI * u) * k; });
+    seals.forEach((s, i) => { s.hit = Math.max(0, s.hit - dt * 1.3); s.o.position.y = s.y + 0.012 * Math.sin(s.hit * Math.PI) + (s.seen ? 0 : Math.max(0, Math.sin(t * 1.8 - i * 0.7)) * 0.002); s.o.userData.glow.material.opacity = ((s.seen ? 0.26 : 0.07 + 0.05 * Math.sin(t * 2.4 + i)) + 0.4 * s.hit) * e; });
   });
-  shadowed(cube); rise.add(lift, 0.5, 0.2, 0.9);
-  const cubeGlow = glow(0xfff0c8, 0.9, 0); cubeGlow.position.y = 0.36; g.add(cubeGlow);
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.05, 0.12, 24), goldMat()); post.position.y = 0.09; g.add(post); shadowed(post); rise.add(post, 0.3, 0.05, 0.6);
-
-  // ---------- coins around the base
-  const orbit = new THREE.Group(); g.add(orbit);
-  const coins = FACES.map((f, k) => {
-    const a = -k * (TAU / 6) + 0.0;
-    const outer = new THREE.Group(); outer.position.set(Math.sin(a) * 0.29, 0.09, Math.cos(a) * 0.29); outer.rotation.y = a; orbit.add(outer);
-    const inner = new THREE.Group(); inner.rotation.x = -0.35; outer.add(inner);
-    const rimm = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.016, 32), goldMat()); rimm.rotation.x = Math.PI / 2; inner.add(rimm);
-    const cv = document.createElement('canvas'); cv.width = cv.height = 192; const gg = cv.getContext('2d');
-    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-    const draw = (lit) => { gg.clearRect(0, 0, 192, 192); gg.fillStyle = lit ? css(f.c) : '#fbf7ec'; gg.beginPath(); gg.arc(96, 96, 94, 0, TAU); gg.fill(); glyph(gg, f.gl, 96, 96, 108, lit ? '#ffffff' : css(f.c), lit ? css(f.c) : '#fbf7ec'); tex.needsUpdate = true; };
-    draw(false);
-    const face = new THREE.Mesh(new THREE.CircleGeometry(0.055, 32), faceMat(tex)); face.position.z = 0.0086; inner.add(face);
-    const face2 = face.clone(); face2.position.z = -0.0086; face2.rotation.y = Math.PI; inner.add(face2);
-    shadowed(inner);
-    const hl = hal.add(inner, f.c, 0.22, [0, 0, 0.02], 9999); hl.on = 0;
-    const o = { k, f, outer, inner, draw, hl, seen: false, bump: 0, ph: k * 1.2 };
-    rise.add(outer, 1.0 + k * 0.12, 0.15, 0.6);
-    ctx.tap(outer, () => roll(k));
-    return o;
-  });
-  ctx.tap(cube, () => { // next unseen face (or simply the next one)
-    let k = (cur + 1) % 6; for (let i = 1; i <= 6; i++) { const c = (cur + i) % 6; if (!coins[c].seen) { k = c; break; } } roll(k);
-  });
-
-  let cur = 0, now = 0, rolling = 0, rollT = 0, seenN = 0, finished = false, kick = 0;
-  const sw = new THREE.Quaternion(), eu2 = new THREE.Euler(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), qa = new THREE.Quaternion(), eu = new THREE.Euler();
-  ctx.ui.hud('المس المكعب ليدور');
-
-  function roll(k) {
-    if (now < 3.4 || rolling) return;
-    q0.copy(cube.quaternion); eu.set(...SIDE[k].front); q1.setFromEuler(eu);
-    rolling = 1; rollT = 0; cur = k; ctx.sfx.whoosh?.(); ctx.sfx.pop?.();
-    const c = coins[k]; c.bump = 1;
-    if (!c.seen) { c.seen = true; seenN++; c.draw(true); c.hl.on = 0.7; }
-    ctx.ui.card({ tag: ['نوع ١ من ٣', 'نوع ٢ من ٣', 'نوع ٣ من ٣', 'صورة للتدوين', 'ميزة', 'ميزة'][k], title: FACES[k].t, body: FACES[k].body, color: FACES[k].c });
-    ctx.ui.hud(seenN < 6 ? `اكتشفت ${['', '١', '٢', '٣', '٤', '٥'][seenN]} من ٦ وجوه` : 'تدوينٌ بوجوه كثيرة');
-    if (seenN === 6 && !finished) { finished = true; setTimeout(() => { ctx.fx.burst(g.position.clone().add(new THREE.Vector3(0, 0.4, 0)), 0xffd27a, 54, 0.6, 0.04); ctx.sfx.good?.(); ctx.ui.done(); }, 1300); }
-  }
-
-  return {
-    update(t, dt, e) {
-      now = t; rise.update(t, e); hal.update(t, e); mo.update(t, dt, e);
-      kick = Math.max(0, kick - dt * 2);
-      if (rolling) {
-        rollT += dt / 0.9; const p = clamp01(rollT);
-        qa.slerpQuaternions(q0, q1, ease(p)); cube.quaternion.copy(qa);
-        lift.position.y = 0.36 + Math.sin(Math.PI * p) * 0.1;
-        const sq = p > 0.88 ? 1 - 0.07 * Math.sin((p - 0.88) / 0.12 * Math.PI) : 1; cube.scale.set(1 + (1 - sq) * 0.6, sq, 1 + (1 - sq) * 0.6);
-        if (p >= 1) { rolling = 0; cube.scale.set(1, 1, 1); ctx.fx.burst(g.position.clone().add(new THREE.Vector3(0, 0.36, 0.1)), FACES[cur].c, 14, 0.25, 0.026); }
-      } else {
-        cube.quaternion.setFromEuler(eu.set(SIDE[cur].front[0], SIDE[cur].front[1], SIDE[cur].front[2]));
-        // idle sway layered on top
-        sw.setFromEuler(eu2.set(0.04 * Math.sin(t * 0.9), 0.1 * Math.sin(t * 0.6), 0));
-        cube.quaternion.premultiply(sw);
-        lift.position.y = 0.36 + 0.012 * Math.sin(t * 1.4);
-      }
-      cubeGlow.material.opacity = stag(t, 0.6, 1) * e * (0.32 + 0.08 * Math.sin(t * 2));
-            orbit.rotation.y += dt * 0.12 * stag(t, 1.4, 1.2);
-      for (const c of coins) {
-        c.bump = Math.max(0, c.bump - dt * 2);
-        c.inner.position.y = 0.012 * Math.sin(t * 1.6 + c.ph) + 0.03 * Math.sin(c.bump * Math.PI);
-        c.inner.scale.setScalar(1 + 0.25 * Math.sin(c.bump * Math.PI));
-        c.hl.on = c.seen ? 0.5 : (stag(t, 3, 1) > 0 ? 0.55 : 0);
-      }
-    },
-  };
+  return { update: S.update };
 }

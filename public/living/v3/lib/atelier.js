@@ -81,7 +81,7 @@ export const gemCube = (s, h, color, o = {}) => gem(RoundedBox(s, h, s, Math.min
 export const gemBlock = (w, d, h, color, { slope = 0, bevel = 0.0035, corner = 0.011, ...o } = {}) => gem(facetBlock(w, d, h, { slope, bevel, corner }), color, blockPlanes(w, d, h, slope, corner), { depth: 0.13, floor: -0.01, ...o });
 
 // A floating line of text that always faces the reader. → sprite (userData.aspect), width in page units.
-export const words = (text, w = 0.16, { border = 0xd4ad55, dark = false, size = 40, title = false, weight = 800 } = {}) => { const s = sprite(text, w, { size, weight, title, width: Math.round(Math.max(420, Math.max(...text.split('\n').map((l) => l.length)) * size * 0.62)), ...(dark ? { bg: 'rgba(31,27,22,.92)', color: '#f3dca2' } : { bg: 'rgba(253,250,243,.97)', border: '#' + new THREE.Color(border).getHexString() }) }); s.renderOrder = 12; s.material.depthTest = false; return s; };
+export const words = (text, w = 0.16, { border = 0xd4ad55, dark = false, size = 40, title = false, weight = 800, px = 420 } = {}) => { const s = sprite(text, w, { size, weight, title, width: Math.round(Math.max(px, Math.max(...text.split('\n').map((l) => l.length)) * size * 0.62)), ...(dark ? { bg: 'rgba(31,27,22,.92)', color: '#f3dca2' } : { bg: 'rgba(253,250,243,.97)', border: '#' + new THREE.Color(border).getHexString() }) }); s.renderOrder = 12; s.material.depthTest = false; return s; };
 
 // A cut stone that hangs from its top: rings of [height, radius]; every facet is flat, and the light really travels between them.
 export function jewel(rings, color, { sides = 8, ...o } = {}) {

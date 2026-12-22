@@ -12,7 +12,7 @@
 | تعارض إصدارات Node | لا تعارض |
 | مدير الحزم | npm (package-lock.json) |
 | TypeScript | 5.5.4 |
-| Vite | 8.2.0 |
+| Vite | 8.3.7 |
 | Tailwind | 3.4.7 |
 
 ## الحجم

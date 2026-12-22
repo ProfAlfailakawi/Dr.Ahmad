@@ -2,13 +2,13 @@
 // with a phone remote, a field-test mode and a few keepsakes (stamps, certificates, photos).
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { environment } from './look.js?v=44';
-import { EXPERIENCES, PAGES, PACKS, toAr } from './experiences.js?v=44';
-import { PAGE_H, FX, sweepBand, ease, easeBack, fontsReady, syncLines } from './kit.js?v=44';
-import { sfx, unlockAudio, isMuted, setMuted } from './sound.js?v=44';
-import { bumpVisit, memory, bridge, isFacing, paperVideo, roomLight, liftOff } from './extras.js?v=44';
-import { captureWorkers, installFast, stopPack } from './fast.js?v=44';
-import { isCode, makeCode, peerName, readCommand, readState } from './remote-link.js?v=44';
+import { environment } from './look.js?v=45';
+import { EXPERIENCES, PAGES, PACKS, toAr } from './experiences.js?v=45';
+import { PAGE_H, FX, sweepBand, ease, easeBack, fontsReady, syncLines } from './kit.js?v=45';
+import { sfx, unlockAudio, isMuted, setMuted } from './sound.js?v=45';
+import { bumpVisit, memory, bridge, isFacing, paperVideo, roomLight, liftOff } from './extras.js?v=45';
+import { captureWorkers, installFast, stopPack } from './fast.js?v=45';
+import { isCode, makeCode, peerName, readCommand, readState } from './remote-link.js?v=45';
 
 const $ = (id) => document.getElementById(id);
 const asset = (path) => new URL(path, import.meta.url).href;
@@ -416,24 +416,45 @@ function leanToEye(c, dt) {
   return c.lean;
 }
 
-// A label is never cut by the edge of the screen or hidden under the hint: the scene stays exactly on its print, only the words slide inwards.
+// A label is never cut by the edge of the screen, hidden under the hint, covered by an object or written over another label:
+// the scene stays exactly on its print, only the words make way.
 const plateV = new THREE.Vector3(), plateS = new THREE.Vector3();
 function keepLabels(c, dt) {
   c.plateAt = (c.plateAt ?? 0) - dt;
+  const el = activeCanvas, W = el?.clientWidth || innerWidth, H = el?.clientHeight || innerHeight;
   if (!c.plates || c.plateAt <= 0) {
-    c.plateAt = 0.8; c.plates = []; c.stage.traverse((o) => { if (o.isSprite && o.userData.plate) { o.frustumCulled = false; c.plates.push(o); } });
-    const h = $('hud').getBoundingClientRect(), H = activeCanvas?.clientHeight || innerHeight; c.plateTop = h.height ? 1 - ((h.bottom + 6) / H) * 2 : 0.86;
+    c.plateAt = 0.8; c.plates = []; c.stage.traverse((o) => { if (o.isSprite && o.userData.plate) { o.frustumCulled = false; if (!o.userData.behind) { o.material.depthTest = false; o.renderOrder = Math.max(o.renderOrder, 12); } c.plates.push(o); } });
+    const h = $('hud').getBoundingClientRect(); c.plateTop = h.height ? 1 - ((h.bottom + 6) / H) * 2 : 0.86;
   }
   if (!c.plates.length) return;
-  c.stage.updateWorldMatrix(true, false); const E = c.camera.projectionMatrix.elements, B = 0.975;
+  c.stage.updateWorldMatrix(true, false); const E = c.camera.projectionMatrix.elements, B = 0.975, L = [];
   const room = (over) => (over <= 0 ? 0 : over * Math.min(1, Math.max(0, (0.72 - over) / 0.22)));   // a label far outside the view is let go, not dragged along the edge
   for (const o of c.plates) {
-    if (!o.visible || o.scale.x < 0.002) continue;
+    let shown = o.visible && o.scale.x >= 0.002 && o.material.opacity > 0.05; for (let q = o.parent; shown && q && q !== c.stage; q = q.parent) if (!q.visible) shown = false;
+    const u = o.userData; if (!shown) { u.px = u.py = 0; continue; }
     o.updateWorldMatrix(true, false); plateS.setFromMatrixScale(o.matrixWorld); plateV.setFromMatrixPosition(o.matrixWorld).applyMatrix4(c.camera.matrixWorldInverse);
     const d = -plateV.z; if (d < 0.02) continue;
-    const kx = E[0] / d, ky = E[5] / d, x = plateV.x * kx - E[8], y = plateV.y * ky - E[9], hw = plateS.x * 0.5 * kx, hh = plateS.y * 0.5 * ky;
+    const kx = E[0] / d, ky = E[5] / d, x = plateV.x * kx - E[8], y = plateV.y * ky - E[9], hw = plateS.x * 0.5 * kx, hh = plateS.y * 0.5 * ky; if (hw < 1e-4 || hh < 1e-4) continue;
     const sx = hw > B ? 0 : room(-(x - hw) - B) - room(x + hw - B), sy = -room(y + hh - c.plateTop);
-    o.center.set(0.5 - sx / (2 * hw), 0.5 - sy / (2 * hh));
+    // in pixels from here on; the pills have a soft margin of their own, so they may touch a little
+    L.push({ o, u, x: (x + sx) * W / 2, y: (y + sy) * H / 2, x0: x * W / 2, y0: y * H / 2, hw: hw * W / 2, hh: hh * H / 2, d, free: hw > B || Math.abs(x) > 1.3 || Math.abs(y) > 1.2 });
+  }
+  const edge = B * W / 2, top = c.plateTop * H / 2;
+  for (const a of L) { a.tx = a.x; a.ty = a.y; }
+  for (let it = 0; it < 8; it++) {
+    let hit = false;
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+      const a = L[i], b = L[j]; if (a.free || b.free) continue;
+      const dx = b.tx - a.tx, dy = b.ty - a.ty, ox = a.hw + b.hw - 3 - Math.abs(dx), oy = (a.hh + b.hh) * 0.94 - Math.abs(dy); if (ox <= 0 || oy <= 0) continue;
+      hit = true; const s = dx >= 0 ? 1 : -1, l = s > 0 ? a : b, r = s > 0 ? b : a, rl = Math.max(0, l.tx - l.hw + edge), rr = Math.max(0, edge - r.tx - r.hw);
+      if (ox < oy * 1.4 && rl + rr >= ox) { const m = Math.min(rl, Math.max(ox / 2, ox - rr)); l.tx -= m; r.tx += ox - m; }
+      else { const v = dy > 0.5 || (Math.abs(dy) <= 0.5 && a.d <= b.d) ? 1 : -1, up = v > 0 ? b : a, dn = v > 0 ? a : b, m = Math.min(oy / 2, Math.max(0, top - up.ty - up.hh)); up.ty += m; dn.ty -= oy - m; }
+    }
+    if (!hit) break;
+  }
+  for (const a of L) {   // the way they make is walked, not jumped
+    const u = a.u; u.px = THREE.MathUtils.damp(u.px || 0, a.tx - a.x, 7, dt); u.py = THREE.MathUtils.damp(u.py || 0, a.ty - a.y, 7, dt);
+    a.o.center.set(0.5 - (a.x + u.px - a.x0) / (2 * a.hw), 0.5 - (a.y + u.py - a.y0) / (2 * a.hh));
   }
 }
 

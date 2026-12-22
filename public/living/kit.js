@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import { detail, brass } from './look.js?v=44';
+import { detail, brass } from './look.js?v=45';
 
 // Page image is 838 x 1024 px; width is 1 unit, so height is:
 export const PAGE_H = 1024 / 838;
@@ -55,8 +55,11 @@ export function textCanvas(text, {
 } = {}) {
   const c = document.createElement('canvas');
   const g = c.getContext('2d');
-  const font = `${weight} ${size}px ${title ? FONT_TITLE : FONT_UI}`;
+  const face = title ? FONT_TITLE : FONT_UI;
+  let font = `${weight} ${size}px ${face}`;
   g.font = font;
+  const widest = Math.max(...String(text).split(/\s+/).map((w) => g.measureText(w).width));   // a single long word gets smaller, it never leaves its card
+  if (widest > width - pad * 2) { size *= (width - pad * 2) / widest; font = `${weight} ${size}px ${face}`; g.font = font; }
   const lines = wrapLines(g, text, width - pad * 2);
   const h = Math.ceil(lines.length * size * lineH + pad * 2);
   c.width = width; c.height = h;

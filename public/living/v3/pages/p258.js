@@ -1,10 +1,10 @@
 // p258: the striped world of the page in relief, and three years of spending as three stacks of turned discs, true to scale. Touch a stack and the part
 // that was added that year lifts off, flies to its tray at the front and leaves its place in glass; a wave runs over the map and lights as much of the
 // world as that year's figure is of the last one.
-import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, words, setSpr, many, band, picture, TAU } from '../lib/atelier.js?v=50';
-import { props, prop } from '../lib/props.js?v=50';
-import { slab, on, zones } from '../lib/table.js?v=50';
-import { lightTube } from '../../kit.js?v=50';
+import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, words, setSpr, many, band, picture, TAU } from '../lib/atelier.js?v=51';
+import { props, prop } from '../lib/props.js?v=51';
+import { slab, on, zones } from '../lib/table.js?v=51';
+import { lightTube } from '../../kit.js?v=51';
 
 export const meta = { free: true, center: [0.5, 0.58], typeLabel: 'قراءة الأرقام', title: 'نموّ الإنفاق على التعليم الإلكتروني' };
 const YEARS = [
@@ -12,7 +12,7 @@ const YEARS = [
   { y: '2014', v: 56.2, inc: 20.6, c: 0x8fcb14, x: 0, label: '2014 · 56.2', pod: '+20.6', body: 'ارتفع الإنفاق نحو 20.6 مليار دولار بين 2011 و2014، أي على مدى ثلاث سنوات.', title: 'نموّ ثلاث سنوات' },
   { y: '2015', v: 112.3, inc: 56.1, c: 0x2fb9c4, x: -0.198, label: '2015 · 112.3', pod: '+56.1', body: 'ارتفع نحو 56 مليار دولار في سنة واحدة؛ أي أن الرقم تضاعف تقريباً في عام واحد.', title: 'نموّ سنة واحدة' },
 ];
-const TOP = 0.024, K = 0.0030, DH = 0.0084, R = 0.046, BZ = [-0.158, -0.166, -0.158], FZ = [0.158, 0.166, 0.158], FOOT = 0.026;
+const TOP = 0.024, K = 0.0025, DH = 0.0084, R = 0.046, BZ = [-0.158, -0.166, -0.158], FZ = [0.158, 0.166, 0.158], FOOT = 0.026;
 // land on the printed map, row by row
 const LAND = '13-23|12-14,16-23,29-29|13-14,18-23,41-44|8-10,13-15,18-22,39-46,48-49|2-14,16-16,19-22,30-32,35-55|1-12,15-16,19-20,29-54|2-3,5-12,15-16,28-29,31-51,53-53|6-12,15-16,28-28,30-47,51-51|7-17,27-48|7-16,26-47|8-15,26-27,30-31,34-34,36-47|8-14,31-44|9-14,25-28,33-45|10-11,24-33,35-45|11-11,25-35,38-44|12-12,24-34,38-39,42-42|25-33,39-39,43-43|15-17,25-33|15-19,28-33,44-45|14-20,28-32,48-48|15-20,28-32|15-19,28-32,46-47|16-19,28-32,34-34,45-49|16-18,29-31,45-49|16-18,30-31,45-46,48-50|15-17,49-49|16-16|15-15|16-16|'.split('|').flatMap((r, j) => r.split(',').filter(Boolean).flatMap((q) => { const [a, b] = q.split('-').map(Number); return Array.from({ length: b - a + 1 }, (_, i) => [a + i, j]); }));
 

@@ -1,17 +1,17 @@
 // p299: the orange hexagon of the page and the city that grows on a tablet. It starts as white porcelain; twelve gifts of the virtual classroom are sorted,
 // what saves money becomes a coin in the glass jar, what lifts a limit becomes one more learner round the globe, and each one gives the city back a colour.
-import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, words, setSpr, picture, many, band, toAr, TAU } from '../lib/atelier.js?v=50';
-import { props, prop } from '../lib/props.js?v=50';
-import { zones, on, hoop } from '../lib/table.js?v=50';
-import { draw as ink } from '../lib/icons.js?v=50';
-import { plate } from '../lib/hexa.js?v=50';
+import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, words, setSpr, picture, many, band, toAr, TAU } from '../lib/atelier.js?v=51';
+import { props, prop } from '../lib/props.js?v=51';
+import { zones, on, hoop } from '../lib/table.js?v=51';
+import { draw as ink } from '../lib/icons.js?v=51';
+import { plate } from '../lib/hexa.js?v=51';
 
 export const meta = { free: true, center: [0.5, 0.4], typeLabel: 'لعبة فرز', title: 'صنّف مزايا الفصول الافتراضية' };
 const ITEMS = [
   ['طلاب من أماكن مختلفة', 1], ['بلا قاعات دراسية', 0], ['دراسة في أوقات مختلفة', 1], ['بلا مواصلات', 0], ['بلا ساحات مدرسية', 0], ['بلا قيود عمرية', 1],
   ['تجهيزات أقل بكثير', 0], ['تعليم مستمر للأفراد', 1], ['بلا أدوات مكلفة', 0], ['صفّ يتسع للكثيرين', 1], ['بلا أعباء إدارية', 0], ['الأمثل للمتباعدين', 1],
 ];
-const ORANGE = 0xf7871b, TEAL = 0x2fb5a8, TOP = 0.024, JX = -0.166, GX = 0.166, JZ = 0.112, BIG = 1.02, CARD = V(0, TOP + 0.262, -0.150), CW = 0.306, CH = 0.126, FOLK = [0xe0453c, 0x2f8fd6, 0xf2b630, 0x4aa84f, 0x8d5fd3, 0xef7a2a];
+const ORANGE = 0xf7871b, TEAL = 0x2fb5a8, TOP = 0.024, JX = -0.166, GX = 0.166, JZ = 0.112, BIG = 1.02, CARD = V(0, TOP + 0.248, -0.150), CW = 0.306, CH = 0.126, FOLK = [0xe0453c, 0x2f8fd6, 0xf2b630, 0x4aa84f, 0x8d5fd3, 0xef7a2a];
 
 export default function build(ctx) {
   const S = scene(ctx, meta), g = S.g, zone = zones(g), gold = brass(), oak = wood(0x9a6136, { scale: 2.6 });

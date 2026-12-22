@@ -1,11 +1,11 @@
 // p401: three ways to teach thinking, set in the round frame of the page. A mind alone under glass; a lamp whose light goes through every school subject;
 // two halves that lock together. Each situation flies to its trend, the trend sends a wheel of its colour into the open head, and the head starts to think.
-import { THREE, scene, V, brass, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, words, setSpr, picture, TAU } from '../lib/atelier.js?v=50';
-import { props, prop } from '../lib/props.js?v=50';
-import { models, image, painted } from '../lib/model.js?v=50';
-import { bulb, light } from '../lib/bulb.js?v=50';
-import { shuffle } from '../lib/b7-kit.js?v=50';
-import { round, plinth, lane, zones, timers, on, hoop, TOP } from '../lib/table.js?v=50';
+import { THREE, scene, V, brass, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, words, setSpr, picture, TAU } from '../lib/atelier.js?v=51';
+import { props, prop } from '../lib/props.js?v=51';
+import { models, image, painted } from '../lib/model.js?v=51';
+import { bulb, light } from '../lib/bulb.js?v=51';
+import { shuffle } from '../lib/b7-kit.js?v=51';
+import { round, plinth, lane, zones, timers, on, hoop, TOP } from '../lib/table.js?v=51';
 
 const file = models('minds.bin.gz'), ao = image('minds.webp', { srgb: false }), ready = Promise.all([file, ao.ready]).then(([M]) => M); ready.catch(() => {});
 export const prepare = () => ready;

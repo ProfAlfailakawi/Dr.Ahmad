@@ -1,98 +1,42 @@
-import * as THREE from 'three';
-import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow } from '../../kit.js?v=47';
-import { animator, shadowBlob, V, TAU } from '../lib/a1-kit.js?v=47';
+// p86: the explosion of knowledge. A brass-bound rocket throws a storm of pages, letters and figures into the air; three
+// remedies wait at its foot, and each one calls a third of the storm down into an orbit that keeps its order.
+import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, words, setSpr, many, TAU } from '../lib/atelier.js?v=47';
+import { props, prop } from '../lib/props.js?v=47';
+import { hexagon, plinth, zones, timers, on, hoop, TOP } from '../lib/table.js?v=47';
 
 export const meta = { free: true, center: [0.5, 0.75], typeLabel: 'مجسّم تفاعلي' };
-
-const GOLD = 0xe3b23c, TEAL = 0x2fb6a8, CORAL = 0xf0702a, BLUE = 0x4a90e2, N = 190;
+const GOLD = 0xe3b23c, TEAL = 0x2fb6a8, CORAL = 0xf0702a, BLUE = 0x4a90e2, N = 168;
 const GATES = [
-  { k: 'defs', t: 'تعريفات جديدة', col: BLUE, pos: V(-0.27, 0.36, 0.1), r: 0.11, title: 'تعريفات وتصنيفات جديدة', body: 'استحداث تعريفات وتصنيفات جديدة للمعرفة وما وراء المعرفة.' },
-  { k: 'media', t: 'الوسائل', col: CORAL, pos: V(0.27, 0.4, 0.1), r: 0.11, title: 'وسائل التكنولوجيا', body: 'الاستعانة بالتلفزيون والفيديو والدوائر التلفزيونية والحاسب الآلي والإنترنت.' },
-  { k: 'res', t: 'البحث العلمي', col: TEAL, pos: V(0.0, 0.56, -0.3), r: 0.14, title: 'البحث العلمي', body: 'طريق ثالث لمواجهة الانفجار المعرفي.' },
+  { k: 'defs', t: 'تعريفات جديدة', col: BLUE, title: 'تعريفات وتصنيفات جديدة', body: 'استحداث تعريفات وتصنيفات جديدة للمعرفة وما وراء المعرفة.' },
+  { k: 'media', t: 'الوسائل', col: CORAL, title: 'وسائل التكنولوجيا', body: 'الاستعانة بالتلفزيون والفيديو والدوائر التلفزيونية والحاسب الآلي والإنترنت.' },
+  { k: 'res', t: 'البحث العلمي', col: TEAL, title: 'البحث العلمي', body: 'طريق ثالث لمواجهة الانفجار المعرفي.' },
 ];
+const CZ = -0.056, RY = TOP + 0.066, AX = [0.196, -0.196, 0], AZ = [0.092, 0.092, 0.148], TL = [['cabinet', 0.74], ['screen', 0.80], ['scope', 0.86]], OR = [[0.150, RY + 0.060, 0.22], [0.128, RY + 0.128, -0.20], [0.104, RY + 0.196, 0.16]];
 
 export default function build(ctx) {
-  const g = new THREE.Group(); g.position.copy(P(meta.center[0], meta.center[1])); ctx.stage.add(g);
-  const A = animator(ctx, g, 0.88);
-  const sh = shadowBlob(0.7, 0.55, 0.32); g.add(sh);
+  const S = scene(ctx, meta), g = S.g, T = timers(S), zone = zones(g), gold = brass(), oak = wood(0x9a6136, { scale: 2.6 }), red = enamel(0xd8512f, { roughness: 0.22 }), ivory = enamel(0xfaf3e2, { roughness: 0.24 });
+  lay(S, sunlight(1.05, 0.95, { turn: 0.4, tile: 0.9, k: 0.8 }), { delay: 0.2 }); lay(S, contact(0.84, 0.72, 0.62), { delay: 0.1 }); S.part(hexagon(0.312, 0xd9a441, 0x8a6a2c, { sz: 0.90, z: 0.022 }), 0, { dur: 0.8, rise: 0.04 });
 
-  // a chunky rocket on a three-legged stand
-  const stand = new THREE.Group();
-  [90, 210, 330].forEach((d) => { const a = d * Math.PI / 180, l = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.012, 0.16, 10), goldMat()); l.position.set(Math.cos(a) * 0.075, 0.075, Math.sin(a) * 0.075); l.rotation.z = -Math.cos(a) * 0.38; l.rotation.x = Math.sin(a) * 0.38; stand.add(l); });
-  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.01, 10, 36), goldMat()); collar.rotation.x = Math.PI / 2; collar.position.y = 0.15; stand.add(collar); shadowed(stand);
-  A.add(stand, { at: 0.05, dur: 0.6, rise: 0.15 });
-  const rocket = new THREE.Group(); rocket.position.y = 0.16;
-  const rp = [[0.001, 0], [0.05, 0.012], [0.078, 0.07], [0.082, 0.17], [0.07, 0.28], [0.042, 0.37], [0.001, 0.42]].map(([x, y]) => new THREE.Vector2(x, y));
-  const hull = new THREE.Mesh(new THREE.LatheGeometry(rp, 40), glossy(0xfff6e6, { roughness: 0.18 })); hull.position.y = 0.05;
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.047, 24, 16, 0, TAU, 0, Math.PI * 0.62), glossy(CORAL)); nose.position.y = 0.43; nose.scale.y = 1.7;
-  const band = new THREE.Mesh(new THREE.TorusGeometry(0.081, 0.007, 10, 40), goldMat()); band.rotation.x = Math.PI / 2; band.position.y = 0.17;
-  const band2 = band.clone(); band2.position.y = 0.3; band2.scale.setScalar(0.88);
-  const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.055, 0.05, 20, 1, true), goldMat()); bell.position.y = 0.035;
-  rocket.add(hull, nose, band, band2, bell);
-  [0.23].forEach((y) => { const w = new THREE.Mesh(new THREE.SphereGeometry(0.024, 18, 12), glossy(0x4aa8ff)); w.position.set(0, y, 0.074); w.scale.z = 0.5; const wr = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.005, 8, 24), goldMat()); wr.position.set(0, y, 0.077); rocket.add(w, wr); });
-  for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.12, 0.07), glossy(CORAL)); const a = i / 4 * TAU + Math.PI / 4; f.position.set(Math.cos(a) * 0.1, 0.11, Math.sin(a) * 0.1); f.rotation.y = -a; f.rotation.z = Math.cos(a) * 0.0; f.rotation.x = 0; rocket.add(f); }
-  const flame = glow(0xffb040, 0.28, 0.0); flame.position.y = -0.02; rocket.add(flame);
-  shadowed(rocket); rocket.userData.keepY = false; A.add(rocket, { at: 0.2, dur: 0.8, rise: 0.2 }); A.hint(rocket, GOLD, 0.11, 0.0);
-  const shock = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.0, 64), new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0, side: THREE.DoubleSide, toneMapped: false, depthWrite: false })); shock.rotation.x = -Math.PI / 2; shock.position.y = 0.004; g.add(shock);
+  // ---------------- the pad and the rocket
+  const pad = new THREE.Group(); pad.position.set(0, TOP, CZ); S.part(pad, 0.3, { rise: 0.05 }); const pr = hoop(0.0895, 0.003, 0.003, gold), pit = glow(0xffa040, 0.24, 0); pr.position.y = 0.007; pit.position.y = 0.03; pit.renderOrder = 3; pad.add(on(lathe([[0, 0], [0.087, 0], [0.091, 0.003], [0.089, 0.010], [0.074, 0.014], [0.070, 0.019], [0.034, 0.019], [0.030, 0.012], [0, 0.012]], oak, 80)), pr, pit); for (let i = 0; i < 3; i++) { const a = i / 3 * TAU + 0.52, m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(Math.cos(a) * 0.062, 0.016, Math.sin(a) * 0.062), V(Math.cos(a) * 0.060, 0.045, Math.sin(a) * 0.060), V(Math.cos(a) * 0.044, 0.068, Math.sin(a) * 0.044)]), 24, 0.0028, 10), gold); pad.add(on(m)); }
+  const rk = new THREE.Group(); g.add(rk); const prof = new THREE.SplineCurve([[0.0215, 0], [0.0330, 0.030], [0.0385, 0.075], [0.0360, 0.125], [0.0260, 0.168], [0.0120, 0.200]].map(([a, b]) => new THREE.Vector2(a, b))).getPoints(50), hull = new THREE.Mesh(new THREE.LatheGeometry(prof, 72), ivory), cone = lathe([[0.0265, 0.166], [0.0215, 0.181], [0.0130, 0.198], [0.0050, 0.213], [0, 0.219]], red, 60), tip = mesh(new THREE.SphereGeometry(0.0042, 18, 14), gold, 0, 0.2205, 0), noz = lathe([[0.0120, -0.018], [0.0205, -0.020], [0.0215, -0.018], [0.0175, 0], [0.0215, 0.003], [0, 0.003]], gold, 48), bands = [[0.0305, 0.024], [0.0391, 0.080], [0.0278, 0.1645]].map(([r, y]) => { const b = hoop(r, 0.003, 0.0040, gold); b.position.y = y; return b; }); hull.material.side = THREE.DoubleSide; rk.add(on(hull), on(cone), on(tip), on(noz), ...bands); const wd = new THREE.Group(), wg = mesh(new THREE.SphereGeometry(0.0140, 30, 20), new THREE.MeshPhysicalMaterial({ color: 0x5fb8ea, emissive: 0x2a86c8, emissiveIntensity: 0.4, roughness: 0.05, clearcoat: 1 }), 0, 0, 0), wr = new THREE.Mesh(new THREE.TorusGeometry(0.0145, 0.0030, 14, 44), gold); wg.scale.z = 0.40; wd.add(on(wr), wg); wd.position.set(0, 0.108, 0.0372); wd.rotation.x = -0.06; rk.add(wd); const fs = new THREE.Shape(); fs.moveTo(0, 0.070); fs.bezierCurveTo(0.018, 0.058, 0.034, 0.030, 0.036, -0.022); fs.bezierCurveTo(0.028, -0.006, 0.014, 0.004, 0, 0.006); fs.closePath(); const fg = new THREE.ExtrudeGeometry(fs, { depth: 0.0050, bevelEnabled: true, bevelSize: 0.0018, bevelThickness: 0.0016, bevelSegments: 4, curveSegments: 20 }); fg.translate(0.026, 0, -0.0025); for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(fg, red); m.rotation.y = i / 4 * TAU + Math.PI / 4; rk.add(on(m)); } const fire = [[0xfff2c0, 0.050], [0xffa030, 0.085], [0xff5a20, 0.120]].map(([c, s]) => { const f = glow(c, s, 0); f.position.y = -0.028; f.renderOrder = 4; rk.add(f); return f; }), shock = new THREE.Mesh(new THREE.TorusGeometry(0.10, 0.0022, 8, 90).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); shock.position.set(0, RY + 0.05, CZ); shock.renderOrder = 6; g.add(shock);
 
-  // three big glass hoops that tame the sparks
-  const hoops = GATES.map((d, i) => {
-    const gt = new THREE.Group(); gt.position.copy(d.pos); gt.rotation.y = Math.atan2(d.pos.x, d.pos.z) * 0.55;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(d.r, 0.014, 16, 56), glossy(d.col));
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(d.r, 40), new THREE.MeshBasicMaterial({ color: d.col, transparent: true, opacity: 0.1, side: THREE.DoubleSide, toneMapped: false, depthWrite: false }));
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.01, d.pos.y - 0.02, 10), goldMat()); stem.position.y = -d.pos.y / 2 + 0.01 - d.r * 0.0;
-    gt.add(ring, disc, stem); shadowed(gt);
-    A.add(gt, { at: 0.5 + i * 0.2, dur: 0.7, rise: 0.12 }); A.hint(gt, d.col, d.r + 0.03, 0.0, [0, 0, 0]);
-    A.tag(d.t, 0, d.col, d.pos.clone().add(V(0, d.r + 0.07, 0)), { at: 1.3 + i * 0.1 });
-    return { ...d, gt, disc, on: false, onAt: -9, ex: V(Math.cos(gt.rotation.y), 0, -Math.sin(gt.rotation.y)) };
+  // ---------------- the storm: pages, books and cubes of knowledge, all in one drawing call each
+  const GE = [new THREE.BoxGeometry(0.0125, 0.0165, 0.0016), box(0.0100, 0.0135, 0.0042, 0.0010, null).geometry, box(0.0088, 0.0088, 0.0088, 0.0016, null).geometry], PC = [[0xfffaf0, 0xf4e9cf, 0xe4eef6], [0xc8402c, 0x2c7f8c, 0x3f5fa8, 0x5fa03c, 0x8a4fa0], [0xf2b630, 0x38b0e0, 0xf07a3a, 0x52b56a]], bits = GE.map((q, i) => { const m = many(q, enamel(0xffffff, { roughness: 0.38 }), N / 3); m.castShadow = true; m.frustumCulled = false; g.add(m); for (let j = 0; j < N / 3; j++) m.setColorAt(j, new THREE.Color(PC[i][j % PC[i].length])); return m; }); let sd = 11; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647), Q = Array.from({ length: N }, (_, i) => { const a = rnd() * TAU, u = rnd(), r = 0.075 + 0.155 * Math.sqrt(rnd()); return { m: bits[i % 3], j: Math.floor(i / 3), w: Math.floor(i / 3) % 3, ph: rnd() * TAU, a, r, y: RY + 0.015 + 0.265 * u, sp: 0.25 + 0.5 * rnd(), ax: V(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize(), slot: 0, k: 0 }; }); const cnt = [0, 0, 0]; Q.forEach((q) => { q.slot = cnt[q.w]++; }); const lines = OR.map(([r, y, tl], i) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0014, 8, 120).rotateX(Math.PI / 2), brass()); m.position.set(0, y, CZ); m.rotation.z = tl; m.scale.setScalar(0.0001); m.castShadow = true; g.add(m); return m; });
+
+  // ---------------- three remedies
+  const gates = GATES.map((d, i) => { const o = plinth(d.col, 0.056, 0.026, { glowSize: 0.28 }); o.position.set(AX[i], TOP, AZ[i]); S.part(o, 0.6 + i * 0.12, { rise: 0.05 }); const h = new THREE.Group(); h.position.y = o.userData.top; o.add(h); const w = 0.172, tag = words(d.t, w, { border: d.col, size: 88, px: 620 }); tag.position.set(AX[i], TOP + 0.004, AZ[i] + 0.074); g.add(tag); const s = { d, i, o, h, tag, w, on: false, t0: 0, hop: 0 }; ctx.tap(zone(0.170, 0.13, 0.13, V(AX[i], TOP + 0.050, AZ[i] + 0.020)), () => { if (S.now < 2.2) return; ctx.sfx.pop?.(); s.hop = 1; if (!s.on) { s.on = true; s.t0 = S.now; n++; ctx.sfx.whoosh?.(); S.burst(V(AX[i], TOP + 0.09, AZ[i]), d.col, 26, 0.4, 0.026); } ctx.ui.card({ tag: 'مواجهة', title: d.title, body: d.body, color: d.col }); ctx.ui.hud(n < 3 ? `روّضت ${['٠', '١', '٢'][n]} من ٣ طرق` : 'تحوّل الانفجار إلى نظام'); if (n === 3 && !over) { over = true; T.at(2.4, () => { S.burst(V(0, RY + 0.22, CZ), 0xffd27a, 54, 0.6, 0.034); ctx.sfx.good?.(); ctx.ui.card({ tag: 'النتيجة', title: 'اختصار الوقت والجهد', body: 'زيادة المخزون التعليمي وإدراك العلاقات بين المواضيع المختلفة.', color: GOLD }); ctx.ui.done(); }); } }); return s; });
+  props('abc').then((M) => gates.forEach((s, i) => s.h.add(prop(M, TL[i][0], {}, { k: TL[i][1] }))));
+
+  let bang = 1.3, n = 0, over = false; ctx.tap(zone(0.10, 0.27, 0.08, V(0, RY + 0.10, CZ)), () => { if (S.now < 2) return; bang = S.now + 0.25; ctx.sfx.whoosh?.(); ctx.ui.card({ tag: 'المشكلة', title: 'الانفجار المعرفي', body: 'نمو مضاعف في المعلومات نتيجة التقدم العلمي وظهور علوم جديدة.', color: GOLD }); }); ctx.ui.hud('المس الصاروخ ثم الحلقات');
+  const M4 = new THREE.Matrix4(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), p0 = V(), p1 = V(), sc = V(), eu = new THREE.Euler(), O = V(0, RY + 0.17, CZ);
+
+  S.loop((t, dt, e) => {
+    T.run(t); const b = t - bang, k = easeBack(clamp01((t - 0.55) / 0.7)) * e, lift = b > 0 && b < 1.1 ? Math.sin(b / 1.1 * Math.PI) * 0.026 : 0, shake = b > -0.4 && b < 0.9 ? 1 : 0; rk.position.set(Math.sin(t * 70) * 0.0010 * shake, RY + lift + Math.sin(t * 1.2) * 0.0016, CZ); rk.scale.setScalar(Math.max(0.0001, k)); rk.rotation.y = t * 0.16; const fk = b > -0.4 && b < 1.6 ? 1 : 0.10; fire.forEach((f, i) => { f.material.opacity = THREE.MathUtils.damp(f.material.opacity, fk * (0.9 - i * 0.2) * (0.85 + 0.15 * Math.sin(t * 31 + i)) * e, 9, dt); }); pit.material.opacity = (0.10 + 0.5 * (fk > 0.5 ? 1 : 0)) * e; const u = clamp01(b / 1.1); shock.material.opacity = b > 0 && b < 1.1 ? (1 - u) * 0.7 * e : 0; shock.scale.setScalar(0.3 + smooth(u) * 2.0);
+    const out = b < 0 ? 1 - 0.5 * smooth(clamp01((b + 0.35) / 0.35)) : 0.5 + 0.5 * easeBack(clamp01(b / 0.9)), born = clamp01((t - 1.3) / 0.9);
+    Q.forEach((q) => { const s = gates[q.w], T0 = s.on ? smooth(clamp01((t - s.t0 - q.slot * 0.012) / 1.5)) : 0, a = q.a + t * 0.10 * q.sp, r = q.r * out * born, y = O.y + (q.y - O.y) * out * born; p0.set(Math.cos(a) * r, y + Math.sin(t * 1.1 * q.sp + q.ph) * 0.010, CZ + Math.sin(a) * r * 0.72); q0.setFromAxisAngle(q.ax, t * (0.5 + q.sp) + q.ph); if (T0 > 0) { const [R, Y, tl] = OR[q.w], z = q.slot / cnt[q.w] * TAU + t * 0.22 * (q.w % 2 ? -1 : 1), cx = Math.cos(z) * R; p1.set(cx * Math.cos(tl), Y + cx * Math.sin(tl) + 0.0015, CZ + Math.sin(z) * R); eu.set(0, -z + Math.PI / 2, tl * Math.cos(z)); q1.setFromEuler(eu); p0.lerp(p1, T0); p0.y += Math.sin(Math.PI * T0) * 0.035; q0.slerp(q1, T0); } const v = Math.max(0.0001, born * e * (1 - 0.08 * T0)); sc.setScalar(v); M4.compose(p0, q0, sc); q.m.setMatrixAt(q.j, M4); }); bits.forEach((m) => { m.instanceMatrix.needsUpdate = true; });
+    lines.forEach((m, i) => { const s = gates[i], z = s.on ? easeBack(clamp01((t - s.t0 - 0.3) / 0.9)) * e : 0; m.visible = z > 0.01; m.scale.setScalar(Math.max(0.0001, z)); });
+    gates.forEach((s, i) => { s.hop = Math.max(0, s.hop - dt * 1.1); const h = Math.sin(s.hop * Math.PI); s.h.position.y = s.o.userData.top + 0.016 * h; s.h.rotation.y = Math.sin(t * 0.7 + i * 1.6) * 0.28 + smooth(1 - s.hop) * (s.hop > 0 ? TAU : 0); s.o.userData.glow.material.opacity = ((s.on ? 0.26 : 0.09 + 0.06 * Math.sin(t * 2.4 + i)) + 0.3 * h) * e; s.o.userData.pad.material.emissiveIntensity = s.on ? 0.45 : 0.08; const q = easeBack(clamp01((t - 1.5 - i * 0.12) / 0.45)) * e; s.tag.visible = q > 0.02; setSpr(s.tag, s.w, Math.max(0.001, q)); });
   });
-
-  // the sparks: one point cloud steered by maths (no allocation per frame)
-  const geo = new THREE.BufferGeometry(); const pos = new Float32Array(N * 3), col = new Float32Array(N * 3);
-  const S = [], c = new THREE.Color();
-  for (let i = 0; i < N; i++) {
-    const gI = i % 3, a = Math.random() * TAU, b = Math.acos(2 * Math.random() - 1);
-    S.push({ gI, dir: V(Math.sin(b) * Math.cos(a), Math.abs(Math.cos(b)) * 0.8 + 0.2, Math.sin(b) * Math.sin(a)), r: 0.25 + Math.random() * 0.3, ph: Math.random() * TAU, sp: 0.4 + Math.random() * 0.8, ring: Math.random() * TAU, rr: 0.5 + Math.random() * 0.6 });
-    c.setHex([BLUE, CORAL, TEAL][gI]); c.lerp(new THREE.Color(0xfff0c0), Math.random() * 0.45); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
-  }
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.034, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false, sizeAttenuation: true }));
-  pts.frustumCulled = false; g.add(pts);
-
-  let bangAt = 1.1, n = 0; const seen = new Set();
-  const NOSE = V(0, 0.68, 0);
-  const finish = () => { ctx.ui.card({ tag: 'النتيجة', title: 'اختصار الوقت والجهد', body: 'زيادة المخزون التعليمي وإدراك العلاقات بين المواضيع المختلفة.', color: GOLD }); ctx.ui.done(); };
-  A.touch(rocket, () => { bangAt = A.now + 0.25; ctx.ui.card({ tag: 'المشكلة', title: 'الانفجار المعرفي', body: 'نمو مضاعف في المعلومات نتيجة التقدم العلمي وظهور علوم جديدة.', color: GOLD }); }, { color: GOLD });
-  hoops.forEach((d) => A.touch(d.gt, () => {
-    if (!d.on) { d.on = true; d.onAt = A.now; n++; }
-    ctx.ui.card({ tag: 'مواجهة', title: d.title, body: d.body, color: d.col });
-    ctx.ui.hud(n < 3 ? `روّضت ${['٠', '١', '٢'][n]} من ٣ طرق` : 'تحوّل الانفجار إلى نظام');
-    if (n === 3 && !seen.has('f')) { seen.add('f'); setTimeout(finish, 2200); }
-  }, { color: d.col }));
-  ctx.ui.hud('المس الصاروخ ثم الحلقات');
-
-  return {
-    update(t, dt, e) {
-      A.update(t, dt, e); sh.material.opacity = 0.32 * e;
-      const bt = t - bangAt;
-      rocket.position.y = 0.16 + (bt > -1.0 && bt < 0 ? Math.sin(bt * 45) * 0.002 : 0) + (bt > 0 && bt < 0.5 ? Math.sin(bt / 0.5 * Math.PI) * 0.03 : 0);
-      flame.material.opacity = bt > -1.0 && bt < 1.4 ? 0.9 : 0; flame.scale.setScalar(0.22 + Math.sin(t * 40) * 0.03);
-      const sk = clamp01(bt / 1.6); shock.material.opacity = bt > 0 && bt < 1.6 ? (1 - sk) * 0.6 : 0; shock.scale.setScalar(0.05 + ease(sk) * 0.45);
-      for (let i = 0; i < N; i++) {
-        const s = S[i], o = i * 3;
-        if (bt < 0 || t < 1.1) { pos[o] = 0; pos[o + 1] = -5; pos[o + 2] = 0; continue; }
-        const k = clamp01(bt / 1.6), r = ease(k) * s.r;
-        let x = NOSE.x + s.dir.x * r + Math.sin(t * s.sp + s.ph) * 0.03 * k, y = NOSE.y + (s.dir.y - 0.35) * r + Math.cos(t * s.sp * 1.3 + s.ph) * 0.03 * k, z = NOSE.z + s.dir.z * r * 0.8 + Math.sin(t * s.sp * 0.8 + s.ph * 2) * 0.03 * k;
-        const d = hoops[s.gI];
-        if (d.on) {
-          const m = ease(clamp01((t - d.onAt) / 1.5)), a = t * 1.3 + s.ring, rr = d.r * (0.55 + s.rr * 0.5);
-          const tx = d.pos.x + d.ex.x * Math.cos(a) * rr, ty = d.pos.y + Math.sin(a) * rr, tz = d.pos.z + d.ex.z * Math.cos(a) * rr;
-          x += (tx - x) * m; y += (ty - y) * m; z += (tz - z) * m;
-        }
-        pos[o] = x; pos[o + 1] = y; pos[o + 2] = z;
-      }
-      geo.attributes.position.needsUpdate = true;
-      hoops.forEach((d) => { d.disc.material.opacity = THREE.MathUtils.damp(d.disc.material.opacity, d.on ? 0.3 + Math.sin(t * 3) * 0.06 : 0.1, 4, dt); });
-    },
-  };
+  return { update: S.update };
 }

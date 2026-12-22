@@ -1,99 +1,47 @@
-// p117 — the iceberg of communication, cut by a pane of sea: a bright tip (words 7%), a cyan middle (voice 38%), a big warm base (body 55%); four skills at its feet.
-import * as THREE from 'three';
-import { P, ease, easeBack, clamp01, stag, glow } from '../../kit.js?v=47';
-import { rb, lathe, std, lit, gloss, glass, brass, add, grp, hit, Seq, Pulse, touch, chip, blob, at, TAU, INK, GOLD } from '../lib/a2.js?v=47';
+// p117: what is never said. An iceberg stands in a glass tank: the words are the tip in the air, the voice is under the water,
+// and the body holds everything up. In front, the four skills of whoever sends and whoever receives.
+import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, words, setSpr, toAr, TAU } from '../lib/atelier.js?v=47';
+import { props, prop } from '../lib/props.js?v=47';
+import { round, plinth, zones, timers, on, hoop, mike, TOP } from '../lib/table.js?v=47';
 
 export const meta = { free: true, center: [0.5, 0.68], typeLabel: 'مجسّم تفاعلي' };
-
-function crystal(r, sx, sy, sz, seed, amp = 1) {
-  const geo = new THREE.IcosahedronGeometry(r, 2), p = geo.attributes.position, v = new THREE.Vector3();
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i);
-    const n = Math.sin(v.x * 21.1 + seed) * Math.cos(v.y * 17.7 + seed * 1.3) + Math.sin(v.z * 25.3 - seed * 0.7) * 0.7 + Math.abs(Math.sin(v.y * 29 + seed)) * 0.55;
-    v.multiplyScalar(1 + amp * 0.4 * n); v.x *= sx; v.y *= sy; v.z *= sz; p.setXYZ(i, v.x, v.y, v.z);
-  }
-  geo.computeVertexNormals(); return geo;
-}
+const CZ = -0.066, TB = TOP + 0.022, TR = 0.124, TH = 0.176, SEA = TB + 0.150;
+const TIERS = [
+  { k: 'body', p: '٥٥٪', c: 0xef8f2a, ice: 0xff9238, r0: 0.074, r1: 0.104, r2: 0.082, h: 0.070, y: TB + 0.006, title: 'تعبيرات الجسم ٥٥٪', body: 'وجد مهرابيان أن ٩٣٪ من الاتصال غير ملفوظ، وتعبيرات الجسم تمثل ٥٥٪ منه.' },
+  { k: 'voice', p: '٣٨٪', c: 0x1f9aa6, ice: 0x35c3dc, r0: 0.078, r1: 0.072, r2: 0.050, h: 0.064, y: TB + 0.080, title: 'نبرة الصوت ٣٨٪', body: 'إذا لم يكن الصوت واضحاً عُدّ عامل تشويش.' },
+  { k: 'words', p: '٧٪', c: 0x5a6fd6, ice: 0xf4fbff, r0: 0.047, r1: 0.036, r2: 0.006, h: 0.082, y: TB + 0.148, title: 'الكلمات ٧٪ فقط', body: 'المستقبل يستمع ويعبّر أكثر من الكلام.' },
+];
+const SKILLS = [
+  { k: 'speak', n: 'mic', kk: 0.80, t: 'التحدث', c: 0xe0602f, title: 'مهارة التحدث', body: 'أن يقدر المرسل على الكلام، ويدرك التوقيت المناسب للكلام والصمت.' },
+  { k: 'write', n: 'quill', kk: 0.80, t: 'الكتابة', c: 0x3b6fd0, title: 'مهارة الكتابة', body: 'إذا لم يتقن المرسل الكتابة اكتفى بكتابة ما يريد إرساله.' },
+  { k: 'read', n: 'book', kk: 0.80, t: 'القراءة', c: 0x8a9a1f, title: 'مهارة القراءة', body: 'تتوافر في المستقبل من أجل الفهم الصحيح للرسالة المرسلة.' },
+  { k: 'listen', n: 'phones', kk: 0.80, t: 'الاستماع', c: 0xb5489a, title: 'مهارة الاستماع', body: 'إذا كانت الأداة محادثات شفهية وجب أن تتوافر هذه المهارة في المستقبل.' },
+];
+const SX = [0.222, 0.076, -0.076, -0.222], SZ = [0.098, 0.146, 0.146, 0.098];
+// a crag: rings of a cylinder pushed about by their own angle, so the seam always closes
+function crag(r0, r1, r2, h, seed) { const N = 10, M = 5, P = [], hash = (i, j) => { const s = Math.sin((i % N) * 12.9898 + j * 78.233 + seed * 37.719) * 43758.5453; return s - Math.floor(s); }, at = (i, j) => { const f = j / M, r = (f < 0.45 ? r0 + (r1 - r0) * smooth(f / 0.45) : r1 + (r2 - r1) * smooth((f - 0.45) / 0.55)) * (0.86 + 0.26 * hash(i, j)), a = (i + 0.5 * (j % 2) + 0.35 * (hash(i, j + 9) - 0.5)) / N * TAU; return [Math.cos(a) * r, h * f + (j > 0 && j < M ? (hash(i, j + 3) - 0.5) * h * 0.12 : j === M ? (hash(i, 40) - 0.3) * h * 0.10 : 0), Math.sin(a) * r]; }, tri = (a, b, c) => P.push(...a, ...b, ...c); for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const a = at(i, j), b = at(i + 1, j), c = at(i, j + 1), d = at(i + 1, j + 1); if (j % 2) { tri(a, d, b); tri(a, c, d); } else { tri(a, c, b); tri(b, c, d); } } const T = [0, h * 1.04, 0], B = [0, 0, 0]; for (let i = 0; i < N; i++) { tri(at(i, M), T, at(i + 1, M)); tri(at(i, 0), at(i + 1, 0), B); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); return g; }
 
 export default function build(ctx) {
-  const g = new THREE.Group(); g.position.copy(P(meta.center[0], meta.center[1])); ctx.stage.add(g); g.scale.setScalar(0.9);
-  const seq = new Seq(), pulse = new Pulse(), seen = new Set();
-  const found = (k) => { seen.add(k); if (seen.size >= 7) ctx.ui.done(); else ctx.ui.hud(`${seen.size} من ٧`); };
-  const Y0 = 0.0, SEA = 0.3, CZ = -0.06;
-  blob(g, 0.8, 0.5, 0.32, 0, CZ);
+  const S = scene(ctx, meta), g = S.g, T = timers(S), zone = zones(g), gold = brass(), walnut = wood(0x6b3f24, { scale: 2.6 });
+  lay(S, sunlight(1.05, 0.95, { turn: 0.4, tile: 0.9, k: 0.8 }), { delay: 0.2 }); lay(S, contact(0.86, 0.72, 0.62), { delay: 0.1 }); S.part(round(0.312, 0x8fc9b0, { sz: 0.84, z: 0.018 }), 0, { dur: 0.8, rise: 0.04 });
 
-  // ---- the sea: a glowing pane cut through the iceberg, with a bright waterline ring
-  const sea = grp(g, 0, SEA, CZ);
-  const seaTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); const gr = x.createRadialGradient(128, 128, 20, 128, 128, 128); gr.addColorStop(0, 'rgba(120,205,245,.28)'); gr.addColorStop(0.7, 'rgba(60,160,225,.5)'); gr.addColorStop(1, 'rgba(30,120,205,.65)'); x.fillStyle = gr; x.beginPath(); x.arc(128, 128, 126, 0, TAU); x.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
-  const pane = add(sea, new THREE.CircleGeometry(0.4, 64), new THREE.MeshBasicMaterial({ map: seaTex, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }), 0, 0, 0); pane.rotation.x = -Math.PI / 2; pane.scale.y = 0.72; pane.renderOrder = 3;
-  const edge = add(sea, new THREE.TorusGeometry(0.4, 0.004, 8, 96), new THREE.MeshBasicMaterial({ color: 0xc6efff, toneMapped: false }), 0, 0, 0); edge.rotation.x = Math.PI / 2; edge.scale.y = 0.72;
-  const wl = add(sea, new THREE.TorusGeometry(0.2, 0.0035, 8, 64), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false }), 0, 0.001, 0); wl.rotation.x = Math.PI / 2; wl.scale.y = 0.8;
-  const rips = [0, 1, 2].map(() => { const m = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }); const r = add(sea, new THREE.TorusGeometry(0.2, 0.002, 6, 64), m, 0, 0.0015, 0); r.rotation.x = Math.PI / 2; return { r, m }; });
-  seq.add(sea, 0.1, 0.8, { rise: 0 });
-  // a thin gold stem that holds the pane (so it reads as a model)
-  const rod = add(g, new THREE.CylinderGeometry(0.004, 0.004, SEA, 8), brass(), 0.36, SEA / 2, CZ + 0.1); seq.add(rod, 0.1, 0.5, { rise: 0 });
+  // ---------------- the tank
+  const tk = new THREE.Group(); tk.position.set(0, 0, CZ); S.part(tk, 0.25, { rise: 0.05 }); const ft = lathe([[0, TOP], [TR + 0.012, TOP], [TR + 0.016, TOP + 0.003], [TR + 0.014, TOP + 0.013], [TR + 0.006, TB - 0.003], [TR + 0.004, TB], [0, TB]], walnut, 110), r0 = hoop(TR + 0.0140, 0.003, 0.003, gold), r1 = hoop(TR + 0.0010, 0.0052, 0.0050, gold), r2 = hoop(TR + 0.0010, 0.0046, 0.0044, gold); r0.position.y = TOP + 0.009; r1.position.y = TB + 0.002; r2.position.y = TB + TH; tk.add(on(ft), r0, r1, r2); const gm = (o) => new THREE.MeshPhysicalMaterial({ color: 0xeafaff, transparent: true, roughness: 0.02, clearcoat: 1, envMapIntensity: 1.8, depthWrite: false, ...o }), wall = new THREE.CylinderGeometry(TR, TR, TH, 90, 1, true), w1 = new THREE.Mesh(wall, gm({ opacity: 0.16, side: THREE.BackSide })), w2 = new THREE.Mesh(wall, gm({ opacity: 0.10 })); w1.position.y = w2.position.y = TB + TH / 2; w1.renderOrder = 1; w2.renderOrder = 9; tk.add(w1, w2);
+  const wh = SEA - TB, wm = (o, s) => new THREE.MeshBasicMaterial({ color: 0x3aa6dc, transparent: true, opacity: o, depthWrite: false, side: s }), wb = new THREE.Mesh(new THREE.CylinderGeometry(TR - 0.003, TR - 0.003, wh, 90, 1, true), wm(0.30, THREE.BackSide)), wf = new THREE.Mesh(wb.geometry, wm(0.10, THREE.FrontSide)); wb.position.y = wf.position.y = TB + wh / 2; wb.renderOrder = 1; wf.renderOrder = 6; const sea = new THREE.Mesh(new THREE.CircleGeometry(TR - 0.003, 96).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, uniforms: { uT: { value: 0 }, uR: { value: 0 }, uE: { value: 0 } }, vertexShader: 'varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec2 vP; uniform float uT, uR, uE; void main(){ float r = length(vP), a = 0.0; vec2 p = vP * 62.0; for (int i = 0; i < 4; i++) { float f = float(i); p += vec2(sin(p.y * 0.9 + uT * (0.7 + f * 0.2)), cos(p.x * 0.8 - uT * (0.6 + f * 0.17))) * 0.7; a += 0.25 / (0.35 + 5.0 * abs(sin(p.x * 0.5) + cos(p.y * 0.5))); } float w = exp(-pow((r - uR * 0.12) / 0.007, 2.0)) * step(0.001, uR) * (1.0 - uR), s = exp(-pow((r - 0.050) / 0.0045, 2.0)); vec3 c = mix(vec3(0.24, 0.66, 0.90), vec3(0.93, 1.0, 1.0), clamp(a * 0.55 + w + s * 0.8, 0.0, 1.0)); gl_FragColor = vec4(c, clamp(0.36 + a * 0.30 + w * 0.6 + s * 0.45, 0.0, 0.95) * uE); }' })); sea.position.y = SEA; sea.renderOrder = 7; tk.add(wb, wf, sea);
 
-  const ice = (col, em, op = 0.97) => new THREE.MeshPhysicalMaterial({ color: col, emissive: col, emissiveIntensity: em, roughness: 0.15, clearcoat: 1, flatShading: true, transparent: true, opacity: op });
-  const tiers = [
-    { k: 'body', col: 0xff9d5c, geo: crystal(0.25, 1.0, 0.5, 0.8, 1.2, 1.0), y: 0.115, delay: 0.3, h: 0.18 },
-    { k: 'voice', col: 0x4cd2e6, geo: crystal(0.2, 1.0, 0.5, 0.8, 4.1, 1.0), y: 0.225, delay: 0.65, h: 0.12 },
-    { k: 'words', col: 0xf6fcff, geo: crystal(0.1, 0.85, 1.55, 0.8, 7.7, 1.2), y: 0.405, delay: 1.0, h: 0.16 },
-  ].map((o) => { const m = add(g, o.geo, ice(o.col, 0.25), 0, o.y, CZ, true); o.mesh = m; o.hold = grp(g, 0, 0, 0); o.hold.add(m); seq.add(o.hold, o.delay, 0.8, { rise: 0.2 }); hit(o.hold, o.k === 'words' ? 0.12 : 0.2, 0, o.y, CZ); o.pop = -1; return o; });
-  const motes = Array.from({ length: 14 }, (_, i) => { const s = glow(0xffffff, 0.016, 0.85); g.add(s); s.userData.ph = i * 0.9; return s; });
-  let rip = -1;
-  const cards = {
-    body: { title: 'تعبيرات الجسم ٥٥٪', body: 'وجد مهرابيان أن ٩٣٪ من الاتصال غير ملفوظ، وتعبيرات الجسم تمثل ٥٥٪ منه.', color: 0xef8f2a },
-    voice: { title: 'نبرة الصوت ٣٨٪', body: 'إذا لم يكن الصوت واضحاً عُدّ عامل تشويش.', color: 0x1f9aa6 },
-    words: { title: 'الكلمات ٧٪ فقط', body: 'المستقبل يستمع ويعبّر أكثر من الكلام.', color: 0x5a6fd6 },
-  };
-  tiers.forEach((o) => touch(ctx, o.hold, () => { o.pop = 0; rip = 0; ctx.ui.card({ tag: 'مهرابيان', ...cards[o.k] }); found(o.k); }, o.col));
-  [['٥٥٪', 0.1, 0xef8f2a], ['٣٨٪', 0.24, 0x1f9aa6], ['٧٪', 0.46, 0x5a6fd6]].forEach(([t, y, col], i) => {
-    const c = chip(t, 0, col, { k: 1.3 }); c.position.set(0.31, y, CZ + 0.05); g.add(c); seq.add(c, 1.5 + i * 0.15, 0.5);
+  // ---------------- the ice
+  const ice = TIERS.map((d, i) => { const o = new THREE.Group(), m = new THREE.MeshPhysicalMaterial({ color: d.ice, emissive: d.ice, emissiveIntensity: 0.26, roughness: 0.20, clearcoat: 1, clearcoatRoughness: 0.06, flatShading: true, envMapIntensity: 0.8 }), q = new THREE.Mesh(crag(d.r0, d.r1, d.r2, d.h, i * 3 + 2), m), gl = glow(d.c, 0.22, 0); q.castShadow = q.receiveShadow = true; q.scale.z = 0.88; gl.position.y = d.h / 2; gl.renderOrder = 8; o.add(q, gl); o.position.set(0, d.y, CZ); S.part(o, 0.45 + i * 0.22, { rise: 0.08 }); const w = 0.098, tag = words(d.p, w, { border: d.c, size: 100, px: 360 }); tag.position.set(0.196, d.y + d.h * 0.42, CZ + 0.030); g.add(tag); const s = { d, i, o, m, gl, tag, w, y: d.y, pop: 0, seen: false }; const hit = () => { if (S.now < 2) return; s.pop = 1; s.seen = true; rip = 0.001; ctx.sfx.pop?.(); S.burst(V(0, d.y + d.h * 0.6, CZ + d.r1), d.c, 22, 0.32, 0.024); ctx.ui.card({ tag: 'مهرابيان', title: d.title, body: d.body, color: d.c }); found(d.k); }; ctx.tap(zone(i === 2 ? 0.10 : 0.21, d.h * 0.96, 0.17, V(0, d.y + d.h / 2, CZ)), hit); ctx.tap(zone(0.11, 0.055, 0.03, V(0.196, d.y + d.h * 0.42, CZ + 0.030)), hit); return s; }); const bub = Array.from({ length: 12 }, (_, i) => { const m = mesh(new THREE.SphereGeometry(0.0022 + (i % 3) * 0.0008, 12, 9), gm({ opacity: 0.55, color: 0xffffff })); m.renderOrder = 5; tk.add(m); return m; });
+
+  // ---------------- the four skills
+  const sk = SKILLS.map((d, i) => { const o = plinth(d.c, 0.050, 0.024, { glowSize: 0.25 }); o.position.set(SX[i], TOP, SZ[i]); S.part(o, 0.8 + i * 0.1, { rise: 0.05 }); const h = new THREE.Group(); h.position.y = o.userData.top; o.add(h); const w = 0.130, tag = words(d.t, w, { border: d.c, size: 90, px: 480 }); tag.position.set(SX[i], TOP + 0.004, SZ[i] + 0.066); g.add(tag); const s = { d, i, o, h, tag, w, hop: 0, seen: false }; ctx.tap(zone(0.136, 0.12, 0.115, V(SX[i], TOP + 0.048, SZ[i] + 0.018)), () => { if (S.now < 2) return; s.hop = 1; s.seen = true; ctx.sfx.pop?.(); S.burst(V(SX[i], TOP + 0.085, SZ[i]), d.c, 18, 0.3, 0.022); ctx.ui.card({ tag: 'مهارات الاتصال', title: d.title, body: d.body, color: d.c }); found(d.k); }); return s; }); props('ab').then((M) => sk.forEach((s) => s.h.add(s.d.n === 'mic' ? mike() : prop(M, s.d.n, {}, { k: s.d.kk }))));
+
+  const got = new Set(); let rip = 0, over = false; function found(k) { got.add(k); if (got.size >= 7) { if (!over) { over = true; T.at(1.2, () => { rip = 0.001; ctx.sfx.good?.(); S.burst(V(0, SEA + 0.09, CZ), 0xffd27a, 54, 0.55, 0.034); ctx.ui.done(); }); } } else ctx.ui.hud(`${toAr(got.size)} من ٧`); } ctx.ui.hud('المس قمة الجبل الجليدي');
+
+  S.loop((t, dt, e) => {
+    T.run(t); if (rip > 0) { rip += dt * 0.8; if (rip >= 1) rip = 0; } sea.material.uniforms.uT.value = t; sea.material.uniforms.uR.value = rip; sea.material.uniforms.uE.value = clamp01((t - 0.7) * 1.4) * e; const bob = Math.sin(t * 1.1) * 0.0018;
+    ice.forEach((s) => { s.pop = Math.max(0, s.pop - dt * 1.1); const h = Math.sin(s.pop * Math.PI); if (t > 1.9) { s.o.position.y = s.y + bob + 0.005 * h * (s.i + 1); s.o.rotation.y = Math.sin(t * 0.3) * 0.16; s.o.scale.setScalar(1 + 0.045 * h); } s.m.emissiveIntensity = 0.24 + (s.seen ? 0.12 : 0.05 * (1 + Math.sin(t * 2.2 + s.i))) + 0.35 * h; s.gl.material.opacity = ((s.seen ? 0.10 : 0.03) + 0.35 * h) * e; const q = easeBack(clamp01((t - 1.5 - s.i * 0.12) / 0.45)) * e; s.tag.visible = q > 0.02; setSpr(s.tag, s.w, Math.max(0.001, q * (1 + 0.10 * h))); });
+    bub.forEach((m, i) => { const u = (t * (0.10 + (i % 4) * 0.025) + i * 0.083) % 1, a = i * 2.4; m.position.set(Math.cos(a) * (0.098 + 0.004 * Math.sin(t * 2 + i)), TB + 0.006 + u * (wh - 0.010), Math.sin(a) * 0.098); m.scale.setScalar(Math.max(0.0001, Math.sin(Math.PI * Math.min(1, u * 1.05)) * e)); });
+    sk.forEach((s, i) => { s.hop = Math.max(0, s.hop - dt * 1.1); const h = Math.sin(s.hop * Math.PI); s.h.position.y = s.o.userData.top + 0.016 * h; s.h.rotation.y = Math.sin(t * 0.7 + i * 1.6) * 0.28 + smooth(1 - s.hop) * (s.hop > 0 ? TAU : 0); s.o.userData.glow.material.opacity = ((s.seen ? 0.22 : 0.08 + 0.06 * Math.sin(t * 2.4 + i)) + 0.3 * h) * e; s.o.userData.pad.material.emissiveIntensity = s.seen ? 0.42 : 0.08; const q = easeBack(clamp01((t - 1.6 - i * 0.10) / 0.45)) * e; s.tag.visible = q > 0.02; setSpr(s.tag, s.w, Math.max(0.001, q)); });
   });
-
-  // ---- four skills at the iceberg's feet
-  const skills = [];
-  const stand = (x, col) => {
-    const s = grp(g, x, Y0, 0.3); s.scale.setScalar(1.55);
-    add(s, new THREE.CylinderGeometry(0.046, 0.05, 0.018, 28), std(0xf3ecdc, { roughness: 0.5 }), 0, 0.009, 0, true);
-    const t = add(s, new THREE.TorusGeometry(0.047, 0.003, 6, 40), brass(), 0, 0.018, 0); t.rotation.x = Math.PI / 2;
-    const top = grp(s, 0, 0.018, 0); hit(s, 0.06, 0, 0.04, 0); pulse.add(s, col, 0.15, 0, 0.04, 0, { op: 0.45 });
-    return [s, top];
-  };
-  { const [s, t] = stand(0.285, 0xe0602f); const m = grp(t, 0, 0.03, 0); m.rotation.z = -0.5;
-    add(m, new THREE.CylinderGeometry(0.036, 0.012, 0.06, 24, 1, true), gloss(0xe0602f, { side: THREE.DoubleSide }), 0.02, 0, 0, true).rotation.z = -Math.PI / 2;
-    add(m, new THREE.CylinderGeometry(0.014, 0.014, 0.03, 16), gloss(0x2b2620), -0.034, 0, 0).rotation.z = Math.PI / 2;
-    add(m, new THREE.TorusGeometry(0.036, 0.003, 6, 28), brass(), 0.05, 0, 0).rotation.y = Math.PI / 2;
-    skills.push({ s, k: 'speak', col: 0xe0602f, title: 'مهارة التحدث', body: 'أن يقدر المرسل على الكلام، ويدرك التوقيت المناسب للكلام والصمت.' }); }
-  { const [s, t] = stand(0.095, 0x3b6fd0); const pen = grp(t, 0, 0.034, 0); pen.rotation.z = 0.7;
-    add(pen, new THREE.CylinderGeometry(0.006, 0.006, 0.07, 12), gloss(0x3b6fd0), 0, 0, 0, true);
-    add(pen, new THREE.ConeGeometry(0.006, 0.02, 12), brass(), 0, -0.045, 0).rotation.x = Math.PI;
-    add(pen, new THREE.SphereGeometry(0.0065, 10, 8), brass(), 0, 0.036, 0);
-    add(t, rb(0.05, 0.004, 0.036, 0.002, 2), std(0xfbf6ea), 0, 0.003, 0.0);
-    skills.push({ s, k: 'write', col: 0x3b6fd0, title: 'مهارة الكتابة', body: 'إذا لم يتقن المرسل الكتابة اكتفى بكتابة ما يريد إرساله.' }); }
-  { const [s, t] = stand(-0.095, 0x8a9a1f);
-    [-1, 1].forEach((d) => { const pg = grp(t, d * 0.017, 0.012, 0); pg.rotation.z = -d * 0.22; add(pg, rb(0.034, 0.005, 0.048, 0.002, 2), std(0xfbf6ea), 0, 0, 0, true); add(pg, rb(0.036, 0.003, 0.05, 0.002, 2), std(0x8a9a1f), 0, -0.004, 0); });
-    skills.push({ s, k: 'read', col: 0x8a9a1f, title: 'مهارة القراءة', body: 'تتوافر في المستقبل من أجل الفهم الصحيح للرسالة المرسلة.' }); }
-  { const [s, t] = stand(-0.285, 0xb5489a); const h = grp(t, 0, 0.034, 0);
-    add(h, new THREE.TorusGeometry(0.03, 0.004, 8, 32, Math.PI), gloss(0xb5489a), 0, 0, 0, true);
-    [-1, 1].forEach((d) => add(h, new THREE.CylinderGeometry(0.012, 0.012, 0.01, 20), gloss(0x2b2620), d * 0.03, -0.004, 0, true).rotation.z = Math.PI / 2);
-    skills.push({ s, k: 'listen', col: 0xb5489a, title: 'مهارة الاستماع', body: 'إذا كانت الأداة محادثات شفهية وجب أن تتوافر هذه المهارة في المستقبل.' }); }
-  skills.forEach((o, i) => { seq.add(o.s, 0.8 + i * 0.18, 0.7); touch(ctx, o.s, () => { ctx.ui.card({ tag: 'مهارات الاتصال', title: o.title, body: o.body, color: o.col }); found(o.k); }, o.col); });
-
-  ctx.ui.hud('المس قمة الجبل الجليدي');
-  return {
-    update(t, dt, e) {
-      seq.update(t, e); pulse.update(t, e);
-      wl.material.opacity = 0.55 + 0.25 * Math.sin(t * 2);
-      tiers.forEach((o, i) => {
-        if (o.pop >= 0) { o.pop += dt; if (o.pop > 1.1) o.pop = -1; }
-        const k = o.pop >= 0 ? Math.sin(clamp01(o.pop / 1.1) * Math.PI) : 0;
-        o.mesh.material.emissiveIntensity = 0.25 + 0.6 * k + 0.05 * Math.sin(t * 1.6 + i);
-        o.mesh.position.y = o.y + Math.sin(t * 0.9 + i * 1.4) * 0.004; o.mesh.rotation.y = Math.sin(t * 0.35 + i) * 0.12;
-      });
-      rips.forEach((q, i) => { const base = ((t * 0.22 + i / 3) % 1), k = rip >= 0 ? clamp01((rip - i * 0.22) / 1.3) : base; q.r.scale.set(0.6 + k * 1.9, (0.6 + k * 1.9) * 0.72, 1); q.m.opacity = e * (rip >= 0 ? 0.7 : 0.28) * (1 - k); });
-      if (rip >= 0) { rip += dt; if (rip > 1.9) rip = -1; }
-      motes.forEach((m, i) => { const a = t * 0.3 + m.userData.ph; m.position.set(Math.cos(a) * (0.16 + (i % 3) * 0.06), 0.34 + ((t * 0.05 + i * 0.07) % 0.18), CZ + Math.sin(a) * 0.1); m.material.opacity = 0.6 * e * (0.5 + 0.5 * Math.sin(t * 2 + i)); });
-    },
-  };
+  return { update: S.update };
 }

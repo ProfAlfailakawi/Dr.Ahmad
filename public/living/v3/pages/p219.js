@@ -1,12 +1,10 @@
-// p219 — «احترموا عقولنا»: grey "minds" hover over an open bin; tap one to catch it before it falls, it turns gold on its own pedestal; the bin lid closes when none is left.
-import * as THREE from 'three';
-import { P, ease, easeBack, clamp01, stag, glow } from '../../kit.js?v=47';
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { clay } from '../../look.js?v=47';
-import { rb, lathe, std, gloss, brass, add, grp, hit, Seq, Pulse, touch, chip, blob, at, TAU, INK, GOLD } from '../lib/a2.js?v=47';
+// p219: respect our minds. The printed drawing throws minds into a bin. Here five grey minds hang over the open bin; each
+// one that is caught lands under its own glass, turns to colour and stays, and when none is left the lid closes.
+import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, words, setSpr, spring, TAU } from '../lib/atelier.js?v=47';
+import { props, prop } from '../lib/props.js?v=47';
+import { round, plinth, zones, timers, on, hoop, TOP } from '../lib/table.js?v=47';
 
 export const meta = { free: true, center: [0.5, 0.62], typeLabel: 'مجسّم تفاعلي' };
-
 const CARDS = [
   { title: 'عقلٌ في السلّة', body: 'الرسم يُلقي العقول في سلة المهملات: هكذا يبدو تجاهل العقل.' },
   { title: 'ليس حجراً', body: 'العقل ليس حجراً يُرمى. له قيمة تُحترم قبل أن تُهمل.' },
@@ -14,121 +12,27 @@ const CARDS = [
   { title: 'القرار بيدك', body: 'أنت من يقرّر: أن يسقط العقل في السلة أو أن يُحفظ في مكانه.' },
   { title: 'احترموا عقولنا', body: 'حين تُحفظ كل العقول تبقى السلة فارغة.' },
 ];
-const N = 5, RING = 0.19, RY = 0.31, PED = 0.255;
+const GOLD = 0xf1c24a, N = 5, COL = [0x3fa7e0, 0x5fc06a, 0xf2b630, 0xf07a4a, 0xd968a8], PX = [0.234, 0.128, 0, -0.128, -0.234], PZ = [0.046, 0.128, 0.156, 0.128, 0.046], HX = [0.200, 0.112, 0, -0.112, -0.200], HY = [0.196, 0.236, 0.262, 0.236, 0.196], HZ = [-0.070, -0.050, -0.030, -0.050, -0.070], BZ = -0.066, BH = 0.142;
 
 export default function build(ctx) {
-  const g = new THREE.Group(); g.position.copy(P(meta.center[0], meta.center[1])); g.scale.setScalar(1.12); ctx.stage.add(g);
-  const seq = new Seq(), pulse = new Pulse();
-  blob(g, 0.8, 0.7, 0.3);
+  const S = scene(ctx, meta), g = S.g, T = timers(S), zone = zones(g), gold = brass(), oak = wood(0x9a6136, { scale: 2.6 });
+  lay(S, sunlight(1.05, 0.95, { turn: 0.4, tile: 0.9, k: 0.8 }), { delay: 0.2 }); lay(S, contact(0.86, 0.72, 0.62), { delay: 0.1 }); S.part(round(0.312, 0xf3c62e, { sz: 0.84, z: 0.014 }), 0, { dur: 0.8, rise: 0.04 });
 
-  // yellow plate echoing the printed shape
-  const plate = grp(g, 0, 0, 0);
-  add(plate, lathe([[0, 0], [0.31, 0], [0.322, 0.008], [0.31, 0.02], [0, 0.02]], 64), clay(0xf0b01c), 0, 0, 0, true);
-  const rim = add(plate, new THREE.TorusGeometry(0.318, 0.004, 8, 80), brass(), 0, 0.012, 0); rim.rotation.x = Math.PI / 2;
-  seq.add(plate, 0.1, 0.8, { rise: 0.05 });
+  // ---------------- the bin: fluted green steel, a pedal, a hinged lid, and what was thrown away before
+  const bin = new THREE.Group(), steel = enamel(0x1f4a44, { roughness: 0.30 }), dark = new THREE.MeshStandardMaterial({ color: 0x0c1c1a, roughness: 0.9, side: THREE.BackSide }); bin.position.set(0, TOP, BZ); S.part(bin, 0.3, { rise: 0.06 }); const flute = (() => { const n = 132, m = 26, P = [], I = []; for (let j = 0; j <= m; j++) { const v = j / m, y = 0.010 + (BH - 0.014) * v, r = 0.058 + 0.018 * v, f = Math.sin(Math.PI * clamp01((v - 0.03) / 0.94)); for (let i = 0; i <= n; i++) { const a = i / n * TAU, q = r - 0.0030 * Math.pow(0.5 + 0.5 * Math.cos(a * 22), 2) * Math.min(1, f * 3.5); P.push(Math.cos(a) * q, y, Math.sin(a) * q); } } for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + n + 1; I.push(a, b, a + 1, a + 1, b, b + 1); } const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setIndex(I); q.computeVertexNormals(); return q; })(), wall = new THREE.Mesh(flute, steel), inn = mesh(new THREE.CylinderGeometry(0.0725, 0.056, BH - 0.012, 60, 1, true), dark, 0, BH / 2, 0), ft = lathe([[0, 0], [0.060, 0], [0.064, 0.002], [0.064, 0.010], [0.058, 0.013], [0, 0.013]], gold, 70), lip = hoop(0.0765, 0.0062, 0.0062, gold), fill = mesh(new THREE.CircleGeometry(0.068, 50).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x0a1614, roughness: 1 }), 0, BH - 0.040, 0); lip.position.y = BH - 0.002; bin.add(on(wall), inn, on(ft), on(lip), fill); const ped = box(0.030, 0.0050, 0.026, 0.002, gold); ped.position.set(0, 0.0065, 0.076); bin.add(on(ped)); let sd = 7; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647), wad = (r) => { const q = new THREE.IcosahedronGeometry(r, 2), p = q.attributes.position, H = {}; for (let i = 0; i < p.count; i++) { const k = [p.getX(i), p.getY(i), p.getZ(i)].map((x) => x.toFixed(4)).join(); const f = (H[k] ??= 0.78 + 0.34 * rnd()); p.setXYZ(i, p.getX(i) * f, p.getY(i) * f, p.getZ(i) * f); } q.computeVertexNormals(); return q; }, pap = [0xf6f1e4, 0xe9e4d6, 0xf2d8a0].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, flatShading: true })); for (let i = 0; i < 9; i++) { const a = i * 2.4, r = i ? 0.018 + 0.030 * Math.sqrt(i / 9) : 0, m = new THREE.Mesh(wad(0.017 + 0.004 * rnd()), pap[i % 3]); m.position.set(Math.cos(a) * r, BH - 0.032 + 0.006 * rnd() + (i ? 0 : 0.006), Math.sin(a) * r); m.rotation.set(rnd() * 3, rnd() * 3, 0); bin.add(on(m)); }
+  const lid = new THREE.Group(), lp = spring(30, 5.2, -1.92), ld = lathe([[0, 0.022], [0.012, 0.0215], [0.044, 0.0170], [0.068, 0.0090], [0.0785, 0.0030], [0.0800, 0], [0.0760, -0.0020], [0, -0.0010]], steel, 80), lr = hoop(0.0790, 0.0040, 0.0036, gold), kb = lathe([[0, 0], [0.0060, 0], [0.0040, 0.0040], [0.0085, 0.0090], [0.0070, 0.0140], [0, 0.0156]], gold, 30); lid.position.set(0, BH + 0.0020, -0.079); ld.position.z = lr.position.z = kb.position.z = 0.079; kb.position.y = 0.0205; lid.add(on(ld), on(lr), on(kb)); bin.add(lid); const hg = mesh(new THREE.CylinderGeometry(0.0046, 0.0046, 0.036, 18).rotateZ(Math.PI / 2), gold, 0, BH + 0.001, -0.081); bin.add(on(hg)); const tag = words('عقولنا', 0.112, { border: GOLD, size: 100, px: 440 }); tag.position.set(0, TOP + 0.066, BZ + 0.082); g.add(tag); ctx.tap(zone(0.150, BH, 0.13, V(0, TOP + BH / 2, BZ + 0.02)), () => { if (S.now < 2 || over) return; shake = 1; ctx.sfx.bad?.(); ctx.ui.toast('التقط العقول قبل أن تسقط'); });
+  const warn = glow(0xff6a4a, 0.22, 0); warn.position.set(0, TOP + BH, BZ + 0.02); warn.renderOrder = 6; g.add(warn);
 
-  // the bin (ink-dark, ribbed) with an open hinged lid
-  const bin = grp(g, 0, 0.02, 0);
-  add(bin, lathe([[0, 0], [0.066, 0], [0.074, 0.01], [0.092, 0.2], [0.098, 0.205], [0.098, 0.212], [0.088, 0.212], [0.086, 0.2], [0, 0.19]], 40), std(0x1d3535, { roughness: 0.45 }), 0, 0, 0, true);
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * TAU, r = 0.0905 - 0.0001;
-    const rib = add(bin, rb(0.012, 0.15, 0.006, 0.003, 1), std(0x56706e, { roughness: 0.4 }), 0, 0.105, 0);
-    const rr = 0.08 + (0.105 / 0.2) * 0.0; rib.position.set(Math.sin(a) * (r - 0.006), 0.105, Math.cos(a) * (r - 0.006)); rib.rotation.y = a; rib.rotation.x = 0;
-  }
-  const band = add(bin, new THREE.TorusGeometry(0.097, 0.004, 8, 48), brass(), 0, 0.2, 0); band.rotation.x = Math.PI / 2;
-  const lidP = grp(bin, 0, 0.21, -0.095);
-  const lid = add(lidP, new THREE.CylinderGeometry(0.1, 0.1, 0.008, 40), std(0x1d3535, { roughness: 0.45 }), 0, 0.004, 0.095, true);
-  add(lidP, rb(0.03, 0.01, 0.016, 0.004, 2), brass(), 0, 0.012, 0.19);
-  lidP.rotation.x = -1.35;
-  seq.add(bin, 0.5, 0.8, { rise: 0.08 });
-  const plate0 = chip('عقولنا', 0, GOLD, { k: 1.25 }); plate0.position.set(0, 0.1, 0.13); bin.add(plate0);
-  seq.add(plate0, 1.3, 0.5);
+  // ---------------- five places of honour, each with its own glass
+  const glass = (o) => new THREE.MeshPhysicalMaterial({ color: 0xf0fbff, transparent: true, roughness: 0.02, clearcoat: 1, depthWrite: false, envMapIntensity: 2, ...o }), dg = new THREE.LatheGeometry(new THREE.SplineCurve([[0.0425, 0], [0.0425, 0.036], [0.0385, 0.060], [0.0260, 0.077], [0.0001, 0.083]].map(([x, y]) => new THREE.Vector2(x, y))).getPoints(36), 60), seats = PX.map((x, i) => { const o = plinth(COL[i], 0.052, 0.018, { glowSize: 0.26 }); o.position.set(x, TOP, PZ[i]); S.part(o, 0.6 + i * 0.09, { rise: 0.05 }); const dm = new THREE.Group(), a = new THREE.Mesh(dg, glass({ opacity: 0.14, side: THREE.BackSide })), b = new THREE.Mesh(dg, glass({ opacity: 0.20 })), k = mesh(new THREE.SphereGeometry(0.0050, 18, 14), gold, 0, 0.0870, 0), r = hoop(0.0425, 0.0030, 0.0030, gold); a.renderOrder = 2; b.renderOrder = 9; r.position.y = 0.0015; dm.add(a, b, k, r); dm.position.y = o.userData.top; o.add(dm); return { o, dm, k: 0 }; });
+  const minds = HX.map((x, i) => { const o = new THREE.Group(), gr = new THREE.Group(), cl = new THREE.Group(), gl = glow(0xffffff, 0.14, 0); gl.renderOrder = 7; o.add(gr, cl, gl); g.add(o); const s = { i, o, gr, cl, gl, st: 0, t0: 0, y: 0 }; ctx.tap(zone(i === 2 ? 0.100 : 0.092, 0.105, 0.09, V(x, HY[i] + 0.020, HZ[i])), () => { if (S.now < 2 || s.st) return; s.st = 1; s.t0 = S.now; s.from = o.position.clone(); ctx.sfx.whoosh?.(); ctx.sfx.good?.(); }); return s; }); const fall = new THREE.Group(); g.add(fall); props('c').then((M) => { const G = Object.fromEntries(Array.from({ length: 10 }, (_, j) => [j, [0x9a969e, 0x8a868e, 0xb2aeb6][j % 3]])), mk = (c) => { const p = prop(M, 'brain', c, { k: 0.72 }), b = new THREE.Box3().setFromObject(p); p.position.y = -(b.min.y + b.max.y) / 2; return p; }; minds.forEach((s, i) => { s.gr.add(mk(G)); s.cl.add(mk({ 0: COL[i] })); }); fall.add(mk(G)); });
 
-  // pedestals
-  const peds = [];
-  for (let i = 0; i < N; i++) {
-    const a = ((i - 2) / 2) * 1.25 + 0;   // spread across the front arc
-    const x = Math.sin(a) * PED, z = Math.cos(a) * PED * 0.9;
-    const pg = grp(g, x, 0.02, z);
-    add(pg, lathe([[0, 0], [0.036, 0], [0.04, 0.008], [0.03, 0.02], [0, 0.02]], 24), std(0x2b3a3a, { roughness: 0.5 }), 0, 0, 0, true);
-    const tr = add(pg, new THREE.TorusGeometry(0.036, 0.003, 6, 28), brass(), 0, 0.012, 0); tr.rotation.x = Math.PI / 2;
-    seq.add(pg, 0.8 + i * 0.1, 0.5, { rise: 0.03 });
-    peds.push({ x, z });
-  }
-
-  // the minds: small folded brains, grey while nobody cares for them
-  const geo = mergeVertices((() => { const q = new THREE.IcosahedronGeometry(1, 24); q.deleteAttribute('uv'); q.deleteAttribute('normal'); return q; })(), 1e-4); {
-    const p = geo.attributes.position, w = new THREE.Vector3();
-    for (let i = 0; i < p.count; i++) {
-      w.fromBufferAttribute(p, i); const { x, y, z } = w, s = Math.sign(x) || 1;
-      const a = Math.sin(y * 7 + Math.sin(z * 6 + s) * 1.9 + x * 3 * s) + 0.8 * Math.sin(z * 8.5 + Math.sin(y * 5.5 - s * 2) * 2.1), fold = 1 - Math.exp(-a * a * 5), cleft = Math.exp(-(x * x) / 0.006) * Math.max(0, 0.35 + y);
-      const under = y < -0.35 ? 0.5 + 0.5 * ((y + 1) / 0.65) : 1, r = 0.90 + fold * 0.11 - cleft * 0.26;
-      p.setXYZ(i, x * r * 0.88 * 0.05, y * r * 0.82 * under * 0.05, z * r * 1.12 * 0.05);
-    }
-    geo.computeVertexNormals();
-  }
-  const stones = [];
-  for (let i = 0; i < N; i++) {
-    const a = (i / N) * TAU + Math.PI / N;
-    const sg = grp(g, 0, 0, 0);
-    const m = new THREE.MeshStandardMaterial({ color: 0xa39ca6, roughness: 0.5, metalness: 0.05, emissive: 0xffc94a, emissiveIntensity: 0 });
-    const body = add(sg, geo, m, 0, 0, 0, true); body.rotation.set(0.12, i * 2, 0.08 * (i - 2));
-    const halo = glow(0xffd27a, 0.15, 0); sg.add(halo);
-    const soft = pulse.add(sg, 0xffe9a0, 0.13, 0, 0, 0, { op: 0.3, amp: 0.2 });
-    hit(sg, 0.065, 0, 0, 0);
-    const rx = Math.sin(a) * RING, rz = Math.cos(a) * RING;
-    sg.position.set(rx, RY, rz);
-    seq.add(sg, 1.6 + i * 0.18, 0.6, { rise: -0.06 });
-    stones.push({ sg, body, m, halo, soft, rx, rz, i, st: 0, k: 0 });
-  }
-
-  // a decorative stone keeps falling into the bin until all are saved
-  const fall = add(g, geo, std(0x7d7782, { roughness: 0.55 }), 0, 0.5, 0.0);
-  fall.scale.setScalar(0.8);
-  // drip lines like the print
-  let saved = 0, state = 'idle', pauseT = 0, done = false, cardIdx = 0;
-  const v = new THREE.Vector3();
-
-  stones.forEach((s) => touch(ctx, s.sg, () => {
-    if (s.st !== 0) return;
-    s.st = 1; s.k = 0; s.soft.visible = false; ctx.sfx.good?.();
-  }, GOLD));
-  ctx.tap(bin, () => { ctx.sfx.bad?.(); ctx.ui.toast('التقط العقول قبل أن تسقط'); });
-
-  ctx.ui.hud('اِلتقط العقول قبل سقوطها');
-  let ft = 0;
-  return {
-    update(t, dt, e) {
-      seq.update(t, e); pulse.update(t, e);
-      // falling stone loop
-      ft = (t * 0.55) % 1;
-      if (saved < N && t > 2) { fall.visible = true; fall.position.set(0.0, 0.46 - ft * 0.26, 0.0); fall.rotation.x = t * 2; fall.rotation.y = t * 1.3; fall.scale.setScalar(Math.max(1e-4, 0.8 * e * (ft > 0.9 ? (1 - ft) * 10 : 1))); }
-      else fall.visible = false;
-      // lid
-      const lt = -1.35 * (1 - saved / N) * 1; lidP.rotation.x += (lt - lidP.rotation.x) * Math.min(1, dt * 3);
-      let flying = false;
-      stones.forEach((s) => {
-        if (t < 2.2) return;
-        const bob = Math.sin(t * 1.6 + s.i * 1.3) * 0.012;
-        if (s.st === 0) { s.sg.position.set(s.rx, RY + bob, s.rz); s.body.rotation.y += dt * 0.5; }
-        else if (s.st === 1) {
-          flying = true; s.k += dt / 0.9; const k = clamp01(s.k), kk = ease(k);
-          const p = peds[s.i];
-          s.sg.position.set(s.rx + (p.x - s.rx) * kk, RY + (0.085 - RY) * kk + Math.sin(k * Math.PI) * 0.07, s.rz + (p.z - s.rz) * kk);
-          s.body.rotation.y += dt * 4;
-          if (k >= 1) {
-            s.st = 2; saved++; s.m.color.setHex(0xf1c24a); s.m.emissiveIntensity = 0.55; s.m.metalness = 0.6; s.m.roughness = 0.3; s.halo.material.opacity = 0.7;
-            ctx.fx.burst(at(ctx, s.sg, 0.02), 0xffd27a, 18, 0.4, 0.03);
-            const c = CARDS[cardIdx++]; ctx.ui.card({ tag: 'احترموا عقولنا', title: c.title, body: c.body, color: 0xf1c24a });
-            pauseT = 0;
-            if (saved >= N) { state = 'end'; }
-          }
-        } else { s.sg.position.y = 0.085 + Math.sin(t * 2 + s.i) * 0.005; s.body.rotation.y += dt * 0.8; s.halo.material.opacity = (0.55 + 0.2 * Math.sin(t * 3 + s.i)) * e; }
-      });
-      if (state === 'end' && !flying) {
-        pauseT += dt;
-        if (pauseT > 2.6 && !done) { done = true; ctx.ui.hideCard(); ctx.ui.hud('كل العقول محفوظة'); ctx.ui.done(); }
-      }
-    },
-  };
+  let saved = 0, over = false, shake = 0, n = 0; ctx.ui.hud('اِلتقط العقول قبل سقوطها'); const A = V(), B = V();
+  S.loop((t, dt, e) => {
+    T.run(t); shake = Math.max(0, shake - dt * 1.8); bin.rotation.z = Math.sin(shake * 40) * 0.035 * shake; lp.to = -1.92 * (1 - saved / N) + (saved < N ? 0.02 * Math.sin(t * 2) : 0); lp.step(dt); lid.rotation.x = Math.min(0, lp.x); warn.material.opacity = (saved < N ? 0.10 + 0.06 * Math.sin(t * 3) + 0.5 * shake : 0) * e; const q = easeBack(clamp01((t - 1.4) / 0.45)) * e; tag.visible = q > 0.02; setSpr(tag, 0.112, Math.max(0.001, q));
+    const f = (t * 0.42) % 1, fv = saved < N && t > 2.2; fall.visible = fv; if (fv) { fall.position.set(0.022 * Math.sin(Math.floor(t * 0.42) * 2.1), TOP + 0.330 - 0.215 * f * f, BZ + 0.004); fall.rotation.set(t * 1.7, t * 1.3, 0); fall.scale.setScalar(Math.max(0.0001, 0.66 * Math.min(1, f * 6) * (1 - smooth(clamp01((f - 0.90) / 0.10))) * e)); }
+    minds.forEach((s, i) => { const k = easeBack(clamp01((t - 1.1 - i * 0.12) / 0.6)) * e; if (s.st === 0) { const sink = Math.max(0, Math.sin(t * 0.9 + i * 1.25)); s.o.position.set(HX[i] + Math.sin(t * 0.7 + i) * 0.004, TOP + HY[i] - 0.022 * sink + Math.sin(t * 1.6 + i * 1.3) * 0.004, HZ[i]); s.o.rotation.y = Math.sin(t * 0.6 + i * 1.7) * 0.6; s.o.rotation.z = 0.10 * Math.sin(t * 0.8 + i); s.o.scale.setScalar(Math.max(0.0001, k)); s.gl.material.opacity = (0.10 + 0.08 * Math.sin(t * 2.2 + i)) * e; } else { const u = clamp01((t - s.t0) / 0.95), w = smooth(u); B.set(PX[i], TOP + seats[i].o.userData.top + 0.037, PZ[i]); A.lerpVectors(s.from, B, w); A.y += Math.sin(Math.PI * u) * 0.075; s.o.position.copy(A); s.o.rotation.y = w * TAU + (u >= 1 ? Math.sin(t * 0.7 + i) * 0.5 : 0); s.o.rotation.z *= 1 - w; s.o.scale.setScalar(Math.max(0.0001, e * (1 - 0.06 * w))); if (s.st === 1 && u >= 1) { s.st = 2; saved++; const c = CARDS[n++]; seats[i].hop = 1; S.burst(V(PX[i], TOP + 0.10, PZ[i]), COL[i], 24, 0.38, 0.026); ctx.sfx.pop?.(); ctx.ui.card({ tag: 'احترموا عقولنا', title: c.title, body: c.body, color: GOLD }); if (saved >= N) T.at(2.6, () => { over = true; ctx.ui.hideCard(); ctx.ui.hud('كل العقول محفوظة'); S.burst(V(0, TOP + 0.20, 0), 0xffd27a, 60, 0.65, 0.036); ctx.ui.done(); }); } if (s.st === 2) s.o.position.y += Math.sin(t * 1.8 + i) * 0.0022; } const c = s.st ? smooth(clamp01((t - s.t0 - 0.45) / 0.35)) : 0; s.gr.visible = c < 0.99; s.cl.visible = c > 0.01; s.gr.scale.setScalar(Math.max(0.0001, 1 - c)); s.cl.scale.setScalar(Math.max(0.0001, c)); if (s.st) { s.gl.material.color.setHex(COL[i]); s.gl.material.opacity = (0.22 * c + 0.4 * Math.sin(Math.PI * c)) * e; }
+      const d = seats[i], z = s.st === 2 ? 1 : 0; d.k = THREE.MathUtils.damp(d.k, z, 4, dt); d.hop = Math.max(0, (d.hop || 0) - dt); d.dm.position.y = d.o.userData.top + (1 - smooth(d.k)) * 0.050; d.dm.visible = d.k > 0.01; d.dm.scale.setScalar(Math.max(0.0001, smooth(clamp01(d.k * 1.6)))); d.o.userData.glow.material.opacity = (0.07 + 0.05 * Math.sin(t * 2.2 + i) + 0.20 * d.k + 0.3 * Math.sin(Math.PI * d.hop)) * e; d.o.userData.pad.material.emissiveIntensity = 0.08 + 0.36 * d.k; });
+  });
+  return { update: S.update };
 }

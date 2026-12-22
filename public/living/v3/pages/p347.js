@@ -1,9 +1,9 @@
 // p347 — a desk globe wrapped by a ring of phone-light, ringed by four glass gauges of users you "bet" on, then touch to reveal.
 import * as THREE from 'three';
-import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, lightTube } from '../../kit.js?v=43';
-import { TAU, css, canvasTex, rbox, lit, rig, hints, burstAt, lightPool, tagSprite, setSpr } from '../lib/a7.js?v=43';
+import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, lightTube } from '../../kit.js?v=44';
+import { TAU, css, canvasTex, rbox, lit, rig, hints, burstAt, lightPool, tagSprite, setSpr } from '../lib/a7.js?v=44';
 
-export const meta = { free: true, center: [0.5, 0.5], typeLabel: 'مجسّم تفاعلي' };
+export const meta = { flat: true, free: true, center: [0.5, 0.5], typeLabel: 'مجسّم تفاعلي' };
 
 const LAND = {
   af: [[-17, 15], [-10, 30], [10, 37], [32, 31], [43, 12], [51, 12], [40, -5], [40, -15], [33, -27], [20, -35], [12, -18], [9, -1], [-8, 5]],

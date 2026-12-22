@@ -1,9 +1,9 @@
 // The page is cut open: under it, a whole city made of the book's own paper. Dive, and its towers rise through the print.
-import { THREE, scene, V, picture, stag, easeBack, clamp01, smooth, glow, lay, spring, TAU, brass, enamel, detail, RoundedBox, words, many, mergeGeometries } from '../lib/atelier.js?v=43';
-import { models, image, baked } from '../lib/model.js?v=43';
+import { THREE, scene, V, picture, stag, easeBack, clamp01, smooth, glow, lay, spring, TAU, brass, enamel, detail, RoundedBox, words, many, mergeGeometries } from '../lib/atelier.js?v=44';
+import { models, image, baked } from '../lib/model.js?v=44';
 
 const R = 0.185;
-export const meta = { free: false, center: [0.256, 0.585], typeLabel: 'بوابة' };
+export const meta = { flat: true, free: false, center: [0.256, 0.585], typeLabel: 'بوابة' };
 const file = models('city.bin.gz'), skin = image('city.webp'); Promise.all([file, skin.ready]).catch(() => {});
 const SENSES = [
   { n: 'البصر', c: 0x1f8fd0, at: [-0.098, 0.045], y: -0.012, d: (x, L) => { x.beginPath(); x.moveTo(-78, 0); x.quadraticCurveTo(0, -78, 78, 0); x.quadraticCurveTo(0, 78, -78, 0); x.stroke(); x.beginPath(); x.arc(0, 0, 24, 0, TAU); x.fill(); } },

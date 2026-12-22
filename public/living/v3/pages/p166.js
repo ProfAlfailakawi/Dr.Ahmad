@@ -1,8 +1,8 @@
 // ADDIE as a sheet of paper. Every stage you place correctly folds it once more, until it is a crane and flies.
-import { THREE, scene, V, picture, font, stag, easeBack, clamp01, smooth, glow, toAr, contact, lay, sunlight, TAU, card, brass, mesh, mergeGeometries, detail } from '../lib/atelier.js?v=43';
-import { shuffled } from '../lib/a2.js?v=43';
+import { THREE, scene, V, picture, font, stag, easeBack, clamp01, smooth, glow, toAr, contact, lay, sunlight, TAU, card, brass, mesh, mergeGeometries, detail } from '../lib/atelier.js?v=44';
+import { shuffled } from '../lib/a2.js?v=44';
 
-export const meta = { free: true, center: [0.5, 0.54], typeLabel: 'لعبة ترتيب' };
+export const meta = { flat: true, free: true, center: [0.5, 0.54], typeLabel: 'لعبة ترتيب' };
 const PH = [
   { L: 'A', c: 0x2f63b8, out: 'خصائص المتعلم والمعوقات', title: 'التحليل · Analysis', body: 'التحليل ينتج خصائص المتعلم ووصف المعوقات وصياغة المشكلات والحاجات.' },
   { L: 'D', c: 0x14939c, out: 'أهداف قابلة للقياس وإستراتيجية', title: 'التصميم · Design', body: 'يبني التصميم على التحليل أهدافاً قابلة للقياس وإستراتيجية تدريس ومواصفات النموذج الأولي.' },

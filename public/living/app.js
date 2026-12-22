@@ -2,13 +2,13 @@
 // with a phone remote, a field-test mode and a few keepsakes (stamps, certificates, photos).
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { environment } from './look.js?v=43';
-import { EXPERIENCES, PAGES, PACKS, toAr } from './experiences.js?v=43';
-import { PAGE_H, FX, sweepBand, ease, easeBack, fontsReady, syncLines } from './kit.js?v=43';
-import { sfx, unlockAudio, isMuted, setMuted } from './sound.js?v=43';
-import { bumpVisit, memory, bridge, isFacing, paperVideo, roomLight, liftOff } from './extras.js?v=43';
-import { captureWorkers, installFast, stopPack } from './fast.js?v=43';
-import { isCode, makeCode, peerName, readCommand, readState } from './remote-link.js?v=43';
+import { environment } from './look.js?v=44';
+import { EXPERIENCES, PAGES, PACKS, toAr } from './experiences.js?v=44';
+import { PAGE_H, FX, sweepBand, ease, easeBack, fontsReady, syncLines } from './kit.js?v=44';
+import { sfx, unlockAudio, isMuted, setMuted } from './sound.js?v=44';
+import { bumpVisit, memory, bridge, isFacing, paperVideo, roomLight, liftOff } from './extras.js?v=44';
+import { captureWorkers, installFast, stopPack } from './fast.js?v=44';
+import { isCode, makeCode, peerName, readCommand, readState } from './remote-link.js?v=44';
 
 const $ = (id) => document.getElementById(id);
 const asset = (path) => new URL(path, import.meta.url).href;
@@ -224,7 +224,7 @@ function lights(stage, ar) {
   if (ar) {
     const catcher = new THREE.Mesh(new THREE.PlaneGeometry(1.2, PAGE_H * 1.1), new THREE.ShadowMaterial({ color: 0x2a1808, opacity: 0.42 }));
     catcher.rotation.x = -Math.PI / 2; catcher.position.y = 0.0006; catcher.receiveShadow = true;
-    stage.add(catcher);
+    const floor = new THREE.Group(); floor.add(catcher); stage.add(floor); sun.userData.floor = floor;
   }
   return sun;
 }
@@ -388,7 +388,7 @@ function tick(dt) {
     c.yawV *= Math.exp(-3.2 * dt);
     if (!c.exp.free) { c.yaw = THREE.MathUtils.damp(c.yaw, 0, 4, dt); c.pitch = THREE.MathUtils.damp(c.pitch, 0, 4, dt); c.zoom = THREE.MathUtils.damp(c.zoom, 1, 4, dt); }
   }
-  c.pivot.rotation.order = 'YXZ'; c.pivot.rotation.x = c.pitch; c.pivot.rotation.y = c.yaw;
+  c.pivot.rotation.order = 'YXZ'; c.pivot.rotation.x = c.pitch - leanToEye(c, dt); c.pivot.rotation.y = c.yaw;
   // (The "come closer" growth was removed: scaling the scene moved it off the printed figure, and a phone that started close left it invisible.)
   fitScene(c, dt);
   // Every ordinary page's scene is drawn up out of its print: it grows in HEIGHT only (the base stays exactly on the printed figure),
@@ -400,6 +400,20 @@ function tick(dt) {
   if (c.extras?.length) c.extras = c.extras.filter((x) => { try { return x.update(dt) !== false; } catch (e) { noteError('extra', e); return false; } });
   c.fx.update(dt);
   try { keepLabels(c, dt); } catch (e) { noteError('labels', e); }
+}
+
+// A phone held flat above the book would see only the roof of an upright scene. Past a steep angle the scene leans back, around the middle of its
+// printed figure, just enough to show its face; at an ordinary angle nothing changes. Scenes laid flat on the print (`meta.flat`) never lean.
+const eyeV = new THREE.Vector3(), LEAN_FROM = 0.96, LEAN_MAX = 0.62;
+function leanToEye(c, dt) {
+  if (c.exp.kind !== 'page' || c.exp.flat) return 0;
+  eyeV.setFromMatrixPosition(c.camera.matrixWorld); c.stage.worldToLocal(eyeV).sub(c.pivot.position);
+  let to = c.lean ?? 0;
+  if (Number.isFinite(eyeV.x) && eyeV.y > 0.05) { const a = Math.atan2(eyeV.y, eyeV.z); to = a > 2.2 ? 0 : THREE.MathUtils.clamp(a - LEAN_FROM, 0, LEAN_MAX); }
+  c.lean = THREE.MathUtils.damp(c.lean ?? 0, c.t > 0.7 ? to : 0, 2.6, dt);   // it stands up from its print first, then turns its face to the reader
+  const floor = c.sun?.userData.floor;   // the shadows it casts stay under it
+  if (floor) { const p = c.pivot.position; floor.rotation.x = -c.lean; floor.position.set(0, -Math.sin(c.lean) * p.z, p.z * (1 - Math.cos(c.lean))); }
+  return c.lean;
 }
 
 // A label is never cut by the edge of the screen or hidden under the hint: the scene stays exactly on its print, only the words slide inwards.

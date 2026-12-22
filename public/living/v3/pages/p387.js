@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow } from '../../kit.js?v=43';
-import { scene, RoundedBox, TAU, contactShadow, lightPool } from '../lib/a8-kit.js?v=43';
-export const meta = { free: true, center: [0.5, 0.666], typeLabel: 'مجسّم تفاعلي' };
+import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow } from '../../kit.js?v=44';
+import { scene, RoundedBox, TAU, contactShadow, lightPool } from '../lib/a8-kit.js?v=44';
+export const meta = { flat: true, free: true, center: [0.5, 0.666], typeLabel: 'مجسّم تفاعلي' };
 
 // Ten dark columns grow from the printed chart; a big phone crowns each. Six phones carry a statement to judge.
 const H = [0.63, 0.52, 0.45, 0.58, 0.42, 0.33, 0.28, 0.12, 0.25, 0.24];

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import { detail, brass } from './look.js?v=43';
 
 // Page image is 838 x 1024 px; width is 1 unit, so height is:
 export const PAGE_H = 1024 / 838;
@@ -100,9 +101,10 @@ export function sprite(text, w = 0.2, opts = {}) {
   return s;
 }
 
-export const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.62, metalness: 0.02, ...o });
-export const glossy = (color, o = {}) => new THREE.MeshPhysicalMaterial({ color, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.15, ...o });
-export const goldMat = () => new THREE.MeshStandardMaterial({ color: 0xe0b85e, roughness: 0.28, metalness: 0.85 });
+// Matte things have the fine tooth of clay and paper; glossy ones are enamel, not plastic; gold is brushed brass.
+export const mat = (color, o = {}) => detail(new THREE.MeshStandardMaterial({ color, roughness: 0.68, metalness: 0.02, ...o }), 'clay', { scale: 4, tone: 0.1, rough: 0.08, bump: 0.3 });
+export const glossy = (color, o = {}) => detail(new THREE.MeshPhysicalMaterial({ color, roughness: 0.36, clearcoat: 0.75, clearcoatRoughness: 0.14, ...o }), 'clay', { scale: 3, tone: 0.06, rough: 0.12, bump: 0.05 });
+export const goldMat = () => brass(0xdfae52);
 
 export function shadowed(obj) {
   obj.traverse((o) => { if (o.isMesh && !o.material.transparent) { o.castShadow = true; o.receiveShadow = true; } });

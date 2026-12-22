@@ -2,12 +2,12 @@
 // with a phone remote, a field-test mode and a few keepsakes (stamps, certificates, photos).
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { EXPERIENCES, PAGES, PACKS, toAr } from './experiences.js?v=41';
-import { PAGE_H, FX, sweepBand, ease, easeBack, fontsReady, syncLines } from './kit.js?v=41';
-import { sfx, unlockAudio, isMuted, setMuted } from './sound.js?v=41';
-import { bumpVisit, memory, bridge, isFacing, paperVideo, roomLight, liftOff } from './extras.js?v=41';
-import { captureWorkers, installFast, stopPack } from './fast.js?v=41';
+import { environment } from './look.js?v=43';
+import { EXPERIENCES, PAGES, PACKS, toAr } from './experiences.js?v=43';
+import { PAGE_H, FX, sweepBand, ease, easeBack, fontsReady, syncLines } from './kit.js?v=43';
+import { sfx, unlockAudio, isMuted, setMuted } from './sound.js?v=43';
+import { bumpVisit, memory, bridge, isFacing, paperVideo, roomLight, liftOff } from './extras.js?v=43';
+import { captureWorkers, installFast, stopPack } from './fast.js?v=43';
 
 const $ = (id) => document.getElementById(id);
 const asset = (path) => new URL(path, import.meta.url).href;
@@ -166,6 +166,9 @@ const ui = {
       b.onclick = (ev) => { ev.stopPropagation(); sfx.tap(); o.onPick(); };
       box.appendChild(b);
     });
+    // the card always opens above the buttons, never over them
+    box.classList.toggle('many', list.length > 2);
+    $('sheet').style.setProperty('--ch', `${list.length ? box.offsetHeight : 0}px`);
     lecture.sendState();
   },
   slider({ label, value = 0, onInput }) {
@@ -210,15 +213,15 @@ let current = null;
 let activeCanvas = null;
 
 function lights(stage, ar) {
-  const sun = new THREE.DirectionalLight(0xfff1dc, ar ? 2.0 : 2.2);
-  sun.position.set(-0.55, 1.25, 0.45);
+  const sun = new THREE.DirectionalLight(0xffe6c0, ar ? 2.9 : 2.9);
+  sun.position.set(-0.78, 1.12, 0.42);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
-  const cam = sun.shadow.camera; cam.left = cam.bottom = -0.9; cam.right = cam.top = 0.9; cam.near = 0.1; cam.far = 3;
-  sun.shadow.bias = -0.0008; sun.shadow.radius = 4;
+  const cam = sun.shadow.camera; cam.left = cam.bottom = -0.78; cam.right = cam.top = 0.78; cam.near = 0.1; cam.far = 3;
+  sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.0012; sun.shadow.radius = 3;
   stage.add(sun, sun.target);
   if (ar) {
-    const catcher = new THREE.Mesh(new THREE.PlaneGeometry(1.2, PAGE_H * 1.1), new THREE.ShadowMaterial({ opacity: 0.22 }));
+    const catcher = new THREE.Mesh(new THREE.PlaneGeometry(1.2, PAGE_H * 1.1), new THREE.ShadowMaterial({ color: 0x2a1808, opacity: 0.42 }));
     catcher.rotation.x = -Math.PI / 2; catcher.position.y = 0.0006; catcher.receiveShadow = true;
     stage.add(catcher);
   }
@@ -475,17 +478,14 @@ function applyLook(renderer) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 }
-function environment(renderer, scene) {
-  const pm = new THREE.PMREMGenerator(renderer);
-  scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
-  pm.dispose();
-}
 
 // ------------------------------------------------------------ showcase (no camera)
 let show = null;
-function frame(camera) {
-  const d = 1.8 * Math.max(1, 0.85 / camera.aspect);
-  camera.position.set(0, d * 0.8, d * 0.66);
+// Looks at the scene of the open page, close enough for the object to fill the screen.
+function frame(camera, controls, exp) {
+  const [u, v] = exp?.center || [0.5, 0.6], x = (u - 0.5) * 0.7, z = (v - 0.5) * PAGE_H * 0.8;
+  const d = 1.28 * Math.max(1, 0.85 / camera.aspect);
+  controls.target.set(x, 0.1, z); camera.position.set(x, 0.1 + d * 0.72, z + d * 0.74);
 }
 // A page with a hole (the portal) needs the printed page cut open in the no-camera view.
 function pageHole(hole) {
@@ -507,7 +507,7 @@ async function startShowcase(which) {
     el.appendChild(renderer.domElement);
     const scene = new THREE.Scene();
     environment(renderer, scene);
-    scene.add(new THREE.HemisphereLight(0xfff4e0, 0x6b5a48, 0.55));
+    scene.add(new THREE.HemisphereLight(0xfff4e0, 0x6b5a48, 0.3));
     const camera = new THREE.PerspectiveCamera(36, 1, 0.01, 20);
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true; controls.enablePan = false;
@@ -525,7 +525,7 @@ async function startShowcase(which) {
     block.position.z = -0.0175; block.receiveShadow = block.castShadow = true; book.add(block);
     const cover = new THREE.Mesh(new THREE.BoxGeometry(1.04, PAGE_H + 0.04, 0.01), new THREE.MeshStandardMaterial({ color: 0x6b4f3f, roughness: 0.6 }));
     cover.position.z = -0.04; cover.castShadow = true; book.add(cover);
-    const bookSun = new THREE.DirectionalLight(0xfff1dc, 0.6); bookSun.position.set(-1, 2, 1); scene.add(bookSun);
+    const bookSun = new THREE.DirectionalLight(0xfff1dc, 0.15); bookSun.position.set(-1, 2, 1); scene.add(bookSun);
 
     const loader = new THREE.TextureLoader();
     const pageTex = [];
@@ -534,7 +534,7 @@ async function startShowcase(which) {
       const w = el.clientWidth, h = el.clientHeight;
       renderer.setSize(w, h, false); renderer.domElement.style.width = '100%'; renderer.domElement.style.height = '100%';
       camera.aspect = w / h; camera.updateProjectionMatrix();
-      frame(camera);
+      frame(camera, controls, EXPERIENCES[show?.which ?? which]);
     };
     addEventListener('resize', resize);
     bindTaps(renderer.domElement);
@@ -547,7 +547,7 @@ async function startShowcase(which) {
     });
     show = { renderer, scene, camera, controls, book, block, cover, pageMat, pageTex, resize, active: true };
   }
-  show.active = true;
+  show.active = true; show.which = which;
   activeCanvas = show.renderer.domElement;
   show.resize();
   const exp = EXPERIENCES[which];
@@ -594,7 +594,7 @@ async function startAR(id = packId) {
     const { renderer, scene, camera } = mind;
     applyLook(renderer);
     environment(renderer, scene);
-    const hemi = new THREE.HemisphereLight(0xfff4e0, 0x5a4a3a, 0.7); scene.add(hemi);
+    const hemi = new THREE.HemisphereLight(0xfff4e0, 0x5a4a3a, 0.4); scene.add(hemi);
     activeCanvas = renderer.domElement;
     // The camera looks through the recognition packs one after another by itself; the student never picks.
     let ids = pack.ids, packNo = PACKS.indexOf(pack);

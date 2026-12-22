@@ -1,11 +1,11 @@
 // The workshop: parts shared by the scenes that are built as real objects (brass, walnut, glass, sunlight).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { scene, RoundedBox, TAU, shadowed, ease, easeBack, clamp01, stag, glow, setSpr, P, toAr } from './a8-kit.js?v=45';
-import { wood, brass, steel, clay, card, enamel, glass, glassBlock, caustics, sunlight, dusk, contact, detail, crystal, boxPlanes, blockPlanes } from '../../look.js?v=45';
+import { scene, RoundedBox, TAU, shadowed, ease, easeBack, clamp01, stag, glow, setSpr, P, toAr } from './a8-kit.js?v=46';
+import { wood, brass, steel, clay, card, enamel, glass, glassBlock, caustics, sunlight, dusk, contact, detail, crystal, boxPlanes, blockPlanes } from '../../look.js?v=46';
 export { THREE, scene, RoundedBox, TAU, shadowed, ease, easeBack, clamp01, stag, glow, setSpr, P, toAr, wood, brass, steel, clay, card, enamel, glass, glassBlock, caustics, sunlight, dusk, contact, detail, crystal, boxPlanes, blockPlanes, mergeGeometries };
 
-import { sprite } from '../../kit.js?v=45';
+import { sprite } from '../../kit.js?v=46';
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const mesh = (geo, material, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, material); m.position.set(x, y, z); return m; };
 export const lathe = (pts, material, seg = 56) => new THREE.Mesh(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg), material);
@@ -82,3 +82,15 @@ export const gemBlock = (w, d, h, color, { slope = 0, bevel = 0.0035, corner = 0
 
 // A floating line of text that always faces the reader. → sprite (userData.aspect), width in page units.
 export const words = (text, w = 0.16, { border = 0xd4ad55, dark = false, size = 40, title = false, weight = 800 } = {}) => { const s = sprite(text, w, { size, weight, title, width: Math.round(Math.max(420, Math.max(...text.split('\n').map((l) => l.length)) * size * 0.62)), ...(dark ? { bg: 'rgba(31,27,22,.92)', color: '#f3dca2' } : { bg: 'rgba(253,250,243,.97)', border: '#' + new THREE.Color(border).getHexString() }) }); s.renderOrder = 12; s.material.depthTest = false; return s; };
+
+// A cut stone that hangs from its top: rings of [height, radius]; every facet is flat, and the light really travels between them.
+export function jewel(rings, color, { sides = 8, ...o } = {}) {
+  const pos = [], planes = [], P = rings.map(([y, r], k) => Array.from({ length: sides }, (_, i) => { const a = (i + (k % 2) * 0.0) / sides * TAU; return V(Math.cos(a) * r, y, Math.sin(a) * r); }));
+  const tri = (a, b, c) => { const n = b.clone().sub(a).cross(c.clone().sub(a)); if (n.lengthSq() < 1e-14) return null; n.normalize(); let d = n.dot(a), q = [a, b, c]; if (d < 0) { n.negate(); d = -d; q = [a, c, b]; } q.forEach((v) => pos.push(v.x, v.y, v.z)); return [n.x, n.y, n.z, d]; };
+  const keep = (p) => { if (p && !planes.some((q) => Math.abs(q[0] - p[0]) + Math.abs(q[1] - p[1]) + Math.abs(q[2] - p[2]) + Math.abs(q[3] - p[3]) * 50 < 0.02)) planes.push(p); };
+  for (let k = 0; k + 1 < P.length; k++) for (let i = 0; i < sides; i++) { const j = (i + 1) % sides; keep(tri(P[k][i], P[k][j], P[k + 1][j])); keep(tri(P[k][i], P[k + 1][j], P[k + 1][i])); }
+  for (const R of [P[0], P[P.length - 1]]) { const c = V(0, R[0].y, 0); for (let i = 0; i < sides; i++) keep(tri(c, R[i], R[(i + 1) % sides])); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return gem(g, color, planes, { depth: 0.05, floor: -0.3, ...o });
+}
+// A flat metal band standing upright in the xy plane, with softened edges.
+export function band(r, w, h, material) { const a = r - w / 2, b = r + w / 2, q = h / 2, c = Math.min(w, h) * 0.18; const m = new THREE.Mesh(new THREE.LatheGeometry([[a, -q + c], [a + c, -q], [b - c, -q], [b, -q + c], [b, q - c], [b - c, q], [a + c, q], [a, q - c], [a, -q + c]].map(([x, y]) => new THREE.Vector2(x, y)), 96).rotateX(Math.PI / 2), material); m.castShadow = m.receiveShadow = true; return m; }

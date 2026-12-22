@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow, sprite, lightTube } from '../../kit.js?v=45';
-import { inked } from '../../pencil.js?v=45';
-import { Rig, hexCoin, retext, V, TAU } from '../lib/a5-kit.js?v=45';
+import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow, sprite, lightTube } from '../../kit.js?v=46';
+import { inked } from '../../pencil.js?v=46';
+import { Rig, hexCoin, retext, V, TAU } from '../lib/a5-kit.js?v=46';
 
 export const meta = { free: true, center: [0.33, 0.8], typeLabel: 'لعبة: سباق الزمن' };
 

@@ -1,0 +1,100 @@
+# A cabinet of small carved things that many scenes share. Each is about one unit tall, stands on z = 0 and looks to -y.
+# slots: m0 main  m1 second  m2 paper  m3 dark  m4 wood  m5 light grey  m6 accent  m7 screen/glass  m8 green  m9 white ; brass parts are a second mesh "<name>_b"
+import sys; sys.path.insert(0, sys.argv[-1]); from common import *
+OUT = sys.argv[-1]; reset(); PREV = os.environ.get('PREV'); SET = os.environ.get('SET', 'a')
+C = [0x2f7f8c, 0xe2a23a, 0xf6ead0, 0x26282e, 0x9a6236, 0xcfd2d6, 0xc8402c, 0x7fc4e8, 0x5f9e3a, 0xf7f4ec]; m = [material('m%d' % i, c, 0.45, coat=0.3) for i, c in enumerate(C)]; br = material('b', 0xe6b65c, 0.25, 1.0)
+R90 = math.radians(90); J = {}
+def tube(pts, r, mat, closed=False, res=3):
+    c = bpy.data.curves.new('c', 'CURVE'); c.dimensions = '3D'; c.bevel_depth = r; c.bevel_resolution = res; c.use_fill_caps = True; sp = c.splines.new('POLY'); sp.points.add(len(pts) - 1); sp.use_cyclic_u = closed
+    for q, p in zip(sp.points, pts): q.co = (*p[:3], 1); q.radius = p[3] if len(p) > 3 else 1
+    o = bpy.data.objects.new('t', c); bpy.context.collection.objects.link(o); dg = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); me.materials.clear(); me.materials.append(mat); n = bpy.data.objects.new('tube', me); bpy.context.collection.objects.link(n); bpy.data.objects.remove(o)
+    for p in me.polygons: p.use_smooth = True
+    return n
+def arc(r, a0, a1, n=24, c=(0, 0, 0), plane='xz'): return [((c[0] + r * math.cos(a), c[1], c[2] + r * math.sin(a)) if plane == 'xz' else (c[0] + r * math.cos(a), c[1] + r * math.sin(a), c[2])) for a in (a0 + (a1 - a0) * k / n for k in range(n + 1))]
+def up(o, x=0, y=0, z=0, rz=0): o.rotation_euler = (R90, 0, rz); o.location = (x, y, z); return o   # a flat outline stood upright, front to -y
+def rrect(w, h, r, cx=0, cy=0, n=6): return [(cx + sx * (w / 2 - r) + r * math.cos(a), cy + sy * (h / 2 - r) + r * math.sin(a)) for sx, sy, a0 in ((1, 1, 0), (-1, 1, 90), (-1, -1, 180), (1, -1, 270)) for a in (math.radians(a0 + 90 * k / n) for k in range(n + 1))]
+def put(name, parts, brass=()): J[name] = join(list(parts), name); brass and J.__setitem__(name + '_b', join(list(brass), name + '_b'))
+def torus(x, y, z, R, r, mat, rot=(0, 0, 0), a=40, b=10): bpy.ops.mesh.primitive_torus_add(location=(x, y, z), rotation=rot, major_radius=R, minor_radius=r, major_segments=a, minor_segments=b); o = bpy.context.object; o.data.materials.append(mat); [setattr(p, 'use_smooth', True) for p in o.data.polygons]; return o
+def page(s, lift, w=0.62, d=0.84, n=12):   # one curved leaf block of an open book
+    bm = bmesh.new(); rows = []
+    for k in range(n + 1): t = k / n; x = s * (0.015 + w * t); z = 0.07 + lift * math.sin(min(1, t * 1.6) * math.pi / 2) * (1 - 0.62 * t) + 0.05 * (1 - t); rows.append([bm.verts.new((x, y, zz)) for y, zz in ((-d / 2, z), (d / 2, z), (d / 2, 0.05), (-d / 2, 0.05))])
+    for A, B in zip(rows, rows[1:]):
+        for i in range(4): bm.faces.new([A[i], A[(i + 1) % 4], B[(i + 1) % 4], B[i]])
+    bm.faces.new(rows[0]); bm.faces.new(rows[-1][::-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); return obj('page', bm, m[2], 0.006, 2)
+if SET == 'a':
+    # an open book on a small lectern tilt
+    put('book', [box(s * 0.335, 0, 0.03, 0.68, 0.92, 0.035, m[0], 0.012) for s in (-1, 1)] + [cyl(0, 0, 0.035, 0.045, 0.92, m[0], seg=20, rot=(R90, 0, 0))] + [page(s, 0.13) for s in (-1, 1)] + [box(s * 0.33, y, 0.185 - 0.07 * abs(1), 0.40 - 0.1 * (i % 2), 0.018, 0.012, m[5], 0, rot=(0, s * 0.17, 0)) for s in (-1, 1) for i, y in enumerate((-0.28, -0.18, -0.08))] + [box(0.1, -0.44, 0.13, 0.045, 0.22, 0.01, m[6], 0.002)])
+    # a gramophone: voice
+    horn = lathe([(0.03, 0), (0.045, 0.12), (0.08, 0.3), (0.15, 0.46), (0.27, 0.58), (0.42, 0.64), (0.43, 0.655), (0.27, 0.605), (0.14, 0.48), (0.065, 0.3), (0.02, 0.12)], m[0], 0, 0, 0, 48); lip = torus(0, 0, 0.648, 0.425, 0.012, br, a=56, b=8); lip.rotation_euler = (math.radians(62), 0, math.radians(12)); lip.location = Vector((0.05, 0.14, 0.56)) + lip.rotation_euler.to_matrix() @ Vector((0, 0, 0.648)); horn.rotation_euler = (math.radians(62), 0, math.radians(12)); horn.location = (0.05, 0.14, 0.56)
+    put('horn', [box(0, 0, 0.12, 0.74, 0.7, 0.2, m[4], 0.03, 3), box(0, 0, 0.03, 0.82, 0.78, 0.06, m[4], 0.02, 3), lathe([(0, 0), (0.30, 0), (0.305, 0.012), (0.30, 0.024), (0, 0.024)], m[3], 0, -0.02, 0.235, 48), lathe([(0, 0), (0.1, 0), (0.1, 0.006), (0, 0.006)], m[6], 0, -0.02, 0.259, 28), horn], [lip, tube([(0.05, 0.16, 0.57), (0.06, 0.26, 0.5), (0.06, 0.32, 0.36), (0.06, 0.32, 0.2)], 0.028, br), tube([(0.05, 0.15, 0.57), (0.02, 0.02, 0.52), (-0.04, -0.1, 0.36), (-0.06, -0.16, 0.27)], 0.02, br), cyl(0, -0.02, 0.27, 0.014, 0.05, br, seg=12), tube([(0.37, 0, 0.13), (0.47, 0, 0.13), (0.47, 0, 0.02), (0.53, 0, 0.02)], 0.014, br)] + [torus(0, -0.02, 0.2605, r, 0.002, br, a=48, b=4) for r in (0.29,)])
+    # a painting on an easel
+    hills = [up(poly([(-0.36, 0.3), (0.36, 0.3), (0.36, 0.44), (0.2, 0.54), (0.02, 0.42), (-0.14, 0.6), (-0.36, 0.42)], 0.012, m[8], bevel=0), 0, -0.032), up(poly([(-0.36, 0.3), (0.36, 0.3), (0.36, 0.36), (0.05, 0.44), (-0.36, 0.35)], 0.012, m[0], bevel=0), 0, -0.042), up(poly([(0.2 + 0.075 * math.cos(a), 0.69 + 0.075 * math.sin(a)) for a in (k / 24 * math.tau for k in range(24))], 0.012, m[1], bevel=0), 0, -0.032)]
+    fr = [box(0, -0.03, z, 0.86, 0.07, 0.07, m[4], 0.018, 3) for z in (0.27, 0.86)] + [box(s * 0.395, -0.03, 0.565, 0.07, 0.07, 0.66, m[4], 0.018, 3) for s in (-1, 1)]
+    put('frame', [box(0, -0.02, 0.565, 0.74, 0.02, 0.56, m[7], 0.0)] + hills + fr + [tube([(s * 0.12, 0.02, 1.02), (s * 0.34, -0.02, 0.0)], 0.022, m[4]) for s in (-1, 1)] + [tube([(0, 0.03, 1.02), (0, 0.38, 0.0)], 0.022, m[4]), box(0, -0.05, 0.215, 0.7, 0.12, 0.035, m[4], 0.01)], [ball(0, 0.02, 1.05, 0.035, br, seg=14)])
+    # a film camera on a stand: moving pictures
+    put('cine', [box(0, 0, 0.42, 0.34, 0.52, 0.34, m[3], 0.035, 3), cyl(0, -0.34, 0.42, 0.085, 0.2, m[3], r2=0.105, seg=28, rot=(R90, 0, 0)), cyl(0, -0.45, 0.42, 0.078, 0.012, m[7], seg=28, rot=(R90, 0, 0))] + [q for s, z, r in ((0.10, 0.80, 0.23), (-0.24, 0.74, 0.17)) for q in (cyl(0, s, z, r, 0.07, m[0], seg=44, bevel=0.012, rot=(0, R90, 0)),)] + [cyl(0.0, s + r * 0.58 * math.cos(a), z + r * 0.58 * math.sin(a), r * 0.2, 0.082, m[3], seg=16, rot=(0, R90, 0)) for s, z, r in ((0.10, 0.80, 0.23), (-0.24, 0.74, 0.17)) for a in (k * math.tau / 5 for k in range(5))], [torus(0, -0.445, 0.42, 0.102, 0.012, br, (R90, 0, 0)), tube([(0.17, 0.08, 0.4), (0.25, 0.08, 0.4), (0.25, 0.08, 0.3), (0.31, 0.08, 0.3)], 0.014, br)] + [tube([(0, 0, 0.26), (0.24 * math.cos(a), 0.24 * math.sin(a), 0.0)], 0.02, br) for a in (0.6, 2.7, 4.7)] + [cyl(0, s, z, 0.03, 0.1, br, seg=16, rot=(0, R90, 0)) for s, z in ((0.10, 0.80), (-0.24, 0.74))])
+    # microscope
+    put('scope', [poly(rrect(0.46, 0.6, 0.12), 0.07, m[0], 0, 0.02, 0, 0.02), tube([(0, 0.2, 0.06), (0, 0.27, 0.3), (0, 0.24, 0.56), (0, 0.12, 0.72)], 0.055, m[0]), box(0, -0.03, 0.34, 0.34, 0.32, 0.035, m[3], 0.01), box(0, -0.05, 0.363, 0.2, 0.07, 0.008, m[7], 0.002)] + [cyl(0, 0.02 + 0.17 * k, 0.52 + 0.35 * k, 0.055, 0.02, m[3], seg=24, rot=(math.radians(-26), 0, 0)) for k in (0,)], [cyl(0, 0.045, 0.72, 0.055, 0.42, br, seg=26, bevel=0.006, rot=(math.radians(-24), 0, 0)), cyl(0, 0.138, 0.93, 0.042, 0.1, br, seg=24, bevel=0.006, rot=(math.radians(-24), 0, 0)), cyl(0, -0.06, 0.48, 0.032, 0.12, br, r2=0.042, seg=20, rot=(math.radians(-24), 0, 0)), cyl(0, 0.26, 0.3, 0.06, 0.2, br, seg=26, bevel=0.012, rot=(0, R90, 0)), cyl(0, -0.05, 0.16, 0.09, 0.014, br, seg=28, rot=(math.radians(30), 0, 0))])
+    # globe on a meridian
+    land = []; import random; rr = random.Random(4)
+    sea = ball(0, 0, 0.56, 0.31, material('m7x', 0x2f86b8, 0.35), seg=36); sea.data.materials[0] = m[7]
+    for (la, lo, s, k) in ((20, -80, 0.20, 9), (-15, -62, 0.15, 7), (48, 12, 0.13, 8), (5, 20, 0.19, 9), (45, 80, 0.24, 10), (-25, 134, 0.11, 7), (62, -100, 0.15, 8), (28, 45, 0.09, 6), (20, 78, 0.1, 6), (0, 115, 0.08, 7)):
+        bm = bmesh.new(); la, lo = math.radians(la), math.radians(lo); N = Vector((math.cos(la) * math.sin(lo), -math.cos(la) * math.cos(lo), math.sin(la))); X = N.orthogonal().normalized(); Y = N.cross(X); w = [rr.uniform(0.6, 1.15) for _ in range(k)]; c = bm.verts.new(N * 0.318); ring1 = []; ring2 = []
+        for i in range(k * 3): a = i / (k * 3) * math.tau; q = w[i // 3] * (1 - (i % 3) / 3) + w[(i // 3 + 1) % k] * (i % 3) / 3; d = (X * math.cos(a) + Y * math.sin(a)) * s * q; ring1.append(bm.verts.new((N * 0.31 + d * 0.9).normalized() * 0.318)); ring2.append(bm.verts.new((N * 0.31 + d).normalized() * 0.306))
+        for i in range(k * 3): j = (i + 1) % (k * 3); bm.faces.new([c, ring1[i], ring1[j]]); bm.faces.new([ring1[i], ring2[i], ring2[j], ring1[j]])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces); land.append(obj('land', bm, m[8], loc=(0, 0, 0.56)))
+    put('globe', [sea] + land + [lathe([(0, 0), (0.26, 0), (0.27, 0.025), (0.2, 0.05), (0.07, 0.075), (0.04, 0.12), (0, 0.12)], m[4], 0, 0, 0, 44)], [tube(arc(0.35, math.radians(-112), math.radians(112), 40, (0, 0, 0.56)), 0.014, br), cyl(0, 0, 0.17, 0.02, 0.12, br, seg=14), ball(0.0, 0, 0.9, 0.022, br, seg=12), ball(0, 0, 0.22, 0.022, br, seg=12)])
+    # alarm clock
+    put('clock', [cyl(0, 0, 0.46, 0.33, 0.2, m[6], seg=56, bevel=0.03, rot=(R90, 0, 0)), cyl(0, -0.102, 0.46, 0.275, 0.012, m[9], seg=52, rot=(R90, 0, 0))] + [box(0.225 * math.sin(a), -0.112, 0.46 + 0.225 * math.cos(a), 0.016 if k % 3 else 0.026, 0.008, 0.05, m[3], 0, rot=(0, a, 0)) for k in range(12) for a in (k * math.tau / 12,)] + [tube([(s * 0.16, 0, 0.2), (s * 0.24, -0.01, 0.0)], 0.03, m[6]) for s in (-1, 1)], [torus(0, -0.1, 0.46, 0.295, 0.022, br, (R90, 0, 0), 56)] + [q for s in (-1, 1) for q in (lathe([(0.0, 0.10), (0.06, 0.092), (0.11, 0.06), (0.13, 0.0), (0.12, 0.0), (0.0, 0.08)], br, s * 0.19, 0, 0.79, 32), cyl(s * 0.19, 0, 0.9, 0.012, 0.04, br, seg=10))] + [tube(arc(0.09, 0, math.pi, 16, (0, 0, 0.94)), 0.014, br), box(0, 0, 0.86, 0.03, 0.03, 0.1, br, 0.006)])
+    # hourglass frame (glass and sand are added by the page)
+    put('hour', [lathe([(0, z), (0.27, z), (0.285, z + 0.02), (0.27, z + 0.055), (0.2, z + 0.07), (0, z + 0.07)], m[4], 0, 0, 0, 48) for z in (0.0, 0.93)], [tube([(0.225 * math.cos(a), 0.225 * math.sin(a), 0.07 + 0.86 * k / 16, 1 + 0.55 * math.sin(k / 16 * math.pi * 3) ** 2) for k in range(17)], 0.016, br) for a in (0.5, 2.6, 4.7)])
+    # magnifier
+    put('lens', [tube([(0, 0, 0.36, 0.8), (0, 0, 0.30, 1.05), (0, 0, 0.18, 1.2), (0, 0, 0.05, 1.05), (0, 0, 0.0, 0.7)], 0.045, m[4])], [torus(0, 0, 0.70, 0.27, 0.03, br, (R90, 0, 0), 56, 12), cyl(0, 0, 0.395, 0.034, 0.1, br, seg=20, bevel=0.006)])
+    # graduation cap
+    put('cap', [lathe([(0.0, 0.26), (0.2, 0.25), (0.29, 0.2), (0.305, 0.06), (0.29, 0.06), (0.27, 0.18), (0, 0.22)], m[3], 0, 0, 0, 48), box(0, 0, 0.29, 0.86, 0.86, 0.035, m[3], 0.012, rot=(0, 0, math.radians(45)))], [cyl(0, 0, 0.315, 0.035, 0.02, br, seg=20), tube([(0, 0, 0.318), (0.24, -0.14, 0.318), (0.40, -0.24, 0.31), (0.43, -0.26, 0.24), (0.435, -0.262, 0.12)], 0.011, br), lathe([(0.012, 0.0), (0.03, -0.02), (0.036, -0.14), (0, -0.14)], br, 0.435, -0.262, 0.12, 16)])
+    # laptop
+    put('laptop', [poly(rrect(1.06, 0.72, 0.06), 0.045, m[5], 0, 0, 0, 0.014), box(0, 0.06, 0.046, 0.92, 0.36, 0.006, m[3], 0.002)] + [box(-0.40 + c * 0.0727, 0.2 - r * 0.075, 0.053, 0.058, 0.058, 0.012, m[9], 0.004, 1) for r in range(4) for c in range(12)] + [box(0, -0.235, 0.048, 0.26, 0.15, 0.004, m[9], 0.006)] + [(lambda o: (setattr(o, 'rotation_euler', (math.radians(78), 0, 0)), setattr(o, 'location', (0, 0.36, 0.045)), o)[2])(poly(rrect(1.06, 0.7, 0.06, 0, 0.35), 0.03, m[5], bevel=0.01)), (lambda o: (setattr(o, 'rotation_euler', (math.radians(78), 0, 0)), setattr(o, 'location', (0, 0.36, 0.045)), o)[2])(poly(rrect(0.98, 0.6, 0.02, 0, 0.36), 0.036, m[7], bevel=0))])
+    # phone
+    put('phone', [up(poly(rrect(0.5, 1.0, 0.08, 0, 0.5), 0.07, m[3], bevel=0.02), 0, 0.035), up(poly(rrect(0.44, 0.92, 0.055, 0, 0.5), 0.004, m[7], bevel=0), 0, -0.034)])
+if SET == 'b':
+    def side(o, x=0): o.rotation_euler = (R90, 0, R90); o.location = (x, 0, 0); return o   # outline (y, z) pushed along x
+    def jig(knob, hole, k=0.5, r=0.06):
+        n = 14; a = [math.radians(-118 + 236 * i / n) for i in range(n + 1)]; q = [(-k + r, 0), (k - r, 0), (k, r)]
+        if knob: q += [(k, 0.38)] + [(k + 0.085 + 0.14 * math.cos(t), 0.5 + 0.14 * math.sin(t)) for t in a] + [(k, 0.62)]
+        q += [(k, 1 - r), (k - r, 1), (-k + r, 1), (-k, 1 - r)]
+        if hole: q += [(-k, 0.62)] + [(-k + 0.085 + 0.14 * math.cos(t), 0.5 + 0.14 * math.sin(t)) for t in a[::-1]] + [(-k, 0.38)]
+        return q + [(-k, r)]
+    put('plan', [up(poly(rrect(0.86, 0.78, 0.06, 0, 0.5), 0.05, m[0], bevel=0.014), 0, 0.025), up(poly(rrect(0.74, 0.54, 0.02, 0, 0.44), 0.012, m[2], bevel=0), 0, -0.026)] + [box(-0.27 + c * 0.18, -0.044, 0.62 - r * 0.17, 0.13, 0.014, 0.12, m[[6, 5, 1, 5, 5, 8, 5, 0, 1, 5, 6, 5][r * 4 + c]], 0.006, 2) for r in range(3) for c in range(4)] + [tube([(s * 0.25, 0.03, 0.2), (s * 0.3, 0.2, 0.0)], 0.02, m[4]) for s in (-1, 1)], [torus(s * 0.22, -0.01, 0.88, 0.05, 0.012, br, (0, R90, 0), 28, 8) for s in (-1, 1)])
+    put('bag', [up(poly(rrect(0.92, 0.6, 0.1, 0, 0.31), 0.28, m[4], bevel=0.035), 0, 0.14), up(poly([(-0.46, 0.60), (0.46, 0.60), (0.46, 0.42), (0.3, 0.33), (-0.3, 0.33), (-0.46, 0.42)], 0.03, m[4], bevel=0.01), 0, -0.135), tube([(-0.15, 0, 0.6), (-0.15, 0, 0.7), (-0.1, 0, 0.75), (0.1, 0, 0.75), (0.15, 0, 0.7), (0.15, 0, 0.6)], 0.026, m[3])] + [box(s * 0.28, -0.15, 0.3, 0.07, 0.03, 0.56, m[3], 0.008) for s in (-1, 1)], [box(s * 0.28, -0.175, 0.36, 0.1, 0.03, 0.1, br, 0.01) for s in (-1, 1)] + [cyl(0, -0.175, 0.37, 0.04, 0.03, br, seg=24, rot=(R90, 0, 0))] + [cyl(s * 0.15, 0, 0.605, 0.035, 0.03, br, seg=20) for s in (-1, 1)])
+    fe = [(0, 0), (0.03, 0.12), (0.10, 0.30), (0.13, 0.52), (0.10, 0.74), (0.02, 0.92), (-0.03, 0.80), (-0.075, 0.6), (-0.085, 0.4), (-0.055, 0.2), (-0.012, 0.1)]
+    vane = up(poly(fe, 0.016, m[9], bevel=0.005), 0.05, 0.008, 0.12); vane.rotation_euler = (R90, math.radians(20), 0); shaft = tube([(0, 0, 0, 0.25), (0.012, 0, 0.035), (0.05, 0, 0.14), (0.21, -0.004, 0.56), (0.345, -0.006, 0.94, 0.4)], 0.013, m[2])
+    put('ink', [lathe([(0, 0), (0.24, 0), (0.30, 0.03), (0.33, 0.12), (0.30, 0.24), (0.19, 0.31), (0.125, 0.335), (0.12, 0.40), (0.09, 0.40), (0.085, 0.33), (0, 0.33)], m[0], seg=48), cyl(0, 0, 0.345, 0.085, 0.01, m[3], seg=24)], [torus(0, 0, 0.402, 0.107, 0.022, br, a=40), torus(0, 0, 0.12, 0.331, 0.012, br, a=56, b=8), torus(0, 0, 0.012, 0.25, 0.016, br, a=48, b=8)])
+    ring = [(0.24 + 0.25 * math.cos(a), 0.5 + 0.40 * math.sin(a)) for a in (math.radians(-172 + 344 * i / 40) for i in range(41))]; ring += [(0.24 + 0.205 * math.cos(a), 0.5 + 0.355 * math.sin(a)) for a in (math.radians(172 - 344 * i / 40) for i in range(41))]
+    put('quill', [vane, shaft])
+    put('watch', [side(poly(ring, 0.34, m[0], bevel=0.008), -0.17), up(poly(rrect(0.52, 0.62, 0.15, 0, 0.5), 0.13, m[3], bevel=0.035), 0, 0.05), up(poly(rrect(0.43, 0.53, 0.115, 0, 0.5), 0.005, m[7], bevel=0), 0, -0.079)], [cyl(0.275, -0.015, 0.58, 0.038, 0.04, br, seg=24, bevel=0.006, rot=(0, R90, 0)), box(0.265, -0.015, 0.42, 0.016, 0.04, 0.12, br, 0.005)])
+    put('peg', [lathe([(0, 0), (0.24, 0), (0.25, 0.03), (0.235, 0.10), (0.17, 0.32), (0.13, 0.52), (0.12, 0.60), (0.06, 0.64), (0, 0.64)], m[0], seg=44), ball(0, 0, 0.79, 0.165, m[2], seg=32)], [torus(0, 0, 0.625, 0.098, 0.024, br, a=40), torus(0, 0, 0.035, 0.245, 0.013, br, a=48, b=8)])
+    put('jiga', [up(poly(jig(1, 0), 0.24, m[0], bevel=0.03), 0, 0.12)]); put('jigb', [up(poly(jig(0, 1), 0.24, m[1], bevel=0.03), 0, 0.12)])
+    pen = lambda x, y, c, t, h: [tube([(x, y, 0.1), (x + t[0], y + t[1], h)], 0.036, m[c], res=2), tube([(x + t[0], y + t[1], h), (x + t[0] * 1.12, y + t[1] * 1.12, h + 0.09, 0.12)], 0.036, m[2], res=2), tube([(x + t[0] * 1.09, y + t[1] * 1.09, h + 0.07, 1), (x + t[0] * 1.13, y + t[1] * 1.13, h + 0.10, 0.2)], 0.012, m[3], res=2)]
+    put('cup', [lathe([(0, 0), (0.24, 0), (0.255, 0.02), (0.255, 0.56), (0.245, 0.575), (0.225, 0.56), (0.22, 0.05), (0, 0.05)], m[0], seg=48)] + pen(-0.08, 0.05, 1, (-0.12, 0.03), 0.92) + pen(0.06, 0.08, 6, (0.05, 0.05), 1.02) + pen(0.08, -0.06, 8, (0.15, -0.04), 0.86) + pen(-0.05, -0.08, 7, (-0.02, -0.06), 0.80), [torus(0, 0, 0.555, 0.25, 0.014, br, a=52, b=8), torus(0, 0, 0.05, 0.256, 0.012, br, a=52, b=8)])
+    put('bulb', [lathe([(0.115, 0.27), (0.13, 0.34), (0.21, 0.48), (0.265, 0.64), (0.25, 0.79), (0.17, 0.91), (0.07, 0.965), (0, 0.97)], m[1], seg=48)], [lathe([(0, 0), (0.05, 0.0), (0.07, 0.03), (0.105, 0.05)] + [(0.115 + 0.012 * (i % 2), 0.06 + 0.022 * i) for i in range(10)] + [(0.125, 0.29), (0, 0.29)], br, seg=40)])
+    put('magnet', [tube([(-0.26, 0, 0.17)] + [(-0.26, 0, 0.3)] + arc(0.26, math.pi, 0, 22, (0, 0, 0.56)) + [(0.26, 0, 0.3), (0.26, 0, 0.17)], 0.105, m[6]), cyl(-0.26, 0, 0.09, 0.107, 0.18, m[5], seg=26, bevel=0.008), cyl(0.26, 0, 0.09, 0.107, 0.18, m[5], seg=26, bevel=0.008)])
+    put('screen', [up(poly(rrect(1.14, 0.74, 0.05, 0, 0.63), 0.06, m[3], bevel=0.016), 0, 0.03), up(poly(rrect(1.05, 0.64, 0.025, 0, 0.64), 0.005, m[7], bevel=0), 0, -0.029)], [tube([(0, 0.05, 0.32), (0, 0.08, 0.03)], 0.04, br), cyl(0, 0.04, 0.018, 0.24, 0.036, br, seg=48, bevel=0.01)])
+    put('mail', [up(poly(rrect(0.96, 0.64, 0.04, 0, 0.32), 0.05, m[2], bevel=0.01), 0, 0.025), up(poly([(-0.46, 0.625), (0.46, 0.625), (0.05, 0.27), (-0.05, 0.27)], 0.016, m[9], bevel=0.005), 0, -0.024), cyl(0, -0.05, 0.29, 0.085, 0.03, m[6], seg=28, bevel=0.01, rot=(R90, 0, 0))])
+    put('trophy', [box(0, 0, 0.06, 0.4, 0.4, 0.12, m[4], 0.02, 3), box(0, 0, 0.15, 0.3, 0.3, 0.06, m[3], 0.012, 2)], [lathe([(0, 0.18), (0.13, 0.18), (0.12, 0.21), (0.05, 0.25), (0.035, 0.34), (0.06, 0.38), (0.035, 0.42), (0.12, 0.48), (0.23, 0.62), (0.26, 0.86), (0.275, 0.88), (0.25, 0.88), (0.21, 0.64), (0.1, 0.52), (0, 0.5)], br, seg=52)] + [tube([(s * 0.24, 0, 0.82), (s * 0.38, 0, 0.82), (s * 0.40, 0, 0.7), (s * 0.31, 0, 0.58), (s * 0.18, 0, 0.55)], 0.02, br) for s in (-1, 1)])
+    put('mic', [ball(0, 0, 0.84, 0.15, m[3], seg=28), lathe([(0, 0), (0.24, 0), (0.25, 0.02), (0.22, 0.045), (0.05, 0.06), (0, 0.06)], m[4], seg=48)], [torus(0, 0, 0.84, 0.153, 0.016, br, a=44, b=8), lathe([(0.015, 0.05), (0.03, 0.09), (0.016, 0.13), (0.016, 0.58), (0.05, 0.62), (0.085, 0.74), (0, 0.74)], br, seg=30)])
+    put('phones', [tube(arc(0.36, math.radians(-8), math.radians(188), 30, (0, 0, 0.46)), 0.04, m[3])] + [cyl(s * 0.34, 0, 0.32, 0.17, 0.12, m[0], seg=40, bevel=0.03, rot=(0, R90, 0)) for s in (-1, 1)] + [cyl(s * 0.255, 0, 0.32, 0.15, 0.07, m[3], seg=36, bevel=0.03, rot=(0, R90, 0)) for s in (-1, 1)], [torus(s * 0.402, 0, 0.32, 0.10, 0.012, br, (0, R90, 0), 40, 8) for s in (-1, 1)])
+
+ONLY = os.environ.get('ONLY', '').split(); J = {k: v for k, v in J.items() if not ONLY or k.replace('_b', '') in ONLY}; names = list(J)
+if PREV:
+    k = [n for n in names if not n.endswith('_b')]; box(0, 0, -0.05, 40, 40, 0.1, material('fl', 0xf1e6cc, 0.8), 0)
+    for i, n in enumerate(k):
+        x, y = (i % 5 - 2) * 1.35, 1.3 - (i // 5) * 1.6
+        for q in (n, n + '_b'):
+            if q in J: J[q].location = (x, y, 0); J[q].rotation_euler = (0, 0, 0.3)
+    world(0xffffff, 0.7); sun((0.5, 0.6, -0.7), 3.6, 0xfff0d8, 0.6); preview(OUT + '/props' + SET + '.jpg', (0, -8.6, 6.2), (0, -0.4, 0.3), 900, 560, 12, 48); print('TRIS', {n: len(J[n].data.polygons) for n in names}); sys.exit()
+import numpy as np; world(0xffffff, 1.0)
+for n, o in J.items():
+    if n.endswith('_b'): unwrap(o, 0.01); dump(o, OUT + '/' + n + '.bin'); np.save(OUT + '/ao_' + n + '.npy', np.ones((32, 32, 3), np.float16)); continue
+    for q in J.values(): q.hide_render = q not in (o, J.get(n + '_b'))
+    unwrap(o, 0.008); im = bake(o, 256, 48, '', 'AO', 4); save(im, OUT + '/ao_' + n); dump(o, OUT + '/' + n + '.bin')
+print('DONE', ' '.join(names))

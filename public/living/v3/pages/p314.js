@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow, sprite, lightTube } from '../../kit.js?v=45';
-import { Rig, badge, V, TAU } from '../lib/b5-kit.js?v=45';
-import { lightPool } from '../../v2/common.js?v=45';
+import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow, sprite, lightTube } from '../../kit.js?v=46';
+import { Rig, badge, V, TAU } from '../lib/b5-kit.js?v=46';
+import { lightPool } from '../../v2/common.js?v=46';
 
 export const meta = { free: true, center: [0.5, 0.74], typeLabel: 'خط زمني' };
 

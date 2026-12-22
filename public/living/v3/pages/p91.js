@@ -1,97 +1,51 @@
-import * as THREE from 'three';
-import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow, lightTube } from '../../kit.js?v=45';
-import { animator, plinth, shadowBlob, V, TAU, softLight } from '../lib/a1-kit.js?v=45';
-import { medal, tweener, shakeX } from '../lib/b1-kit.js?v=45';
+// p91: a little stadium. Six blue medals are what the computer does, six red ones what it gives; each right pair is tied by a golden ribbon over the track.
+import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, band, TAU } from '../lib/atelier.js?v=46';
+import { glyphTex } from '../lib/b1-kit.js?v=46';
+import { props, prop } from '../lib/props.js?v=46';
 
 export const meta = { free: true, center: [0.46, 0.3], typeLabel: 'لعبة: صِل التطبيق بوظيفته' };
-
-const RED = 0xe0453a, BLUE = 0x2f6fdc, TEAL = 0x22b5a8, GOLD = 0xd4ad55;
-const DEV = [
-  ['wires', 'وصلات بجسم اللاعب'], ['drop', 'قياس حامض اللاكتيك'], ['knee', 'جراحة الركبة على الشاشة'],
-  ['bike', 'العجلة الثابتة'], ['tread', 'جهاز الجري'], ['list', 'حاسب الاتحادات'],
-];
-const FUN = [
-  ['flame', 'قراءة السعرات المفقودة'], ['gauge', 'مؤشر التعب والتحمّل'], ['registry', 'تخزين بيانات اللاعبين'],
-  ['rec', 'تسجيل لتبادل الخبرات'], ['pulse', 'بيانات النبض عند مقاومة'], ['route', 'نوع التدريب والمسافة'],
-];
-const PAIRS = [[0, 4], [1, 1], [2, 3], [3, 0], [4, 5], [5, 2]];
-const hex = (c) => '#' + c.toString(16).padStart(6, '0');
+const RED = 0xd8402f, BLUE = 0x2a63c8, GOLD = 0xe0b04a;
+const DEV = [['wires', 'وصلات بجسم اللاعب'], ['drop', 'قياس حامض اللاكتيك'], ['knee', 'جراحة الركبة على الشاشة'], ['bike', 'العجلة الثابتة'], ['tread', 'جهاز الجري'], ['list', 'حاسب الاتحادات']];
+const FUN = [['flame', 'قراءة السعرات المفقودة'], ['gauge', 'مؤشر التعب والتحمّل'], ['registry', 'تخزين بيانات اللاعبين'], ['rec', 'تسجيل لتبادل الخبرات'], ['pulse', 'بيانات النبض عند مقاومة'], ['route', 'نوع التدريب والمسافة']];
+const PAIRS = [[0, 4], [1, 1], [2, 3], [3, 0], [4, 5], [5, 2]], MR = 0.042, TOP = 0.024, AX = 0.074, AZ = 0.135, LANE = 0.034;
+const RIB = [0xf2c14e, 0xff9d5c, 0x6fd6c8, 0xf28aa8, 0xa8d86a, 0x9fb8ff];
 
 export default function build(ctx) {
-  const g = new THREE.Group(); g.position.copy(P(meta.center[0], meta.center[1])); ctx.stage.add(g);
-  const A = animator(ctx, g, 0.92);
-  const tw = tweener();
-  g.add(shadowBlob(0.8, 0.5, 0.28));
+  const S = scene(ctx, meta), g = S.g, gold = brass(), pale = brass(0xf2e0b4), walnut = wood(0x74482b, { scale: 2.2 });
+  lay(S, sunlight(1.0, 0.9, { turn: 0.4, tile: 0.9, k: 0.8 }), { delay: 0.2 }); lay(S, contact(0.86, 0.70, 0.62), { delay: 0.1 });
+  const pill = (hx, hz, r) => { const s = new THREE.Shape(); s.absarc(hx - r, hz - r, r, 0, Math.PI / 2); s.absarc(-hx + r, hz - r, r, Math.PI / 2, Math.PI); s.absarc(-hx + r, -hz + r, r, Math.PI, Math.PI * 1.5); s.absarc(hx - r, -hz + r, r, Math.PI * 1.5, TAU); return s; }, plate = (s, h, y, m, b = 0.003) => { const o = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: Math.max(0.0004, h - b * 2), bevelEnabled: true, bevelSize: b, bevelThickness: b, bevelSegments: 3, curveSegments: 32 }).rotateX(-Math.PI / 2), m); o.position.y = y + b; o.castShadow = o.receiveShadow = true; return o; };
+  const base = new THREE.Group(); base.add(plate(pill(0.318, 0.245, 0.07), 0.02, 0, walnut, 0.005), plate(pill(0.306, 0.233, 0.06), 0.003, 0.0195, gold, 0.001), plate(pill(0.303, 0.23, 0.058), 0.003, 0.0205, enamel(0xf4ead2, { roughness: 0.6, clearcoat: 0.1 }), 0.001)); S.part(base, 0, { dur: 0.8, rise: 0.04 });
+  // the track: red clay, white lanes, a mown field
+  const track = new THREE.Group(), OW = AX + LANE, OZ = AZ + LANE, clay = plate(pill(OW, OZ, OW - 0.001), 0.006, 0.0228, new THREE.MeshStandardMaterial({ color: 0xc94a30, roughness: 0.85 }), 0.0012); track.add(clay); const lane = (o) => { const pts = pill(OW - o, OZ - o, OW - o - 0.001).getPoints(40).map((p) => V(p.x, 0.0289, p.y)); const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 220, 0.0008, 6, true), enamel(0xffffff)); m.scale.y = 1; return m; }; [0.004, 0.0165, 0.029].forEach((o) => track.add(lane(o)));
+  const mow = document.createElement('canvas'); mow.width = 64; mow.height = 256; const mc = mow.getContext('2d'); for (let i = 0; i < 12; i++) { mc.fillStyle = i % 2 ? '#5fae4c' : '#4f9c40'; mc.fillRect(0, i * 21.4, 64, 22); } mc.strokeStyle = 'rgba(255,255,255,.85)'; mc.lineWidth = 2; mc.strokeRect(7, 26, 50, 204); mc.beginPath(); mc.moveTo(7, 128); mc.lineTo(57, 128); mc.stroke(); mc.beginPath(); mc.ellipse(32, 128, 11, 13, 0, 0, TAU); mc.stroke(); const mt = new THREE.CanvasTexture(mow); mt.colorSpace = THREE.SRGBColorSpace; mt.anisotropy = 8; const fx = OW - 0.034, fz = OZ - 0.034, field = new THREE.Mesh(new THREE.ShapeGeometry(pill(fx, fz, fx - 0.001), 32).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: mt, roughness: 0.9 })); const fu = field.geometry.attributes.uv, fp = field.geometry.attributes.position; for (let i = 0; i < fu.count; i++) fu.setXY(i, fp.getX(i) / fx * 0.5 + 0.5, -fp.getZ(i) / fz * 0.5 + 0.5); field.position.y = 0.0292; field.receiveShadow = true; track.add(field); S.part(track, 0.2, { rise: 0.03 });
+  // the stands: three steps on each side, higher toward the back, edged in brass
+  const STEP = [0.078, 0.039, 0.0], stand = enamel(0xefe2c4, { roughness: 0.55, clearcoat: 0.15 }), riser = [enamel(0x2a63c8, { roughness: 0.4 }), enamel(0xd8402f, { roughness: 0.4 })]; [-1, 1].forEach((s) => STEP.forEach((h, k) => { if (!h) return; const o = new THREE.Group(), z = (k - 1) * 0.142 + 0.0; const b = box(0.178, h, 0.138, 0.004, stand), f = box(0.17, h - 0.012, 0.003, 0.0012, riser[s > 0 ? 1 : 0]), l = box(0.18, 0.0035, 0.004, 0.0012, gold); b.position.set(s * 0.209, 0.0232 + h / 2, z); f.position.set(s * 0.209, 0.0232 + h / 2 - 0.002, z + 0.0695); l.position.set(s * 0.209, 0.0232 + h - 0.0015, z + 0.0695); [b, f, l].forEach((m) => { m.castShadow = m.receiveShadow = true; o.add(m); }); S.part(o, 0.3 + (2 - k) * 0.1, { rise: 0.04 }); }));
+  // the runner and the light behind the runner
+  const lap = (u, out) => { const st = 2 * (AZ - AX), L = 2 * st + TAU * AX, s = ((u % 1) + 1) % 1 * L; if (s < st) return out.set(AX, 0, -st / 2 + s); if (s < st + Math.PI * AX) { const a = (s - st) / AX; return out.set(Math.cos(a) * AX, 0, st / 2 + Math.sin(a) * AX); } if (s < 2 * st + Math.PI * AX) return out.set(-AX, 0, st / 2 - (s - st - Math.PI * AX)); const a = (s - 2 * st - Math.PI * AX) / AX; return out.set(-Math.cos(a) * AX, 0, -st / 2 - Math.sin(a) * AX); };
+  const runners = [[0, 0xf0a030, 0], [0.33, 0x2f8fd8, 0.008], [0.63, 0x46a85a, -0.008]].map(([ph, col, off]) => { const o = new THREE.Group(); g.add(o); return { o, ph, col, off }; }), trail = Array.from({ length: 14 }, () => { const s = glow(0xffc560, 0.026, 0); s.renderOrder = 7; g.add(s); return s; });
+  props('b').then((M) => runners.forEach((r) => r.o.add(prop(M, 'peg', { 0: r.col, 2: 0xf1d6b4 }, { k: 0.52 }))));
 
-  // the running track: a red stadium oval with white lane lines and a finished underside
-  const track = new THREE.Group();
-  const oval = (rx, rz, n = 80) => { const s = new THREE.Shape(); for (let i = 0; i <= n; i++) { const a = i / n * TAU; const x = Math.cos(a) * rx, y = Math.sin(a) * rz; i ? s.lineTo(x, y) : s.moveTo(x, y); } return s; };
-  const shp = oval(0.2, 0.2); shp.holes.push(new THREE.Path(oval(0.135, 0.135).getPoints(80)));
-  const slab = new THREE.Mesh(new THREE.ExtrudeGeometry(shp, { depth: 0.004, bevelEnabled: false, bevelSegments: 2, curveSegments: 40 }), glossy(0xd8452f, { roughness: 0.55, clearcoat: 0.3 }));
-  slab.rotation.x = -Math.PI / 2; slab.position.y = 0.004;
-  const lane = new THREE.Mesh(new THREE.TorusGeometry(1, 0.0012, 6, 120), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, toneMapped: false })); lane.rotation.x = Math.PI / 2; lane.scale.set(0.168, 0.168, 1); lane.position.y = 0.0105;
-  const grass = new THREE.Mesh(new THREE.ExtrudeGeometry(oval(0.135, 0.135), { depth: 0.008, bevelEnabled: false, curveSegments: 40 }), mat(0x6fb56a, { roughness: 0.8 })); grass.rotation.x = -Math.PI / 2; grass.position.y = 0.004;
-  track.add(slab, lane, grass); shadowed(track); A.add(track, { at: 0.1, dur: 0.9, rise: 0.06 });
-
-  // the runner: a glowing dot with a short comet tail, pulse line rising off the track
-  const runner = new THREE.Group(); const rd = new THREE.Mesh(new THREE.SphereGeometry(0.02, 16, 12), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff0c0, emissiveIntensity: 1 })); runner.add(rd, glow(0xffd27a, 0.1, 0.9)); g.add(runner);
-  const trail = []; for (let i = 0; i < 12; i++) { const s = softLight(0xffd27a, 0.03 - i * 0.002, 0); g.add(s); trail.push(s); }
-  const pulse = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-0.26, 0.04, 0], [-0.18, 0.04, 0], [-0.15, 0.12, 0], [-0.11, -0.0, 0], [-0.07, 0.08, 0], [-0.04, 0.04, 0], [0.26, 0.04, 0]].map((a) => V(...a))), 80, 0.0035, 6), new THREE.MeshBasicMaterial({ color: 0xff7a5a, transparent: true, opacity: 0.0, toneMapped: false }));
-  pulse.position.set(0, 0.0, 0.0); pulse.visible = false;
-
-  // medallions
-  const mk = (arr, side, i, col, at) => {
-    const x = (side === 0 ? -1 : 1) * (i % 2 ? 0.27 : 0.405), zz = (Math.floor(i / 2) - 1) * 0.165;
-    const m = medal(arr[i][0], col, 0.066, { th: 0.02, bg: hex(col), fg: '#ffffff' });
-    m.position.set(x, 0.03, zz);
-    const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.018, 36), glossy(0xf2ead8, { roughness: 0.4 })); stand.position.y = -0.018; m.add(stand);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.004, 8, 40), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, toneMapped: false })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.014; m.add(ring);
-    shadowed(m); A.add(m, { at, dur: 0.7, rise: 0.12 });
-    m.userData.keepY = false; return { m, ring, side, i, x, z: zz, matched: false, lift: 0, bump: -9 };
+  const mk = (arr, side, i) => {
+    const col = side ? RED : BLUE, s = side ? 1 : -1, x = s * (i % 2 ? 0.164 : 0.254), z = (Math.floor(i / 2) - 1) * 0.142 + (i % 2 ? 0.012 : -0.012), o = new THREE.Group(), y0 = TOP - 0.0008 + STEP[Math.floor(i / 2)]; o.position.set(x, y0, z + 0.004); g.add(o); S.part(o, 0.5 + (side * 6 + i) * 0.07, { rise: 0.04 });
+    const ped = lathe([[0, 0], [0.03, 0], [0.032, 0.003], [0.03, 0.008], [0.017, 0.012], [0.012, 0.018], [0, 0.018]], walnut, 36); ped.castShadow = ped.receiveShadow = true; o.add(ped); const face = new THREE.Group(); face.position.y = 0.045; face.rotation.x = -0.42; o.add(face); const spin = new THREE.Group(); face.add(spin);
+    const body = mesh(new THREE.CylinderGeometry(MR - 0.001, MR - 0.001, 0.007, 56).rotateX(Math.PI / 2), enamel(col, { roughness: 0.25 })), rim = band(MR, 0.006, 0.0115, gold), gt = new THREE.Mesh(new THREE.CircleGeometry(MR * 0.88, 48), new THREE.MeshStandardMaterial({ map: glyphTex(arr[i][0], '#fff6dc', '#' + new THREE.Color(col).getHexString()), roughness: 0.62, envMapIntensity: 0.45 })), bk = gt.clone(); gt.position.z = 0.0037; bk.position.z = -0.0037; bk.rotation.y = Math.PI; body.castShadow = true; spin.add(body, rim, gt, bk);
+    const lm = new THREE.MeshStandardMaterial({ color: 0xffe0a0, emissive: 0xffc04a, emissiveIntensity: 0, roughness: 0.3 }), lr = new THREE.Mesh(new THREE.TorusGeometry(MR + 0.0042, 0.0016, 8, 64), lm); spin.add(lr); const gl = glow(side ? 0xff8a6a : 0x7ab0ff, 0.14, 0); gl.renderOrder = 7; gl.position.y = 0.045; o.add(gl);
+    const hz = mesh(new THREE.BoxGeometry(0.09, 0.09, 0.085), new THREE.MeshBasicMaterial({ visible: false }), 0, 0.045, 0); o.add(hz); const r = { o, y0, spin, lm, gl, side, i, x, z: z + 0.004, matched: false, lift: 0, on: 0, shake: 0, turn: 0 }; ctx.tap(hz, () => pick(r)); return r;
   };
-  const dev = DEV.map((_, i) => mk(DEV, 0, i, BLUE, 0.7 + i * 0.12));
-  const fun = FUN.map((_, i) => mk(FUN, 1, i, RED, 1.2 + i * 0.12));
-  dev.forEach((d) => A.hint(d.m, BLUE, 0.07, 0.014, [-Math.PI / 2, 0, 0]));
-
-  let sel = null, matched = 0, shakeT = -9, shakeObj = null;
-  const tubes = [];
-  const link = (d, f) => {
-    const a = V(d.x, 0.07, d.z), b = V(f.x, 0.07, f.z);
-    const t = lightTube(new THREE.QuadraticBezierCurve3(a, V((a.x + b.x) / 2, 0.3, (a.z + b.z) / 2), b), { radius: 0.0055, color: GOLD, speed: 0.6 }); t.userData.fill(0); g.add(t); tubes.push({ t, at: A.now });
-  };
-  dev.forEach((d) => A.touch(d.m, () => {
-    if (d.matched) return; if (sel && sel !== d) sel.lift = 0; sel = d; d.lift = 1;
-    ctx.ui.card({ tag: 'تطبيق الحاسب', title: DEV[d.i][1], body: 'اختر الوظيفة الأخص بهذا التطبيق من الصف الأحمر.', color: BLUE }); ctx.ui.hud('اختر وظيفته');
-  }, { color: BLUE }));
-  fun.forEach((f) => A.touch(f.m, () => {
-    if (f.matched) return;
+  const all = [...DEV.map((_, i) => mk(DEV, 0, i)), ...FUN.map((_, i) => mk(FUN, 1, i))]; let sel = null, matched = 0; const ribbons = [];
+  function link(d, f) { const a = V(d.x, d.y0 + 0.088, d.z), b = V(f.x, f.y0 + 0.088, f.z), c = new THREE.QuadraticBezierCurve3(a, V((a.x + b.x) / 2, 0.29 + ribbons.length * 0.012, (a.z + b.z) / 2), b), col = RIB[ribbons.length], m = new THREE.Mesh(new THREE.TubeGeometry(c, 70, 0.0026, 10), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.55, roughness: 0.3, metalness: 0.4 })); m.castShadow = true; m.userData.n = m.geometry.index.count; m.geometry.setDrawRange(0, 0); g.add(m); const s = glow(col, 0.05, 0); s.renderOrder = 9; g.add(s); ribbons.push({ m, c, s, k: 0 }); }
+  function pick(r) {
+    if (r.matched) return;
+    if (!r.side) { if (sel && sel !== r) sel.lift = 0; sel = r; r.lift = 1; ctx.sfx.pop?.(); ctx.ui.card({ tag: 'تطبيق الحاسب', title: DEV[r.i][1], body: 'اختر الوظيفة الأخص بهذا التطبيق من الصف الأحمر.', color: BLUE }); ctx.ui.hud('اختر وظيفته'); return; }
     if (!sel) { ctx.ui.toast('ابدأ بتطبيق من الصف الأزرق'); return; }
-    const ok = PAIRS.some(([a, b]) => a === sel.i && b === f.i);
-    if (ok) {
-      sel.matched = f.matched = true; const d = sel; sel = null; d.lift = 0; matched++; link(d, f);
-      [d, f].forEach((o) => { o.ring.material.opacity = 0.95; o.ring.material.color.setHex(GOLD); o.m.userData.face.material.emissive = new THREE.Color(GOLD); o.m.userData.face.material.emissiveIntensity = 0.3; });
-      ctx.sfx.good?.(); ctx.fx.burst(V((d.x + f.x) / 2, 0.15, 0).add(g.position), GOLD, 20, 0.3, 0.03);
-      ctx.ui.card({ tag: 'وصلة صحيحة', title: DEV[d.i][1], body: `ترتبط بـ: ${FUN[f.i][1]}.`, color: GOLD }); ctx.ui.hud(`${matched} من ٦`);
-      if (matched === 6) setTimeout(() => ctx.ui.done(), 1800);
-    } else { shakeT = A.now; shakeObj = f; ctx.sfx.bad?.(); ctx.ui.toast('ليست الوظيفة الأخص'); }
-  }, { color: RED }));
-  ctx.ui.hud('اختر تطبيقاً ثم وظيفته');
-
-  const rp = new THREE.EllipseCurve(0, 0, 0.245, 0.122);
-  return {
-    update(t, dt, e) {
-      A.update(t, dt, e); tw.update(dt);
-      const a = -t * 0.9 - 1; const rx = Math.cos(a) * 0.168, rz = Math.sin(a) * 0.168;
-      runner.position.set(rx, 0.04, rz);
-      trail.forEach((s, i) => { const b = a + (i + 1) * 0.11; s.position.set(Math.cos(b) * 0.168, 0.034, Math.sin(b) * 0.168); s.material.opacity = (1 - i / 12) * 0.55 * clamp01((t - 1.5) / 1); });
-      [...dev, ...fun].forEach((o) => {
-        const y = o.m.userData.y1 ?? 0.03; const lift = o.lift;
-        o.ring.material.opacity = o.matched ? 0.95 : lift ? 0.9 : 0;
-        if (o.ring.material.opacity > 0 && !o.matched) o.ring.material.color.setHex(BLUE);
-        o.m.position.x = o.x + (shakeObj === o ? shakeX(shakeT, t, 0.012) : 0);
-        o.m.rotation.y = lift ? t * 1.5 : o.matched ? Math.sin(t * 1.4 + o.i) * 0.3 : 0;
-      });
-      tubes.forEach((u) => { u.t.userData.fill(clamp01((t - u.at) / 0.9)); u.t.userData.update(dt); });
-    },
-  };
+    if (!PAIRS.some(([a, b]) => a === sel.i && b === r.i)) { r.shake = 1; ctx.sfx.bad?.(); ctx.ui.toast('ليست الوظيفة الأخص'); return; }
+    const d = sel; sel = null; d.lift = 0; d.matched = r.matched = true; d.turn = r.turn = 1; matched++; link(d, r); ctx.sfx.good?.(); S.burst(V((d.x + r.x) / 2, 0.16, (d.z + r.z) / 2), GOLD, 28, 0.34, 0.028); ctx.ui.card({ tag: 'وصلة صحيحة', title: DEV[d.i][1], body: `ترتبط بـ: ${FUN[r.i][1]}.`, color: GOLD }); ctx.ui.hud(`${matched} من ٦`); if (matched === 6) setTimeout(() => ctx.ui.done(), 1900);
+  }
+  ctx.ui.hud('اختر تطبيقاً ثم وظيفته'); const v = V(), w = V();
+  S.loop((t, dt, e) => {
+    const pace = 0.075 + matched * 0.006, u0 = t * pace; runners.forEach((r, i) => { lap(u0 + r.ph, v); lap(u0 + r.ph + 0.01, w); const k = 1 + r.off / AX; r.o.position.set(v.x * k, 0.029 + Math.abs(Math.sin(t * 9 + i * 2)) * 0.005, v.z * (1 + r.off / AZ)); r.o.rotation.set(0, Math.atan2(w.x - v.x, w.z - v.z), 0); r.o.rotateX(0.22); r.o.scale.setScalar(Math.max(0.0001, easeBack(clamp01((t - 1.1 - i * 0.15) / 0.6)) * e)); }); trail.forEach((s, i) => { lap(u0 - (i + 1) * 0.012, v); s.position.set(v.x, 0.036, v.z); s.material.opacity = (1 - i / 14) * 0.45 * e * clamp01((t - 1.6) / 0.8); });
+    all.forEach((r) => { r.on = THREE.MathUtils.damp(r.on, r.lift || r.matched ? 1 : 0, 7, dt); r.shake = Math.max(0, r.shake - dt * 2); r.turn = Math.max(0, r.turn - dt * 0.9); r.o.position.y = r.y0 + (r.lift ? 0.012 * r.on : 0); r.spin.rotation.y = smooth(1 - r.turn) * TAU * (r.turn > 0 ? 1 : 0) + Math.sin(t * 0.9 + r.i * 1.3 + r.side) * 0.14 + Math.sin(r.shake * 34) * 0.4 * r.shake; r.lm.emissiveIntensity = r.on * (1.1 + 0.4 * Math.sin(t * 4)); const call = (!r.side && !sel) || (r.side && sel); r.gl.material.opacity = (r.matched ? 0.18 : r.lift ? 0.42 : call ? 0.13 + 0.12 * Math.sin(t * 2.6 + r.i) : 0.03) * e * clamp01((t - 1.4) / 0.6); });
+    ribbons.forEach((r, i) => { r.k = Math.min(1, r.k + dt / 0.85); r.m.geometry.setDrawRange(0, Math.floor(r.m.userData.n / 6 * smooth(r.k)) * 6); r.m.visible = e > 0.05; const u = r.k < 1 ? smooth(r.k) : (t * 0.3 + i * 0.17) % 1; r.c.getPoint(u, r.s.position); r.s.material.opacity = (r.k < 1 ? 0.9 : Math.sin(u * Math.PI) * 0.6) * e; });
+  });
+  return { update: S.update };
 }

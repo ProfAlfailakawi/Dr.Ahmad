@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow, sprite, lightTube } from '../../kit.js?v=45';
-import { inked } from '../../pencil.js?v=45';
-import { contact } from '../../look.js?v=45';
-import { TAU, revealer, bumper, canvasTex, faceMat, fillText, hintGlow, pulseHint, setSpr, burstAt } from '../lib/a6-kit.js?v=45';
+import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow, sprite, lightTube } from '../../kit.js?v=46';
+import { inked } from '../../pencil.js?v=46';
+import { contact } from '../../look.js?v=46';
+import { TAU, revealer, bumper, canvasTex, faceMat, fillText, hintGlow, pulseHint, setSpr, burstAt } from '../lib/a6-kit.js?v=46';
 
 export const meta = { free: true, center: [0.47, 0.7], typeLabel: 'مجسّم يتفكك' };
 

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow, sprite, lightTube } from '../../kit.js?v=45';
-import { inked } from '../../pencil.js?v=45';
-import { Rig, hexCoin, V, TAU, css } from '../lib/a5-kit.js?v=45';
-import { lightPool } from '../../v2/common.js?v=45';
+import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow, sprite, lightTube } from '../../kit.js?v=46';
+import { inked } from '../../pencil.js?v=46';
+import { Rig, hexCoin, V, TAU, css } from '../lib/a5-kit.js?v=46';
+import { lightPool } from '../../v2/common.js?v=46';
 
 export const meta = { free: true, center: [0.3, 0.66], typeLabel: 'شجرة ضوئية' };
 

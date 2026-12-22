@@ -1,7 +1,7 @@
 // Shared helpers for the a8 batch of hand-built pages (387 … 429).
 import * as THREE from 'three';
-import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow } from '../../kit.js?v=45';
-import { tagSprite, setSpr } from '../../v2/common.js?v=45';
+import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow } from '../../kit.js?v=46';
+import { tagSprite, setSpr } from '../../v2/common.js?v=46';
 
 export const TAU = Math.PI * 2;
 export const toAr = (n) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
@@ -15,6 +15,7 @@ export function scene(ctx, meta) {
     g, parts, pulses, tags, now: 0,
     // register a piece that builds itself at `delay` s. Inked pieces draw, others grow + rise.
     part(obj, delay = 0, { dur = 0.9, rise = 0.05 } = {}) {
+      if (!obj.parent) g.add(obj);
       parts.push({ obj, delay, dur, rise, y0: obj.position.y, s0: obj.scale.clone(), ink: !!obj.userData.reveal });
       if (!obj.userData.reveal) obj.scale.setScalar(0.0001);
       return obj;
@@ -97,7 +98,7 @@ export function shake(obj, t0, now, amp = 0.012) { const k = now - t0; return k 
 export { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow, tagSprite, setSpr };
 
 // ---- round 2 additions -----------------------------------------------------
-import { lightPool, softLight } from '../../v2/common.js?v=45';
+import { lightPool, softLight } from '../../v2/common.js?v=46';
 export { lightPool, softLight };
 // a soft dark contact shadow lying on the page
 let _sh;

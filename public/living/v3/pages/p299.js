@@ -1,7 +1,7 @@
 // p299: twelve gifts of the virtual classroom and two places to keep them. What saves money becomes a coin in the glass jar;
 // what lifts a limit becomes one more learner walking round the globe.
-import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, words, setSpr, picture, many, band, toAr, TAU } from '../lib/atelier.js?v=46';
-import { props, prop } from '../lib/props.js?v=46';
+import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, words, setSpr, picture, many, band, toAr, TAU } from '../lib/atelier.js?v=47';
+import { props, prop } from '../lib/props.js?v=47';
 
 export const meta = { free: true, center: [0.5, 0.4], typeLabel: 'لعبة فرز', title: 'صنّف مزايا الفصول الافتراضية' };
 const ITEMS = [

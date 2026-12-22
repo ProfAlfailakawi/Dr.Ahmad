@@ -24,6 +24,8 @@ export const hand = (m) => { const o = new THREE.Group(), wr = lathe([[0, 0], [0
 // A printed or lit face whose drawing keeps its own colours: little of the room falls on it, most of it shines by itself.
 export const lit = (map, k = 0.62) => { const c = Math.max(0.08, 0.80 - k); return new THREE.MeshStandardMaterial({ map, color: new THREE.Color(c, c, c), roughness: 0.95, metalness: 0, envMapIntensity: 0.25, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: k }); };
 // Blown glass, seen by its edges and one soft window of light.
+// Printed card stock: the drawing keeps its own ivory instead of going grey under the tone curve.
+export const paper = (map) => { const m = lit(map, 0.94); m.toneMapped = false; return m; };
 export const glass = (tint = 0xeaf7ff, o = 0.26) => new THREE.MeshPhysicalMaterial({ color: tint, roughness: 0.03, metalness: 0, clearcoat: 1, transparent: true, opacity: o, depthWrite: false, envMapIntensity: 1.5, side: THREE.DoubleSide });
 // The glass and the sand of the carved hourglass (prop 'hour', 0.1 tall at k = 1). tick(t) lets the sand run and turns it over.
 export function sandglass(sand = 0xf2b23a, period = 14) {

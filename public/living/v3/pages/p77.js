@@ -10,7 +10,7 @@ const STEPS = [
   { p: 'book', c: 0x7fbf4a, s: 0.80, tag: 'المصادر', title: 'تحديد المراجع والمصادر', body: 'اختيار المراجع والمصادر المناسبة للعملية التعليمية.' },
   { p: 'bag', c: 0xe5b93c, s: 0.98, tag: 'الحقائب', title: 'الحقائب الإلكترونية', body: 'توظيفها لتطوير مهارات التعلم الذاتي وتحسين التواصل مع المعلم.' },
 ];
-const SOCK = [V(-0.185, 0.225, 0), V(0.185, 0.255, 0), V(-0.155, 0.395, 0), V(0.155, 0.425, 0), V(0, 0.545, 0)], SLOT = [[0.0, 0.175], [-0.2, 0.175], [0.2, 0.175], [-0.105, 0.085], [0.105, 0.085]], PLACE = [2, 0, 4, 1, 3], HR = 0.062, TY = 0.026;
+const SOCK = [V(-0.185, 0.172, 0), V(0.185, 0.192, 0), V(-0.152, 0.302, 0), V(0.152, 0.322, 0), V(0, 0.415, 0)], SLOT = [[0.0, 0.175], [-0.2, 0.175], [0.2, 0.175], [-0.105, 0.085], [0.105, 0.085]], PLACE = [2, 0, 4, 1, 3], HR = 0.054, TY = 0.026;
 
 export default function build(ctx) {
   const S = scene(ctx, meta), g = S.g, gold = brass(), pale = brass(0xf2e2ba), walnut = wood(0x5f3a22, { scale: 2.2 });
@@ -40,10 +40,10 @@ export default function build(ctx) {
   const dst = V();
   S.loop((t, dt, e) => {
     now = t; parts.forEach((q) => {
-      const k = easeBack(clamp01((t - 0.8 - q.i * 0.12) / 0.7)) * e; q.shake = Math.max(0, q.shake - dt * 1.8); dst.set(SOCK[q.i].x, SOCK[q.i].y - 0.049, Z + 0.012);
+      const k = easeBack(clamp01((t - 0.8 - q.i * 0.12) / 0.7)) * e; q.shake = Math.max(0, q.shake - dt * 1.8); dst.set(SOCK[q.i].x, SOCK[q.i].y - 0.043, Z + 0.012);
       if (q.state === 'idle') { q.o.position.copy(q.home); q.o.rotation.set(0, 0.32 * Math.sin(t * 0.8 + q.spin) + Math.sin(q.shake * 32) * 0.3 * q.shake, 0); q.o.scale.setScalar(Math.max(0.0001, k)); }
-      else if (q.state === 'fly') { q.t += dt / 1.05; const f = smooth(q.t); q.o.position.lerpVectors(q.home, dst, f); q.o.position.y += Math.sin(f * Math.PI) * 0.07; q.o.position.z += Math.sin(f * Math.PI) * 0.12; q.o.rotation.y = f * TAU; if (q.t >= 1) { q.state = 'done'; limbs[q.i].to = 1; S.burst(dst.clone().add(V(0, 0.05, 0.03)), q.st.c, 30, 0.36, 0.028); ctx.sfx.chime?.(); } }
-      else { q.o.position.copy(dst); q.o.rotation.set(0, 0.3 * Math.sin(t * 0.9 + q.i), 0); q.o.scale.setScalar(0.92 * e || 0.0001); }
+      else if (q.state === 'fly') { q.t += dt / 1.05; const f = smooth(q.t); q.o.position.lerpVectors(q.home, dst, f); q.o.position.y += Math.sin(f * Math.PI) * 0.07; q.o.position.z += Math.sin(f * Math.PI) * 0.12; q.o.rotation.y = f * TAU; q.o.scale.setScalar(1 - 0.18 * f); if (q.t >= 1) { q.state = 'done'; limbs[q.i].to = 1; S.burst(dst.clone().add(V(0, 0.05, 0.03)), q.st.c, 30, 0.36, 0.028); ctx.sfx.chime?.(); } }
+      else { q.o.position.copy(dst); q.o.rotation.set(0, 0.3 * Math.sin(t * 0.9 + q.i), 0); q.o.scale.setScalar(0.82 * e || 0.0001); }
       q.gl.material.opacity = q.state === 'idle' ? (0.10 + 0.10 * Math.sin(t * 2.4 + q.i)) * k : 0; setSpr(q.tag, q.wide, q.state === 'idle' ? smooth((t - 1.6 - q.i * 0.08) / 0.5) * e : 0); q.tag.visible = q.state === 'idle';
     });
     limbs.forEach((b, i) => { b.k = Math.min(1, b.k + (b.to ? dt / 0.9 : 0)); b.wire.geometry.setDrawRange(0, Math.floor(b.n / 6 * b.k) * 6); const on = b.k >= 1 ? 1 : 0; b.rm.emissiveIntensity = on ? 1.1 + 0.3 * Math.sin(t * 2.6 + i) : (i === next && t > 2.6 ? 0.35 + 0.35 * Math.sin(t * 3.4) : 0); b.gl.material.opacity = (on ? 0.20 + 0.05 * Math.sin(t * 2 + i) : 0) * e; const u = b.to && b.k < 1 ? b.k : (t * 0.45 + i * 0.21) % 1; b.path.getPoint(clamp01(u), b.spark.position); b.spark.position.z += 0.007; b.spark.material.opacity = b.to ? Math.sin(u * Math.PI) * 0.8 * e : 0; });

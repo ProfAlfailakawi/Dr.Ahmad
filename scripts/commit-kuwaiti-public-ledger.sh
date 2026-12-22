@@ -56,8 +56,8 @@ for attempt in 1 2 3 4 5; do
     [ "${#present[@]}" -gt 0 ] || exit 20
     git add -f -- "${present[@]}"
     git diff --cached --quiet && exit 20
-    git commit -m "$message"
-    git push origin HEAD:main
+    git commit -m "$message" -m "[skip ci]"
+    bash "$GITHUB_WORKSPACE/.github/scripts/push-main.sh"
   ) || status=$?
   if [ "$status" -eq 0 ]; then
     echo "✓ ثُبّت سجل النسخة الكويتية فوق أحدث main."

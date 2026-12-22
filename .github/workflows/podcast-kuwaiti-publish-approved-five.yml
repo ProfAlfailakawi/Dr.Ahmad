@@ -130,6 +130,7 @@ jobs:
 
       - name: Commit only the lightweight public ledger
         env:
+          MAIN_PUSH_KEY: ${{ secrets.MAIN_PUSH_KEY }}
           KUWAITI_LEDGER_COMMIT_MESSAGE: 'chore: publish five owner-approved Kuwaiti dialogues'
         run: bash scripts/commit-kuwaiti-public-ledger.sh
 

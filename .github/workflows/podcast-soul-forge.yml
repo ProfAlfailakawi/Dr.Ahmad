@@ -129,6 +129,8 @@ jobs:
       # قابلاً لإعادة البناء من R2 بـreconcile-audio-meta على أي حال.
       - name: تثبيت السجلّ في المستودع
         continue-on-error: true
+        env:
+          MAIN_PUSH_KEY: ${{ secrets.MAIN_PUSH_KEY }}
         run: |
           if git diff --quiet -- src/data/audio-meta.json; then
             echo "لا تغييرات في السجلّ."
@@ -137,9 +139,9 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add src/data/audio-meta.json
-          git commit -m "chore: نشر سجلّ حلقات مصنع الروح"
+          git commit -m "chore: نشر سجلّ حلقات مصنع الروح" -m "[skip ci]"
           for attempt in 1 2 3 4 5; do
-            if git push origin HEAD:main; then
+            if bash "$GITHUB_WORKSPACE/.github/scripts/push-main.sh"; then
               echo "ثُبّت السجلّ (محاولة ${attempt})."
               exit 0
             fi

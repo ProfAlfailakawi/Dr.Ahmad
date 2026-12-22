@@ -213,6 +213,8 @@ jobs:
 
       - name: Commit release manifests
         if: steps.prepare.outputs.has_work == 'true'
+        env:
+          MAIN_PUSH_KEY: ${{ secrets.MAIN_PUSH_KEY }}
         run: |
           npm run audio:guard
           git config user.name "github-actions[bot]"
@@ -234,11 +236,11 @@ jobs:
           if git diff --cached --quiet; then
             echo "No manifest changes to commit."
           else
-            git commit -m "chore: publish locked manual podcast dialogue"
+            git commit -m "chore: publish locked manual podcast dialogue" -m "[skip ci]"
             # إعادةُ محاولةٍ فوق أحدث main: التصادم مع دفعةٍ متزامنة عارضٌ لا عطل.
             pushed=0
             for attempt in 1 2 3; do
-              if git pull --rebase --autostash origin main && git push origin HEAD:main; then pushed=1; break; fi
+              if git pull --rebase --autostash origin main && bash "$GITHUB_WORKSPACE/.github/scripts/push-main.sh"; then pushed=1; break; fi
               sleep $((attempt * 5))
             done
             if [ "$pushed" != 1 ]; then echo "::error::تعذّر نشر الحلقة بعد ثلاث محاولات."; exit 1; fi

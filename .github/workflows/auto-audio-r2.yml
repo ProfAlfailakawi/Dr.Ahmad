@@ -385,6 +385,8 @@ jobs:
 
       - name: Commit generated manifests only after R2 is durable
         if: steps.supervisor_live.outputs.has_work == 'true' || github.event_name == 'workflow_dispatch'
+        env:
+          MAIN_PUSH_KEY: ${{ secrets.MAIN_PUSH_KEY }}
         run: |
           set -euo pipefail
           npm run audio:guard
@@ -444,8 +446,8 @@ jobs:
                 echo "No audio ledger changes to publish."
                 exit 20
               fi
-              git commit -m "chore: auto-publish verified audio ledger"
-              git push origin HEAD:main
+              git commit -m "chore: auto-publish verified audio ledger" -m "[skip ci]"
+              bash "$GITHUB_WORKSPACE/.github/scripts/push-main.sh"
             ) && pushed="نعم" || status=$?
             if [ "${status:-0}" -eq 20 ]; then pushed="لا تغييرات"; fi
             if [ -n "$pushed" ]; then break; fi

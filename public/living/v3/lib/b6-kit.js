@@ -84,7 +84,7 @@ export function haloText(text, { size = 56, color = '#1f2b36', halo = '#ffffff',
   lines.forEach((l, k) => { const y = size * 0.15 + lh * (k + 0.5); g.globalAlpha = 0.96; g.strokeText(l, w / 2, y); g.globalAlpha = 1; g.fillStyle = col; g.fillText(l, w / 2, y); });
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false }));
-  const wu = w / 1900; sp.scale.set(wu, wu * h / w, 1); sp.userData.aspect = h / w; sp.userData.w = wu; sp.renderOrder = 6;
+  const wu = w / 1900; sp.scale.set(wu, wu * h / w, 1); sp.userData.aspect = h / w; sp.userData.w = wu; sp.userData.plate = true; sp.renderOrder = 6;
   return sp;
 }
 

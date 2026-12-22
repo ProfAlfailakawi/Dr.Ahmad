@@ -96,7 +96,7 @@ export function sprite(text, w = 0.2, opts = {}) {
   const c = textCanvas(text, opts);
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(c), transparent: true, depthWrite: false, toneMapped: false }));
   s.scale.set(w, w * c.height / c.width, 1);
-  s.userData.aspect = c.height / c.width;
+  s.userData.aspect = c.height / c.width; s.userData.plate = true;
   s.renderOrder = 6;
   return s;
 }

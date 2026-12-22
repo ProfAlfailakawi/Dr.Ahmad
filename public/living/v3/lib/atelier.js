@@ -36,7 +36,7 @@ export function plaque(text, w = 0.2, { size = 46, sub = '', color = '#2a2018', 
   };
   const t = picture(W, H, (g) => draw(g, [text, sub]));
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false, toneMapped: false }));
-  s.userData = { aspect: H / W, w, say(a, b = '') { t.userData.redraw((g) => draw(g, [a, b])); } }; s.renderOrder = order; s.scale.setScalar(0.0001);
+  s.userData = { plate: true, aspect: H / W, w, say(a, b = '') { t.userData.redraw((g) => draw(g, [a, b])); } }; s.renderOrder = order; s.scale.setScalar(0.0001);
   return s;
 }
 

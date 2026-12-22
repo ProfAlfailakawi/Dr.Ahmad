@@ -50,7 +50,7 @@ export function iconTexture(kind, o) { const t = new THREE.CanvasTexture(iconCan
 // Round coloured medallion that always faces the camera (no aspect => not counted as a text label).
 export function badge(kind, color, size = 0.05) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTexture(kind, { bg: css(color), size: 128 }), transparent: true, depthWrite: false, toneMapped: false }));
-  s.scale.setScalar(size); s.renderOrder = 7; return s;
+  s.scale.setScalar(size); s.renderOrder = 7; s.userData.plate = true; return s;
 }
 // Hex prism coin whose top face carries an icon (axis = local Y).
 export function hexCoin(kind, color, r = 0.04, h = 0.014) {

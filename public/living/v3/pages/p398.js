@@ -54,7 +54,7 @@ function mkTech(i) {
 
 
 export default function build(ctx) {
-  const S = scene(ctx, meta), g = S.g;
+  const S = scene(ctx, meta), g0 = S.g; const g = new THREE.Group(); g.scale.setScalar(0.88); g0.add(g);
   const sh0 = contactShadow(0.95, 0.5, 0.35); sh0.position.set(0, 0.0015, 0.05); g.add(sh0);
   // ---- the easel and the round chalkboard
   const board = new THREE.Group(); board.position.set(-0.1, 0, -0.14); g.add(board);

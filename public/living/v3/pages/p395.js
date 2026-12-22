@@ -78,7 +78,7 @@ function model(k, c) {
 }
 
 export default function build(ctx) {
-  const S = scene(ctx, meta, 1.06), g = S.g;
+  const S = scene(ctx, meta, 1.06), g0 = S.g; const g = new THREE.Group(); g.scale.setScalar(0.9); g0.add(g);
   const pad = plinth(0.37, { color: 0x2e4250 }); g.add(pad); S.part(pad, 0.1, { dur: 0.8, rise: 0 });
   g.add(contactShadow(0.9, 0.9, 0.4));
   const wash = lightPool(0xf29a2e, 0.34, 0.0); wash.position.y = 0.027; g.add(wash);

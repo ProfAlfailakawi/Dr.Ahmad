@@ -326,7 +326,12 @@ function stopExperience() {
   current.root.remove(current.stage);
   current.root.remove(current.sweep);
   current.fx.clear();
-  current.stage.traverse((o) => { o.geometry?.dispose?.(); });
+  // Everything the scene drew leaves the phone's memory. A picture shared with another scene is simply sent again when it is next needed.
+  const free = (v) => { if (v?.isTexture && !v.isRenderTargetTexture) v.dispose(); };
+  current.stage.traverse((o) => {
+    o.geometry?.dispose?.(); if (o.isInstancedMesh) o.dispose();
+    for (const m of [o.material].flat()) { if (!m) continue; Object.values(m).forEach(free); Object.values(m.uniforms || {}).forEach((u) => free(u?.value)); m.dispose(); }
+  });
   current = null;
 }
 
@@ -393,6 +398,28 @@ function tick(dt) {
   c.inst.update(c.t, dt, ease(c.e));
   if (c.extras?.length) c.extras = c.extras.filter((x) => { try { return x.update(dt) !== false; } catch (e) { noteError('extra', e); return false; } });
   c.fx.update(dt);
+  try { keepLabels(c, dt); } catch (e) { noteError('labels', e); }
+}
+
+// A label is never cut by the edge of the screen or hidden under the hint: the scene stays exactly on its print, only the words slide inwards.
+const plateV = new THREE.Vector3(), plateS = new THREE.Vector3();
+function keepLabels(c, dt) {
+  c.plateAt = (c.plateAt ?? 0) - dt;
+  if (!c.plates || c.plateAt <= 0) {
+    c.plateAt = 0.8; c.plates = []; c.stage.traverse((o) => { if (o.isSprite && o.userData.plate) { o.frustumCulled = false; c.plates.push(o); } });
+    const h = $('hud').getBoundingClientRect(), H = activeCanvas?.clientHeight || innerHeight; c.plateTop = h.height ? 1 - ((h.bottom + 6) / H) * 2 : 0.86;
+  }
+  if (!c.plates.length) return;
+  c.stage.updateWorldMatrix(true, false); const E = c.camera.projectionMatrix.elements, B = 0.975;
+  const room = (over) => (over <= 0 ? 0 : over * Math.min(1, Math.max(0, (0.72 - over) / 0.22)));   // a label far outside the view is let go, not dragged along the edge
+  for (const o of c.plates) {
+    if (!o.visible || o.scale.x < 0.002) continue;
+    o.updateWorldMatrix(true, false); plateS.setFromMatrixScale(o.matrixWorld); plateV.setFromMatrixPosition(o.matrixWorld).applyMatrix4(c.camera.matrixWorldInverse);
+    const d = -plateV.z; if (d < 0.02) continue;
+    const kx = E[0] / d, ky = E[5] / d, x = plateV.x * kx - E[8], y = plateV.y * ky - E[9], hw = plateS.x * 0.5 * kx, hh = plateS.y * 0.5 * ky;
+    const sx = hw > B ? 0 : room(-(x - hw) - B) - room(x + hw - B), sy = -room(y + hh - c.plateTop);
+    o.center.set(0.5 - sx / (2 * hw), 0.5 - sy / (2 * hh));
+  }
 }
 
 // Taps: a short press without dragging picks the nearest registered object.

@@ -25,6 +25,10 @@ function screenTex() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
+// The icon stands on the full colour of the cover, corner to corner.
+function coverTex(b) {
+  const t = iconTexture(b.k, { bg: css(b.c), size: 256, color: '#f7e7b5' }), c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.fillStyle = css(b.c); x.fillRect(0, 0, 256, 256); x.drawImage(t.image, 0, 0, 256, 256); t.image = c; return t;
+}
 export default function build(ctx) {
   const g = new THREE.Group(); g.position.copy(P(meta.center[0], meta.center[1])); g.scale.setScalar(1.22); g.position.x -= 0.06; ctx.stage.add(g);
   const rig = new Rig(ctx);
@@ -48,7 +52,7 @@ export default function build(ctx) {
   const bz = -0.045;
   BOOKS.forEach((b, i) => {
     const w = 0.056, h = 0.17 + (i % 3) * 0.012, d = 0.115;
-    const cover = new THREE.MeshStandardMaterial({ map: iconTexture(b.k, { bg: css(b.c), size: 256, color: '#f7e7b5' }), roughness: 0.45 });
+    const cover = new THREE.MeshStandardMaterial({ map: coverTex(b), roughness: 0.45 });
     const plain = mat(b.c, { roughness: 0.45 }), pages = mat(0xf6efdc, { roughness: 0.8 });
     const body = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, 0.004), [cover, cover, pages, pages, plain, pages]);
     body.position.y = h / 2 + 0.02;

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow, sprite, lightTube } from '../../kit.js?v=43';
 import { inked } from '../../pencil.js?v=43';
+import { contact } from '../../look.js?v=43';
 import { TAU, revealer, bumper, canvasTex, faceMat, hintGlow, pulseHint, setSpr, burstAt } from '../lib/a6-kit.js?v=43';
 
 export const meta = { free: true, center: [0.5, 0.6], typeLabel: 'مخطط ينمو' };
@@ -46,7 +47,7 @@ export default function build(ctx) {
   const R = revealer(), B = bumper();
 
   // no plinth: a soft shadow and a faint ring of light on the page show where the thumbnails orbit
-  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.2, 36), new THREE.MeshBasicMaterial({ color: 0x1b2540, transparent: true, opacity: 0.16, depthWrite: false })); shadow.rotation.x = -Math.PI / 2; shadow.scale.set(1.3, 1, 0.8); shadow.position.set(0, 0.002, 0.02); g.add(shadow);
+  const shadow = contact(0.52, 0.34, 0.55); shadow.position.z = 0.02; shadow.userData.set(1, 0); g.add(shadow);
   const ringTop = new THREE.Mesh(new THREE.TorusGeometry(RING, 0.0035, 6, 90), new THREE.MeshBasicMaterial({ color: 0xe0463a, transparent: true, opacity: 0.55, toneMapped: false })); ringTop.rotation.x = Math.PI / 2; ringTop.position.y = 0.004; g.add(ringTop);
   const disc = { userData: { reveal() {} } }, redRim = ringTop, under = { scale: { setScalar() {} } };
 

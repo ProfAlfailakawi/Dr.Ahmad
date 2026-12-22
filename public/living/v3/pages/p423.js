@@ -60,7 +60,7 @@ function half(far) {
 }
 
 export default function build(ctx) {
-  const S = scene(ctx, meta, 1.25), g = S.g;
+  const S = scene(ctx, meta, 1.04), g = S.g;
   const cam = ctx.camera;
   g.add(contactShadow(0.95, 1.0, 0.38));
   // the rift: a deep blue glow under the gap

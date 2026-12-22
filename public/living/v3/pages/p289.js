@@ -86,7 +86,7 @@ export default function build(ctx) {
       c.restore();
     });
     sc.mesh.position.z = 0.0075; sc.mesh.material.polygonOffset = true; sc.mesh.material.polygonOffsetFactor = -4; sc.mesh.material.polygonOffsetUnits = -4; lean.add(sc.mesh); sc.mesh.renderOrder = 6;
-    const tag = sprite(T.sub, 0.16, { size: 92, color: '#2b2620', bg: 'rgba(255,251,242,.97)', border: T.c, radius: 30, pad: 14 }); tag.position.set(0, 0.035, 0.145); grp.add(tag);
+    const tag = sprite(T.sub, 0.112, { size: 92, color: '#2b2620', bg: 'rgba(255,251,242,.97)', border: T.c, radius: 30, pad: 14 }); tag.position.set(0, 0.035, 0.145); grp.add(tag);
     grp.scale.setScalar(1.55); shadowed(grp); rise.add(grp, 1.5 + i * 0.2, 0.1, 0.7);
     const hh = hal.add(lean, 0xffe0a0, 0.2, [0, 0, 0.03], 4.2);
     const s = { T, grp, lean, hh, seen: false, lift: 0 };

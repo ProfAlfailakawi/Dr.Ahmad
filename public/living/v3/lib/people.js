@@ -1,6 +1,6 @@
 // The little teacher and her students, shared by the scenes they live in.
 import * as THREE from 'three';
-import { models, image, painted } from './model.js?v=45';
+import { models, image, painted } from './model.js?v=46';
 const file = models('people.bin.gz'), shade = image('people.webp', { srgb: false }), ready = Promise.all([file, shade.ready]).then(([M]) => M); ready.catch(() => {});
 export const people = () => ready;
 const TOPS = [0x2f8f8c, 0xe2a23a, 0xc9573f, 0x3f6ea8, 0x7b9a4a, 0x8a5a86], HAIR = [0x2c1f18, 0x4a2c1b, 0x1d1714, 0x5b3a22, 0x2a1d16, 0x3a261b], SKIN = [0xeab996, 0xd99f78, 0xf0c6a4, 0xc98c64, 0xe6b48e, 0xdba47e];

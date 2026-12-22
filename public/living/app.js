@@ -2,13 +2,13 @@
 // with a phone remote, a field-test mode and a few keepsakes (stamps, certificates, photos).
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { environment } from './look.js?v=45';
-import { EXPERIENCES, PAGES, PACKS, toAr } from './experiences.js?v=45';
-import { PAGE_H, FX, sweepBand, ease, easeBack, fontsReady, syncLines } from './kit.js?v=45';
-import { sfx, unlockAudio, isMuted, setMuted } from './sound.js?v=45';
-import { bumpVisit, memory, bridge, isFacing, paperVideo, roomLight, liftOff } from './extras.js?v=45';
-import { captureWorkers, installFast, stopPack } from './fast.js?v=45';
-import { isCode, makeCode, peerName, readCommand, readState } from './remote-link.js?v=45';
+import { environment } from './look.js?v=46';
+import { EXPERIENCES, PAGES, PACKS, toAr } from './experiences.js?v=46';
+import { PAGE_H, FX, sweepBand, ease, easeBack, fontsReady, syncLines } from './kit.js?v=46';
+import { sfx, unlockAudio, isMuted, setMuted } from './sound.js?v=46';
+import { bumpVisit, memory, bridge, isFacing, paperVideo, roomLight, liftOff } from './extras.js?v=46';
+import { captureWorkers, installFast, stopPack } from './fast.js?v=46';
+import { isCode, makeCode, peerName, readCommand, readState } from './remote-link.js?v=46';
 
 const $ = (id) => document.getElementById(id);
 const asset = (path) => new URL(path, import.meta.url).href;
@@ -269,8 +269,10 @@ function startExperience(index, root, camera, mode) {
     const v = new THREE.Vector3();
     return { tex, canvas: cv, uv(local) { v.copy(local); stage.localToWorld(v); v.project(camera); const x = (v.x * 0.5 + 0.5) * sw, y = (-v.y * 0.5 + 0.5) * sh; return [(x - (sw - vw * k) / 2) / k / vw, 1 - (y - (sh - vh * k) / 2) / k / vh]; } };
   };
+  // A scene speaks to the screen only while it is the open one: a late timer of the page before must not stamp this page or write over it.
+  const own = {}; for (const k of Object.keys(ui)) own[k] = typeof ui[k] === 'function' ? (...a) => (own.over ? undefined : ui[k](...a)) : ui[k];
   const ctx = {
-    stage, fx, mode, camera, ui, sfx, asset, captureFrame,
+    stage, fx, mode, camera, ui: own, sfx, asset, captureFrame,
     doors: () => LIVE_DOORS.map((d) => ({ door: d, title: DOORS[d].t, subtitle: DOORS[d].s })),
     doorPages: (d) => doorPages(d).map((x) => ({ id: x.id, page: x.page, title: x.title, type: x.type, color: TYPES[x.type]?.c || '#d4ad55', found: stamps.has(x.id) })),
     tap: (obj, fn) => taps.push([obj, fn]),
@@ -281,7 +283,7 @@ function startExperience(index, root, camera, mode) {
     lastPage: () => { try { return +localStorage.getItem('living-encyclopedia:lastPage') || 0; } catch { return 0; } },
   };
   const inst = exp.build(ctx);
-  current = { exp, index, root, stage: outer, pivot, sweep, taps, fx, inst, camera, t: 0, e: 0, found: true, stamped: false, yaw: 0, yawV: 0, pitch: 0, zoom: 1, drag: false };
+  current = { exp, index, own, root, stage: outer, pivot, sweep, taps, fx, inst, camera, t: 0, e: 0, found: true, stamped: false, yaw: 0, yawV: 0, pitch: 0, zoom: 1, drag: false };
 
   const ty = TYPES[exp.type];
   $('chip').classList.remove('hidden');
@@ -333,7 +335,7 @@ function stopExperience() {
     o.geometry?.dispose?.(); if (o.isInstancedMesh) o.dispose();
     for (const m of [o.material].flat()) { if (!m) continue; Object.values(m).forEach(free); Object.values(m.uniforms || {}).forEach((u) => free(u?.value)); m.dispose(); }
   });
-  current = null;
+  current.own.over = true; current = null;
 }
 
 // Keeps the whole scene on the screen: it shrinks (never beyond 0.5) when the phone is held close, and grows back when it moves away.
@@ -424,7 +426,7 @@ function keepLabels(c, dt) {
   const el = activeCanvas, W = el?.clientWidth || innerWidth, H = el?.clientHeight || innerHeight;
   if (!c.plates || c.plateAt <= 0) {
     c.plateAt = 0.8; c.plates = []; c.stage.traverse((o) => { if (o.isSprite && o.userData.plate) { o.frustumCulled = false; if (!o.userData.behind) { o.material.depthTest = false; o.renderOrder = Math.max(o.renderOrder, 12); } c.plates.push(o); } });
-    const h = $('hud').getBoundingClientRect(); c.plateTop = h.height ? 1 - ((h.bottom + 6) / H) * 2 : 0.86;
+    const h = $('hud').getBoundingClientRect(); c.plateTop = h.height ? 1 - ((h.bottom + 6) / H) * 2 : 0.86; const b = $('bar').getBoundingClientRect(); c.plateLow = b.height ? 1 - ((b.top - 6) / H) * 2 : -0.97;
   }
   if (!c.plates.length) return;
   c.stage.updateWorldMatrix(true, false); const E = c.camera.projectionMatrix.elements, B = 0.975, L = [];
@@ -435,7 +437,7 @@ function keepLabels(c, dt) {
     o.updateWorldMatrix(true, false); plateS.setFromMatrixScale(o.matrixWorld); plateV.setFromMatrixPosition(o.matrixWorld).applyMatrix4(c.camera.matrixWorldInverse);
     const d = -plateV.z; if (d < 0.02) continue;
     const kx = E[0] / d, ky = E[5] / d, x = plateV.x * kx - E[8], y = plateV.y * ky - E[9], hw = plateS.x * 0.5 * kx, hh = plateS.y * 0.5 * ky; if (hw < 1e-4 || hh < 1e-4) continue;
-    const sx = hw > B ? 0 : room(-(x - hw) - B) - room(x + hw - B), sy = -room(y + hh - c.plateTop);
+    const sx = hw > B ? 0 : room(-(x - hw) - B) - room(x + hw - B), sy = -room(y + hh - c.plateTop) + room(c.plateLow - (y - hh));
     // in pixels from here on; the pills have a soft margin of their own, so they may touch a little
     L.push({ o, u, x: (x + sx) * W / 2, y: (y + sy) * H / 2, x0: x * W / 2, y0: y * H / 2, hw: hw * W / 2, hh: hh * H / 2, d, free: hw > B || Math.abs(x) > 1.3 || Math.abs(y) > 1.2 });
   }

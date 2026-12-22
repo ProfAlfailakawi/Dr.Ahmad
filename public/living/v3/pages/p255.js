@@ -1,12 +1,9 @@
-// p255 (round 4): the budget console. A jar of 20 gold coins, three glass tubes with gold target rings, seven programme cartridges.
-// Tap a cartridge: coins leave the jar, the three tubes fill. Reach all three rings within the budget.
-import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow } from '../../kit.js?v=45';
-import { rising, halos, motes, blob, canvasTex, screen, paintText, TAU, toAr } from '../lib/b4-kit.js?v=45';
+// p255: a hundred coins and seven good ideas. Each idea is a carved thing on its own pedestal; paying for it moves real coins
+// from the purse to its foot, and three glass columns fill with what it is worth.
+import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, words, setSpr, many, band, toAr, TAU } from '../lib/atelier.js?v=46';
+import { props, prop } from '../lib/props.js?v=46';
 
 export const meta = { free: true, center: [0.43, 0.5], typeLabel: 'لعبة ميزانية', title: 'وزّع ميزانية التعلم عن بعد' };
-
 const OPTS = [
   { t: 'دروس مسجّلة', cost: 20, e: [5, 30, 15], c: '#3a86d6', ic: 'play' },
   { t: 'بث مباشر تفاعلي', cost: 35, e: [30, 10, 20], c: '#e0453c', ic: 'live' },
@@ -26,146 +23,54 @@ const BODY = [
   'الحملة ترفع الثقافة العامة، لكن أثرها في الجودة محدود.',
 ];
 const GOALS = [{ t: 'التفاعل', c: 0xef8f2a, target: 50 }, { t: 'الإتاحة', c: 0x3a86d6, target: 45 }, { t: 'الجودة', c: 0x35b5a8, target: 50 }];
-const TH = 0.3, LIQ = 0.27;
-
-function icon(g, k, cx, cy, s, col) {
-  g.save(); g.translate(cx, cy); g.scale(s, s); g.fillStyle = col; g.strokeStyle = col; g.lineWidth = 7; g.lineCap = 'round'; g.lineJoin = 'round';
-  if (k === 'play') { g.beginPath(); g.roundRect(-34, -24, 68, 48, 9); g.stroke(); g.beginPath(); g.moveTo(-8, -12); g.lineTo(14, 0); g.lineTo(-8, 12); g.closePath(); g.fill(); }
-  else if (k === 'live') { g.beginPath(); g.arc(0, 0, 8, 0, TAU); g.fill(); [18, 30].forEach((r) => { g.beginPath(); g.arc(0, 0, r, -0.9, 0.9); g.stroke(); g.beginPath(); g.arc(0, 0, r, Math.PI - 0.9, Math.PI + 0.9); g.stroke(); }); }
-  else if (k === 'cap') { g.beginPath(); g.moveTo(0, -24); g.lineTo(38, -6); g.lineTo(0, 12); g.lineTo(-38, -6); g.closePath(); g.fill(); g.beginPath(); g.moveTo(-20, 6); g.lineTo(-20, 22); g.quadraticCurveTo(0, 32, 20, 22); g.lineTo(20, 6); g.stroke(); }
-  else if (k === 'tower') { g.beginPath(); g.moveTo(0, -4); g.lineTo(-18, 30); g.moveTo(0, -4); g.lineTo(18, 30); g.moveTo(-10, 14); g.lineTo(10, 14); g.stroke(); g.beginPath(); g.arc(0, -10, 6, 0, TAU); g.fill(); [14, 26].forEach((r) => { g.beginPath(); g.arc(0, -10, r, -2.4, -0.74); g.stroke(); }); }
-  else if (k === 'layers') { [14, 0, -14].forEach((y, i) => { g.globalAlpha = 1 - i * 0.22; g.beginPath(); g.moveTo(0, y - 14); g.lineTo(34, y); g.lineTo(0, y + 14); g.lineTo(-34, y); g.closePath(); g.fill(); }); g.globalAlpha = 1; }
-  else if (k === 'hand') { g.beginPath(); g.moveTo(-26, 26); g.lineTo(-26, 0); g.lineTo(-14, -26); g.lineTo(-4, 0); g.lineTo(0, -30); g.lineTo(8, 0); g.lineTo(14, -22); g.lineTo(18, 4); g.lineTo(30, -6); g.lineTo(30, 26); g.closePath(); g.fill(); }
-  else { g.beginPath(); g.moveTo(-30, -8); g.lineTo(-30, 12); g.lineTo(-10, 12); g.lineTo(26, 30); g.lineTo(26, -26); g.lineTo(-10, -8); g.closePath(); g.fill(); g.beginPath(); g.moveTo(-22, 12); g.lineTo(-16, 32); g.stroke(); }
-  g.restore();
-}
-function tileTex(o, cost) {
-  return canvasTex(256, 232, (g, w, h) => {
-    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#fffdf7'); gr.addColorStop(1, '#efe7d6'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    g.fillStyle = o.c; g.fillRect(0, 0, w, 20);
-    icon(g, o.ic, w / 2, 86, 1.2, o.c);
-    paintText(g, o.t, w / 2, 184, w - 20, 84, { size: 62, color: '#2b2620', line: 1.1 });
-    g.fillStyle = '#d4ad55'; g.beginPath(); g.arc(46, 52, 32, 0, TAU); g.fill(); g.lineWidth = 5; g.strokeStyle = '#8f6d2c'; g.stroke();
-    paintText(g, toAr(cost / 5), 46, 54, 50, 44, { size: 44, color: '#4a3510' });
-  });
-}
+const TOP = 0.024, T1 = TOP + 0.090, T2 = TOP + 0.166, LIQ = 0.170, TZ = -0.112, TX = [-0.222, -0.104, 0.014], PX = 0.196, PZ = -0.112; // three tiers: ideas, ideas, columns
+const THING = [['screen', 0.62, {}], ['cine', 0.66, { 0: 0xc8402c }], ['cap', 0.80, { 0: 0x23989e }], ['campus', 0.74, {}], ['book', 0.80, { 0: 0xef8f2a }], ['blocks', 0.72, {}], ['horn', 0.68, {}]], fold = (s) => { const w = s.split(' '); if (w.length < 2) return s; let b = s, m = 99; for (let i = 1; i < w.length; i++) { const p = w.slice(0, i).join(' '), q = w.slice(i).join(' '), n = Math.max(p.length, q.length); if (n < m) { m = n; b = p + '\n' + q; } } return b; };
 
 export default function build(ctx) {
-  const g = new THREE.Group(); g.position.copy(P(meta.center[0], meta.center[1])); g.scale.setScalar(0.92); ctx.stage.add(g);
-  const rise = rising(), hal = halos(), mo = motes(g, 14, { r: 0.4, h: 0.45 });
-  const sh = blob(0.42, 0.3); sh.scale.set(0.95, 0.62, 1); sh.position.y = -0.01; g.add(sh);
+  const S = scene(ctx, meta), g = S.g, hoop = (...q) => { const b = band(...q); b.rotation.x = Math.PI / 2; return b; }, gold = brass(), walnut = wood(0x6b3f24, { scale: 2.2 }), oak = wood(0x9a6136, { scale: 2.6 });
+  lay(S, sunlight(1.05, 0.95, { turn: 0.4, tile: 0.9, k: 0.8 }), { delay: 0.2 }); lay(S, contact(0.86, 0.66, 0.62), { delay: 0.1 });
+  const on = (o) => { o.traverse((m) => { if (m.isMesh && !m.material.transparent) m.castShadow = m.receiveShadow = true; }); return o; }, zone = (w, h, d, p) => { const m = mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ visible: false }), p.x, p.y, p.z); g.add(m); return m; };
+  const base = new THREE.Group(), cloth = enamel(0x1d5a58, { roughness: 0.8, clearcoat: 0 }), tier = (w, h, d, y, z) => { const b = box(w, h, d, 0.006, walnut), f = box(w - 0.024, 0.003, d - 0.018, 0.001, cloth), l = box(w + 0.002, 0.0034, 0.0034, 0.001, gold); b.position.set(0, y + h / 2, z); f.position.set(0, y + h + 0.0004, z); l.position.set(0, y + h - 0.004, z + d / 2); base.add(b, f, l); [-1, 1].forEach((s) => { const e = box(0.0034, 0.0034, d, 0.001, gold); e.position.set(s * w / 2, y + h - 0.004, z); base.add(e); }); }; tier(0.630, 0.022, 0.424, 0, 0.044); tier(0.616, 0.092, 0.212, 0.020, -0.050); tier(0.604, 0.078, 0.112, 0.110, -0.102); S.part(on(base), 0, { dur: 0.8, rise: 0.04 });
 
-  // ---- console base: two steps, gold trim, finished underside
-  const base = new THREE.Group(); g.add(base);
-  const slab = new THREE.Mesh(new RoundedBoxGeometry(0.8, 0.04, 0.54, 4, 0.016), mat(0x6b4a34, { roughness: 0.5 })); slab.position.y = 0.02; base.add(slab);
-  const trim = new THREE.Mesh(new RoundedBoxGeometry(0.82, 0.012, 0.56, 3, 0.006), goldMat()); trim.position.y = 0.012; base.add(trim);
-  const under = new THREE.Mesh(new RoundedBoxGeometry(0.68, 0.03, 0.42, 3, 0.012), mat(0x5b4636)); under.position.y = -0.012; base.add(under);
-  const step = new THREE.Mesh(new RoundedBoxGeometry(0.74, 0.03, 0.2, 3, 0.012), mat(0x7d5a41, { roughness: 0.5 })); step.position.set(0, 0.052, 0.02); base.add(step);
-  shadowed(base); rise.add(base, 0.05, 0.1, 0.8);
-
-  // ---- three glass tubes with liquid and a gold target ring
+  // ---------------- three columns of glass
   const tubes = GOALS.map((G, i) => {
-    const grp = new THREE.Group(); grp.position.set(-0.2 + i * 0.15, 0.04, -0.16); g.add(grp);
-    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.05, 0.022, 32), goldMat()); foot.position.y = 0.011; grp.add(foot);
-    const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.033, TH, 32, 1, true), new THREE.MeshPhysicalMaterial({ color: 0xe6f1f4, transparent: true, opacity: 0.22, roughness: 0.05, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false })); glass.position.y = TH / 2 + 0.02; grp.add(glass);
-    const cap = new THREE.Mesh(new THREE.TorusGeometry(0.033, 0.0045, 8, 32), goldMat()); cap.rotation.x = Math.PI / 2; cap.position.y = TH + 0.02; grp.add(cap);
-    const liq = new THREE.Mesh(new THREE.CylinderGeometry(0.027, 0.027, 1, 28), glossy(G.c, { emissive: G.c, emissiveIntensity: 0.35, clearcoat: 0.6 })); liq.position.y = 0.022; liq.scale.y = 0.0001; grp.add(liq);
-    const top = new THREE.Mesh(new THREE.CircleGeometry(0.027, 28), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, toneMapped: false })); top.rotation.x = -Math.PI / 2; grp.add(top);
-    const ty = 0.022 + G.target / 100 * LIQ;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.039, 0.0042, 8, 36), goldMat()); ring.rotation.x = Math.PI / 2; ring.position.y = ty; grp.add(ring);
-    const rg = glow(0xffe6a0, 0.16, 0); rg.position.y = ty; grp.add(rg);
-    const plate = screen(0.14, 0.06, 256);
-    plate.draw((c, w, h) => { c.fillStyle = '#2b2620'; c.beginPath(); c.roundRect(2, 2, w - 4, h - 4, 22); c.fill(); paintText(c, G.t, w / 2, h / 2 + 2, w - 30, h - 16, { size: 56, color: '#f6e6b8' }); });
-    plate.mesh.position.set(0, 0.012, 0.062); plate.mesh.rotation.x = -0.9; plate.mesh.scale.setScalar(1); grp.add(plate.mesh); plate.mesh.renderOrder = 6;
-    shadowed(grp); rise.add(grp, 0.5 + i * 0.2, 0.12, 0.8);
-    const hh = hal.add(grp, G.c, 0.18, [0, 0.2, 0.02], 4);
-    const s = { G, grp, liq, top, ring, rg, lvl: 0, val: 0, ok: false, hh };
-    ctx.tap(grp, () => ctx.ui.card({ tag: 'هدف الصندوق', title: G.t, body: `حلقة الذهب تحدّد المستوى المقبول. اجمع البنود حتى تبلغها.`, color: G.c }));
-    return s;
+    const o = new THREE.Group(); o.position.set(TX[i], T2, TZ); const foot = lathe([[0, 0], [0.042, 0], [0.044, 0.003], [0.040, 0.008], [0.030, 0.013], [0.030, 0.018], [0.0335, 0.021], [0, 0.021]], gold, 56), top = lathe([[0.0275, 0], [0.0325, 0], [0.0335, 0.003], [0.0325, 0.007], [0.027, 0.010], [0.012, 0.013], [0.006, 0.018], [0.0085, 0.024], [0.005, 0.030], [0, 0.031]], gold, 56); top.position.y = 0.021 + LIQ + 0.012; o.add(on(foot), on(top)); const H = LIQ + 0.012, gl = (q) => new THREE.MeshPhysicalMaterial({ color: 0xeafaff, transparent: true, roughness: 0.03, clearcoat: 1, envMapIntensity: 1.6, depthWrite: false, ...q }), gg = new THREE.CylinderGeometry(0.0295, 0.0295, H, 48, 1, true).translate(0, 0.021 + H / 2, 0), g1 = new THREE.Mesh(gg, gl({ opacity: 0.24, side: THREE.BackSide })), g2 = new THREE.Mesh(gg, gl({ opacity: 0.17 })); g1.renderOrder = 2; g2.renderOrder = 6; o.add(g1, g2);
+    const lm = new THREE.MeshPhysicalMaterial({ color: G.c, roughness: 0.12, clearcoat: 1, emissive: G.c, emissiveIntensity: 0.28 }), liq = new THREE.Mesh(new THREE.CylinderGeometry(0.0262, 0.0262, 1, 44).translate(0, 0.5, 0), lm), men = mesh(new THREE.CircleGeometry(0.0262, 44).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(G.c).lerp(new THREE.Color(0xffffff), 0.55), toneMapped: false })), bub = many(new THREE.SphereGeometry(0.0022, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false }), 9); liq.position.y = 0.0212; bub.renderOrder = 5; o.add(liq, men, bub);
+    const ty = 0.0212 + G.target / 100 * LIQ, ring = hoop(0.0335, 0.0072, 0.0058, gold), pin = lathe([[0, -0.004], [0.0045, -0.003], [0.006, 0.001], [0.003, 0.006], [0, 0.0065]], enamel(G.c, { roughness: 0.25 }), 24), rg = glow(0xffe6a0, 0.12, 0); ring.position.y = ty; pin.rotation.x = Math.PI / 2; pin.position.set(0, ty, 0.0385); rg.position.y = ty; rg.renderOrder = 7; o.add(on(ring), on(pin), rg); S.part(o, 0.3 + i * 0.12, { rise: 0.06 }); const tag = words(G.t, 0.100, { border: G.c, size: 84 }); tag.position.set(TX[i], T2 - 0.024, TZ + 0.062); g.add(tag);
+    ctx.tap(zone(0.10, 0.25, 0.08, V(TX[i], T2 + 0.11, TZ)), () => { ctx.sfx.pop?.(); ctx.ui.card({ tag: 'هدف الصندوق', title: G.t, body: 'حلقة الذهب تحدّد المستوى المقبول. اجمع البنود حتى تبلغها.', color: G.c }); }); return { G, o, liq, men, bub, ring, rg, lm, tag, val: 0, hit: 0, ok: false };
   });
 
-  // ---- coin jar
-  const jar = new THREE.Group(); jar.position.set(0.31, 0.04, -0.1); g.add(jar);
-  const jf = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.02, 36), goldMat()); jf.position.y = 0.01; jar.add(jf);
-  const jg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.31, 36, 1, true), new THREE.MeshPhysicalMaterial({ color: 0xf1ead6, transparent: true, opacity: 0.2, roughness: 0.05, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false })); jg.position.y = 0.175; jar.add(jg);
-  const jc = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.005, 8, 36), goldMat()); jc.rotation.x = Math.PI / 2; jc.position.y = 0.33; jar.add(jc);
-  const coins = []; for (let i = 0; i < 20; i++) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.043, 0.043, 0.011, 28), goldMat()); c.position.set(0, 0.026 + i * 0.0125, 0); c.rotation.y = i * 0.7; jar.add(c); coins.push({ m: c, y: c.position.y, k: 1 }); }
-  const counter = screen(0.11, 0.06, 256);
-  const drawCounter = (n) => counter.draw((c, w, h) => { c.fillStyle = '#2b2620'; c.beginPath(); c.roundRect(2, 2, w - 4, h - 4, 24); c.fill(); paintText(c, `الميزانية ${toAr(n)}`, w / 2, h / 2 + 2, w - 30, h - 16, { size: 54, color: '#f6e6b8' }); });
-  drawCounter(100); counter.mesh.position.set(0, 0.012, 0.075); counter.mesh.rotation.x = -0.9; jar.add(counter.mesh); counter.mesh.renderOrder = 6;
-  shadowed(jar); rise.add(jar, 0.7, 0.12, 0.8);
-  ctx.tap(jar, () => ctx.ui.card({ tag: 'الميزانية', title: 'مئة وحدة محدودة', body: 'كل عملة تمثّل خمس وحدات. وزّعها على بنود تبلغ بها الأهداف الثلاثة معاً.', color: 0xd4ad55 }));
+  // ---------------- the purse: twenty coins, five units each
+  const dish = new THREE.Group(); dish.position.set(PX, T2, PZ); const dl = lathe([[0, 0], [0.050, 0], [0.057, 0.004], [0.059, 0.009], [0.056, 0.010], [0.050, 0.005], [0, 0.005]], oak, 64), dr = hoop(0.0575, 0.004, 0.003, gold); dr.position.y = 0.0095; dish.add(dl, dr); S.part(on(dish), 0.5, { rise: 0.04 }); const COIN = [[0, 0], [0.0205, 0], [0.0216, 0.001], [0.0216, 0.0054], [0.0205, 0.0064], [0.0182, 0.0064], [0.0172, 0.0052], [0.0120, 0.0052], [0.0110, 0.0060], [0, 0.0060]], coinG = new THREE.LatheGeometry(COIN.map(([x, y]) => new THREE.Vector2(x, y)), 44), coins = many(coinG, gold, 20), purse = (i) => { const c = i % 4, l = Math.floor(i / 4); return V(PX + (c % 2 ? 0.0222 : -0.0222) + Math.sin(i * 2.3) * 0.001, T2 + 0.006 + l * 0.0067, PZ + (c > 1 ? 0.0222 : -0.0222) + Math.cos(i * 1.9) * 0.001); }, C = Array.from({ length: 20 }, (_, i) => ({ p: purse(i).add(V(0, 0.16, 0)), from: purse(i), to: purse(i), f: 1, own: -1, spin: i * 1.7, wait: 0, s: 1 })); coins.castShadow = coins.receiveShadow = true; g.add(coins); const count = Array.from({ length: 21 }, (_, n) => { const w = words(`الميزانية ${toAr(n * 5)}`, 0.140, { border: 0xd4ad55, size: 84 }); w.visible = false; w.position.set(PX, T2 - 0.024, PZ + 0.072); g.add(w); return w; });
+  ctx.tap(zone(0.16, 0.08, 0.15, V(PX, T2 + 0.03, PZ)), () => { ctx.sfx.pop?.(); ctx.ui.card({ tag: 'الميزانية', title: 'مئة وحدة محدودة', body: 'كل عملة تمثّل خمس وحدات. وزّعها على بنود تبلغ بها الأهداف الثلاثة معاً.', color: 0xd4ad55 }); });
 
-  // ---- seven cartridges on two steps
-  const carts = OPTS.map((o, i) => {
-    const row = i < 4 ? 0 : 1, col = row === 0 ? i : i - 4, n = row === 0 ? 4 : 3;
-    const x = (col - (n - 1) / 2) * 0.19, z = row === 0 ? 0.04 : 0.215, y = row === 0 ? 0.075 : 0.045;
-    const grp = new THREE.Group(); grp.position.set(x, y, z); g.add(grp);
-    const lean = new THREE.Group(); lean.rotation.x = -0.75; lean.position.y = 0.055; grp.add(lean);
-    const body = new THREE.Mesh(new RoundedBoxGeometry(0.17, 0.152, 0.016, 3, 0.009), glossy(0xfbf7ee, { clearcoat: 0.5 })); lean.add(body);
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(0.157, 0.14), new THREE.MeshBasicMaterial({ map: tileTex(o, o.cost), toneMapped: false })); face.position.z = 0.0086; lean.add(face);
-    const edge = new THREE.Mesh(new RoundedBoxGeometry(0.178, 0.16, 0.01, 3, 0.01), goldMat()); edge.position.z = -0.008; lean.add(edge);
-    const check = new THREE.Group(); lean.add(check); check.position.set(0.05, -0.045, 0.014);
-    { const d = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.006, 24), new THREE.MeshBasicMaterial({ color: 0x2f9e5b, toneMapped: false })); d.rotation.x = Math.PI / 2; check.add(d); const c1 = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.0035, 0.004), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false })); c1.position.set(-0.005, -0.002, 0.004); c1.rotation.z = -0.8; check.add(c1); const c2 = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.0035, 0.004), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false })); c2.position.set(0.004, 0.002, 0.004); c2.rotation.z = 0.8; check.add(c2); }
-    check.scale.setScalar(0.0001);
-    shadowed(grp); rise.add(grp, 1.0 + i * 0.16, 0.14, 0.7);
-    const hh = hal.add(lean, 0xffe0a0, 0.2, [0, 0, 0.03], 3.8);
-    const s = { i, o, grp, lean, check, hh, bought: false, lift: 0, wob: 0, home: grp.position.clone() };
-    ctx.tap(grp, () => toggle(s));
-    return s;
+  // ---------------- seven ideas on seven pedestals
+  const items = OPTS.map((o, i) => {
+    const row = i < 4 ? 0 : 1, col = row ? i - 4 : i, n = row ? 3 : 4, x = (col - (n - 1) / 2) * (row ? 0.186 : 0.150) - 0.010, z = row ? 0.168 : 0.006, y0 = row ? TOP : T1, hex = parseInt(o.c.slice(1), 16), grp = new THREE.Group(); grp.position.set(x, y0, z); const body = lathe([[0, 0], [0.040, 0], [0.042, 0.003], [0.042, 0.007], [0.036, 0.011], [0.034, 0.016], [0.038, 0.021], [0.038, 0.025], [0, 0.025]], oak, 56), pad = lathe([[0, 0.025], [0.0355, 0.025], [0.0355, 0.0268], [0, 0.0268]], enamel(hex, { roughness: 0.3 }), 56), rn = hoop(0.0372, 0.003, 0.003, gold), halo = glow(hex, 0.18, 0); rn.position.y = 0.0258; halo.position.y = 0.055; halo.renderOrder = 6; grp.add(on(body), pad, rn, halo); S.part(grp, 0.55 + i * 0.07, { rise: 0.04 }); const hold = new THREE.Group(); hold.position.y = 0.0268; grp.add(hold); const tag = words(fold(o.t), 0.104, { border: hex, size: 84 }); tag.position.set(x, row ? TOP + 0.010 : T1 - 0.040, z + (row ? 0.058 : 0.056)); g.add(tag); const s = { i, o, x, z, y0, hold, pad, halo, tag, bought: false, lift: 0, wob: 0, pop: 0 }; ctx.tap(zone(0.138, 0.10, 0.12, V(x, y0 + 0.030, z + 0.012)), () => toggle(s)); return s;
   });
+  props('abc').then((M) => { items.forEach((s) => { const [n, k, c] = THING[s.i]; s.hold.add(prop(M, n, c, { k })); }); });
 
-  let spent = 0, now = 0, won = false, tags = 0;
-  const lvl = [0, 0, 0];
-  const wp = new THREE.Vector3();
+  let spent = 0, won = false; const lvl = [0, 0, 0], later = [], at = (d, f) => later.push([S.now + d, f]);
+  const send = (c, to, own, w) => { c.from.copy(c.p); c.to.copy(to); c.f = 0; c.own = own; c.wait = w; }, settle = () => { C.filter((c) => c.own < 0).forEach((c, i) => { const h = purse(i); if (h.distanceTo(c.to) > 0.002) send(c, h, -1, i * 0.02); }); };
   function toggle(s) {
-    if (won || now < 3.8) return;
+    if (won || S.now < 2.8) return;
     if (!s.bought) {
-      if (spent + s.o.cost > 100) { s.wob = 1; ctx.sfx.bad?.(); ctx.ui.toast('الميزانية لا تكفي'); return; }
-      s.bought = true; spent += s.o.cost; ctx.sfx.good?.();
-      s.grp.getWorldPosition(wp); g.worldToLocal(wp);
-      ctx.ui.card({ tag: `تكلفته ${toAr(s.o.cost)}`, title: s.o.t, body: BODY[s.i], color: parseInt(s.o.c.slice(1), 16) });
-    } else {
-      s.bought = false; spent -= s.o.cost; ctx.sfx.click?.();
-      ctx.ui.hideCard();
-    }
-    refresh();
+      if (spent + s.o.cost > 100) { s.wob = 1; ctx.sfx.bad?.(); ctx.ui.toast('الميزانية لا تكفي'); return; } s.bought = true; s.pop = 1; spent += s.o.cost; ctx.sfx.good?.(); const n = s.o.cost / 5, L = C.filter((c) => c.own < 0).slice(-n).reverse(); L.forEach((c, i) => { send(c, V(s.x + 0.058 + Math.sin(i * 2.1) * 0.0008, s.y0 + 0.0008 + i * 0.0044, s.z + 0.016), s.i, i * 0.07); }); ctx.ui.card({ tag: `تكلفته ${toAr(s.o.cost)}`, title: s.o.t, body: BODY[s.i], color: parseInt(s.o.c.slice(1), 16) });
+    } else { s.bought = false; spent -= s.o.cost; ctx.sfx.click?.(); C.forEach((c) => { if (c.own === s.i) c.own = -1; }); settle(); ctx.ui.hideCard(); }
+    lvl.fill(0); items.forEach((q) => { if (q.bought) q.o.e.forEach((v, k) => { lvl[k] += v; }); }); const ok = tubes.every((b, k) => lvl[k] >= b.G.target); ctx.ui.hud(ok ? 'بلغت الأهداف الثلاثة' : spent ? `المتبقي ${toAr(100 - spent)} وحدة` : 'المس بنداً لتموّله');
+    if (ok) { won = true; ctx.sfx.whoosh?.(); at(1.5, () => { tubes.forEach((b) => S.burst(V(b.o.position.x, T2 + 0.20, TZ), b.G.c, 22, 0.4, 0.03)); ctx.ui.card({ tag: 'نجحت الخطة', title: 'وصول وتنوّع وجودة معاً', body: 'الوصول وحده لا يكفي: تنوّع المصادر والأنشطة العملية يرفعان التفاعل والجودة مع الإتاحة.', color: 0x35b5a8 }); ctx.ui.done(); }); }
   }
-  function refresh() {
-    lvl[0] = lvl[1] = lvl[2] = 0; carts.forEach((s) => { if (s.bought) s.o.e.forEach((v, k) => { lvl[k] += v; }); });
-    drawCounter(100 - spent);
-    const ok = tubes.every((tb, k) => lvl[k] >= tb.G.target);
-    ctx.ui.hud(ok ? 'بلغت الأهداف الثلاثة' : spent ? `المتبقي ${toAr(100 - spent)} وحدة` : 'المس بنداً لتموّله');
-    if (ok && !won) {
-      won = true; ctx.sfx.whoosh?.();
-      setTimeout(() => { ctx.fx.burst(g.position.clone().add(new THREE.Vector3(0, 0.3, -0.1)), 0xffe6a0, 60, 0.55, 0.04); ctx.ui.card({ tag: 'نجحت الخطة', title: 'وصول وتنوّع وجودة معاً', body: 'الوصول وحده لا يكفي: تنوّع المصادر والأنشطة العملية يرفعان التفاعل والجودة مع الإتاحة.', color: 0x35b5a8 }); ctx.ui.done(); }, 900);
-    }
-  }
-  ctx.ui.hud('المس بنداً لتموّله');
+  ctx.ui.hud('المس بنداً لتموّله'); let shown = 20, flip = 0;
 
-  return {
-    update(t, dt, e) {
-      now = t; rise.update(t, e); hal.update(t, e); mo.update(t, dt, e);
-      tubes.forEach((tb, k) => {
-        tb.val = THREE.MathUtils.damp(tb.val, Math.min(lvl[k], 100), 3.2, dt);
-        const hgt = Math.max(0.0001, tb.val / 100 * LIQ);
-        tb.liq.scale.y = hgt; tb.liq.position.y = 0.022 + hgt / 2; tb.top.position.y = 0.022 + hgt + 0.0005; tb.top.visible = hgt > 0.002;
-        const ok = lvl[k] >= tb.G.target; tb.ok = ok;
-        tb.rg.material.opacity = (ok ? 0.85 + 0.15 * Math.sin(t * 5) : 0.0) * e; tb.rg.scale.setScalar(ok ? 0.17 + 0.02 * Math.sin(t * 5) : 0.1);
-        tb.ring.scale.setScalar(ok ? 1.12 : 1);
-        tb.hh.on = ok ? 0 : 1;
-      });
-      carts.forEach((s) => {
-        s.lift = THREE.MathUtils.damp(s.lift, s.bought ? 1 : 0, 7, dt);
-        s.wob = Math.max(0, s.wob - dt * 2.5);
-        s.grp.position.y = s.home.y + s.lift * 0.012; s.lean.rotation.x = -0.75 + s.lift * 0.12; s.lean.rotation.z = Math.sin(t * 50) * 0.08 * s.wob;
-        s.grp.position.z = s.home.z - s.lift * 0.018;
-        s.check.scale.setScalar(Math.max(0.0001, easeBack(s.lift) * 1.0));
-        s.hh.on = s.bought ? 0.25 : 1;
-      });
-      // coins stack follows remaining budget
-      const remaining = Math.round((100 - spent) / 5);
-      coins.forEach((c, i) => { const want = i < remaining; c.k = THREE.MathUtils.damp(c.k, want ? 1 : 0, 9, dt); c.m.visible = c.k > 0.03; c.m.scale.setScalar(Math.max(0.0001, c.k)); c.m.position.y = c.y + (1 - c.k) * 0.06; });
-    },
-  };
+  S.loop((t, dt, e) => {
+    for (let i = later.length - 1; i >= 0; i--) if (t >= later[i][0]) { const f = later[i][1]; later.splice(i, 1); f(); }
+    tubes.forEach((b, k) => {
+      b.val = THREE.MathUtils.damp(b.val, Math.min(lvl[k], 100), 2.6, dt); const h = Math.max(0.0008, b.val / 100 * LIQ + (b.val > 0.5 ? Math.sin(t * 3 + k) * 0.0006 : 0)); b.liq.scale.y = h; b.men.position.y = 0.0214 + h; b.men.visible = b.liq.visible = b.val > 0.3; const ok = b.val >= b.G.target - 0.4; if (ok && !b.ok) { b.hit = 1; ctx.sfx.pop?.(); S.burst(V(TX[k], T2 + b.ring.position.y, TZ + 0.03), 0xffe6a0, 14, 0.25, 0.022); } b.ok = ok; b.hit = Math.max(0, b.hit - dt); b.rg.material.opacity = (ok ? 0.42 + 0.12 * Math.sin(t * 4) + b.hit * 0.4 : 0) * e; b.rg.scale.setScalar(0.12 + b.hit * 0.08); b.ring.scale.setScalar(1 + 0.12 * Math.sin(b.hit * Math.PI)); b.lm.emissiveIntensity = 0.24 + (ok ? 0.2 : 0) + b.hit * 0.4;
+      for (let i = 0; i < 9; i++) { const u = (t * (0.10 + (i % 4) * 0.03) + i * 0.137) % 1, q = i * 2.4, r = 0.006 + (i % 3) * 0.007, s = u * h > 0.004 && b.val > 1 ? 0.6 + 0.5 * u : 0.0001; b.bub.userData.put(i, Math.cos(q) * r, 0.022 + u * h, Math.sin(q) * r + 0.004, 0, 0, 0, s, s, s); } b.bub.instanceMatrix.needsUpdate = true; const kk = clamp01((t - 1.3 - k * 0.1) * 2.4) * e; setSpr(b.tag, 0.100, kk); b.tag.visible = kk > 0.02;
+    });
+    const drop = clamp01((t - 1.0) / 0.9); C.forEach((c, i) => { if (c.wait > 0) c.wait -= dt; else c.f = Math.min(1, c.f + dt / 0.62); const f = smooth(c.f); c.p.lerpVectors(c.from, c.to, f); c.p.y += Math.sin(Math.PI * f) * 0.10; const d = easeBack(clamp01(drop * 2 - i * 0.045)), y = c.p.y + (1 - Math.min(1, d)) * 0.16, s = Math.max(0.0001, clamp01(drop * 6 - i * 0.2) * e * (c.s = THREE.MathUtils.damp(c.s, c.own < 0 ? 1 : 0.68, 6, dt))); coins.userData.put(i, c.p.x, y, c.p.z, c.f < 1 ? Math.sin(Math.PI * f) * 5 : 0, c.spin, 0, s, s, s); }); coins.instanceMatrix.needsUpdate = true;
+    const now = Math.round((100 - spent) / 5); if (now !== shown) { count[shown].visible = false; shown = now; flip = 1; } flip = Math.max(0, flip - dt * 2.4); const ck = clamp01((t - 1.5) * 2.4) * e; count[shown].visible = ck > 0.02; setSpr(count[shown], 0.140 * (1 + 0.12 * Math.sin(flip * Math.PI)), ck);
+    items.forEach((s, i) => { s.lift = THREE.MathUtils.damp(s.lift, s.bought ? 1 : 0, 7, dt); s.wob = Math.max(0, s.wob - dt * 1.8); s.pop = Math.max(0, s.pop - dt * 1.3); s.hold.position.y = 0.0268 + 0.016 * s.lift + Math.sin(t * 2 + i) * 0.0022 * s.lift + Math.sin(s.pop * Math.PI) * 0.018; s.hold.position.x = Math.sin(s.wob * 34) * 0.006 * s.wob; s.hold.rotation.y = Math.sin(t * 0.7 + i * 1.3) * 0.22 + smooth(1 - s.pop) * (s.pop > 0 ? TAU : 0); s.hold.scale.setScalar(1 + 0.10 * s.lift); s.pad.material.emissive.setHex(s.wob > 0 ? 0xff2a20 : parseInt(s.o.c.slice(1), 16)); s.pad.material.emissiveIntensity = 0.45 * s.lift + 0.8 * s.wob; s.halo.material.opacity = (0.30 * s.lift + 0.4 * s.pop + 0.05) * e; const k = clamp01((t - 1.4 - i * 0.07) * 2.4) * e; setSpr(s.tag, 0.104, k); s.tag.visible = k > 0.02; });
+  });
+  return { update: S.update };
 }

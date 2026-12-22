@@ -1,151 +1,51 @@
-// p119 — communication as a puzzle that fits: a growing crowd, an exploding library, and a teacher whose funnel turns into a compass.
-import * as THREE from 'three';
-import { P, ease, easeBack, clamp01, stag, glow, lightTube } from '../../kit.js?v=45';
-import { rb, lathe, std, lit, gloss, glass, brass, add, grp, hit, Seq, Pulse, touch, chip, organic, at, rnd, TAU, INK, GOLD } from '../lib/a2.js?v=45';
+// p119: two carved figures push the two halves of communication together, under a whirl of pages, beside a growing class and a teacher whose funnel becomes a compass.
+import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, words, setSpr, many, TAU } from '../lib/atelier.js?v=46';
+import { props, prop } from '../lib/props.js?v=46';
 
 export const meta = { free: true, center: [0.5, 0.57], typeLabel: 'مجسّم تفاعلي' };
-
-// a real jigsaw piece: rounded corners, a round knob on the right or a round socket on the left
-function piece(knob, hole) {
-  const s = new THREE.Shape(), h = 0.055, r = 0.014;
-  s.moveTo(-h + r, -h); s.lineTo(h - r, -h); s.quadraticCurveTo(h, -h, h, -h + r);
-  if (knob) { s.lineTo(h, -0.0265); s.absarc(h + 0.014, 0, 0.03, -2.056, 2.056, false); s.lineTo(h, h - r); } else s.lineTo(h, h - r);
-  s.quadraticCurveTo(h, h, h - r, h); s.lineTo(-h + r, h); s.quadraticCurveTo(-h, h, -h, h - r);
-  if (hole) { s.lineTo(-h, 0.0265); s.absarc(-h + 0.014, 0, 0.03, 2.056, -2.056, true); s.lineTo(-h, -h + r); } else s.lineTo(-h, -h + r);
-  s.quadraticCurveTo(-h, -h, -h + r, -h);
-  const geo = new THREE.ExtrudeGeometry(s, { depth: 0.03, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 4, curveSegments: 28 });
-  geo.translate(0, 0, -0.015); return geo;
-}
+const N = 34, M = 54, TOP = 0.024, PZ = V(0, 0.062, -0.045), PK = 1.32, HALF = 0.066, CR = V(-0.195, TOP, 0.175), TE = V(0.185, TOP, 0.175), IE = V(0, 0.425, -0.08);
 
 export default function build(ctx) {
-  const g = new THREE.Group(); g.position.copy(P(meta.center[0], meta.center[1])); ctx.stage.add(g);
-  const seq = new Seq(), pulse = new Pulse(), seen = new Set();
-  let swapped = false;
-  const found = (k) => { seen.add(k); if (seen.size >= 4 && swapped) ctx.ui.done(); };
-  const base = organic(g, 0.9, 0.7, { color: 0xb9dce8, seed: 2 }); seq.add(base, 0, 0.7, { rise: 0.04 });
+  const S = scene(ctx, meta), g = S.g, gold = brass(), pale = brass(0xf0ddb0), walnut = wood(0x7a4a2a, { scale: 2.2 });
+  lay(S, sunlight(1.05, 0.95, { turn: 0.4, tile: 0.9, k: 0.8 }), { delay: 0.2 }); lay(S, contact(0.84, 0.74, 0.62), { delay: 0.1 });
+  const base = new THREE.Group(), slab = lathe([[0, 0], [0.295, 0], [0.306, 0.004], [0.31, 0.011], [0.306, 0.018], [0.298, 0.022], [0, 0.022]], walnut, 96), ring = new THREE.Mesh(new THREE.TorusGeometry(0.284, 0.003, 10, 120), gold); ring.rotation.x = Math.PI / 2; ring.scale.z = 0.5; ring.position.y = 0.0222; slab.castShadow = slab.receiveShadow = true; base.add(slab, ring); base.scale.z = 0.9; S.part(base, 0, { dur: 0.8, rise: 0.04 });
+  const zone = (w, h, d, p) => { const m = mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ visible: false }), p.x, p.y, p.z); g.add(m); return m; }, seen = new Set(); let swapped = false, finished = false;
+  const found = (k) => { seen.add(k); if (seen.size >= 4 && swapped && !finished) { finished = true; setTimeout(() => ctx.ui.done(), 1400); } };
 
-  // ---------------- the puzzle in the middle
-  const pz = grp(g, 0, 0.26, -0.02); pz.scale.setScalar(1.7);
-  const pa = grp(pz, 0, 0, 0), pb = grp(pz, 0, 0, 0);
-  add(pa, piece(true, false), gloss(0xc42d4a, { clearcoat: 1 }), 0, 0, 0, true);
-  add(pb, piece(false, true), gloss(0xf1efe8, { clearcoat: 1 }), 0, 0, 0, true);
-  const lock = glow(0xffe29a, 0.3, 0); pz.add(lock);
-  hit(pz, 0.12, 0, 0, 0);
-  seq.add(pz, 0.1, 0.8, { rise: 0.14 });
-  const stem = add(g, new THREE.CylinderGeometry(0.008, 0.022, 0.2, 14), brass(), 0, 0.1, -0.02); seq.add(stem, 0.0, 0.5, { rise: 0 });
-  pulse.add(pz, 0xffc94a, 0.3, 0, 0, 0, { op: 0.4 });
-  const lc = chip('الاتصال', 0, 0xc42d4a, { k: 1.1 }); lc.position.set(0, 0.46, -0.02); g.add(lc); seq.add(lc, 1.5, 0.5);
-  let snapT = 2.4, snapRe = -1;
-  touch(ctx, pz, () => { snapRe = 0; ctx.sfx.good?.(); ctx.ui.card({ tag: 'الاتصال والتعليم', title: 'الاتصال ضرورة تعليمية', body: 'للاتصال تأثير كبير في التعليم، وبات ضرورة في العملية التعليمية التعلمية.', color: 0xc42d4a }); found('c'); }, 0xc42d4a);
+  // the puzzle on its brass rail, and the two who push it
+  const rail = box(0.34, 0.006, 0.03, 0.002, gold), legs = [-1, 1].map((s) => lathe([[0, TOP], [0.018, TOP], [0.019, TOP + 0.004], [0.006, TOP + 0.01], [0.005, 0.056], [0, 0.056]], gold, 28)); rail.position.set(0, 0.059, PZ.z); legs.forEach((l, i) => { l.position.set(i ? 0.12 : -0.12, 0, PZ.z); l.castShadow = true; S.part(l, 0.2); }); rail.castShadow = true; S.part(rail, 0.25);
+  const L = new THREE.Group(), R = new THREE.Group(); g.add(L, R); const lock = glow(0xffd98a, 0.3, 0); lock.position.copy(PZ).add(V(0, 0.066, 0.02)); lock.renderOrder = 8; g.add(lock); const seam = new THREE.PointLight(0xffb04a, 0, 0.5, 1.6); seam.position.copy(lock.position).add(V(0, 0, 0.06)); g.add(seam);
+  const tagC = words('الاتصال', 0.15, { border: 0xc42d4a, size: 74 }); tagC.position.set(0, 0.268, PZ.z); g.add(tagC);
+  let snapT = 2.4, snapRe = -1, sep = 0.07, joined = false; ctx.tap(zone(0.36, 0.17, 0.09, V(0, 0.12, PZ.z)), () => { snapRe = 0; ctx.sfx.good?.(); ctx.ui.card({ tag: 'الاتصال والتعليم', title: 'الاتصال ضرورة تعليمية', body: 'للاتصال تأثير كبير في التعليم، وبات ضرورة في العملية التعليمية التعلمية.', color: 0xc42d4a }); found('c'); });
 
-  // ---------------- a crowd of people that keeps growing
-  const cr = grp(g, -0.28, 0.014, 0.14); cr.scale.setScalar(1.7);
-  add(cr, new THREE.CylinderGeometry(0.115, 0.12, 0.012, 40), std(0xd5e8ee), 0, 0.006, 0, true);
-  const N = 30, bodies = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.0125, 0.03, 4, 12), std(0xffffff, { roughness: 0.4 }), N);
-  const heads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.0135, 14, 10), std(0xf1d6b8, { roughness: 0.5 }), N);
-  const cols = [0x2a8fd0, 0x1f9aa6, 0xef8f2a, 0x8a9a1f, 0xb5489a, 0x3b4fc4].map((c) => new THREE.Color(c));
-  const dm = new THREE.Object3D(), rr = rnd(7);
-  for (let i = 0; i < N; i++) {
-    const a = i * 2.39996, d = 0.014 + 0.085 * Math.sqrt((i + 0.5) / N);
-    dm.position.set(Math.cos(a) * d, 0.012 + 0.03, Math.sin(a) * d); dm.updateMatrix(); bodies.setMatrixAt(i, dm.matrix);
-    dm.position.y = 0.012 + 0.075; dm.updateMatrix(); heads.setMatrixAt(i, dm.matrix);
-    bodies.setColorAt(i, cols[Math.floor(rr() * cols.length)]);
-  }
-  bodies.castShadow = true; cr.add(bodies, heads); bodies.count = 4; heads.count = 4;
-  hit(cr, 0.13, 0, 0.05, 0);
-  seq.add(cr, 0.3, 0.8);
-  let crowd = 4;
-  const cc = chip('الطلاب', 0, 0x2a8fd0, { k: 1.05 }); cc.position.set(-0.28, 0.24, 0.14); g.add(cc); seq.add(cc, 1.6, 0.5);
-  touch(ctx, cr, () => { crowd = Math.min(N, crowd + 10); ctx.ui.card({ tag: 'أثر الاتصال', title: 'أعداد متزايدة من الطلاب', body: 'يساعد على التعامل الفعال معهم نظراً لزيادة السكان والطلب المتزايد على التعليم.', color: 0x2a8fd0 }); found('s'); }, 0x2a8fd0);
+  // the class: small turned figures, more of them every moment
+  const tray = lathe([[0, 0], [0.098, 0], [0.104, 0.003], [0.104, 0.008], [0.099, 0.011], [0, 0.009]], gold, 72); tray.position.copy(CR); tray.castShadow = tray.receiveShadow = true; S.part(tray, 0.35, { rise: 0.04 });
+  const pawn = new THREE.LatheGeometry([[0, 0], [0.0098, 0], [0.0102, 0.002], [0.0088, 0.006], [0.0058, 0.02], [0.005, 0.0265], [0, 0.0265]].map(([x, y]) => new THREE.Vector2(x, y)), 20), head = new THREE.SphereGeometry(0.0073, 18, 14).translate(0, 0.0325, 0), bodies = many(pawn, enamel(0xffffff, { roughness: 0.3 }), N), heads = many(head, enamel(0xf3dcb8, { roughness: 0.45 }), N), tint = [0x2a8fd0, 0x1f9aa6, 0xef8f2a, 0x7f9a2f, 0xb5489a, 0xd8443a].map((c) => new THREE.Color(c)); for (let i = 0; i < N; i++) bodies.setColorAt(i, tint[(i * 5 + (i >> 2)) % 6]); bodies.castShadow = heads.castShadow = true; g.add(bodies, heads); const age = new Float32Array(N); let crowd = 4;
+  const tagS = words('الطلاب', 0.118, { border: 0x2a8fd0, size: 74 }); tagS.position.set(CR.x, TOP + 0.075, CR.z); g.add(tagS); ctx.tap(zone(0.21, 0.08, 0.2, V(CR.x, TOP + 0.03, CR.z)), () => { crowd = Math.min(N, crowd + 10); ctx.sfx.pop?.(); ctx.ui.card({ tag: 'أثر الاتصال', title: 'أعداد متزايدة من الطلاب', body: 'يساعد على التعامل الفعال معهم نظراً لزيادة السكان والطلب المتزايد على التعليم.', color: 0x2a8fd0 }); found('s'); });
 
-  // ---------------- information explosion
-  const ie = grp(g, 0.28, 0.24, -0.18); ie.scale.setScalar(1.5);
-  add(ie, new THREE.IcosahedronGeometry(0.016, 1), lit(0xffd27a, 1.4), 0, 0, 0);
-  const M = 46, pages = new THREE.InstancedMesh(new THREE.BoxGeometry(0.028, 0.002, 0.021), std(0xfbf6ea, { roughness: 0.6 }), M);
-  pages.castShadow = true; ie.add(pages);
-  const pdir = [], pc = [0xef8f2a, 0x2a8fd0, 0xffffff, 0xd4ad55, 0x1f9aa6].map((c) => new THREE.Color(c));
-  for (let i = 0; i < M; i++) { const u = rr() * 2 - 1, a = rr() * TAU, sq = Math.sqrt(1 - u * u); pdir.push({ x: Math.cos(a) * sq, y: u, z: Math.sin(a) * sq, r: 0.05 + rr() * 0.07, ph: rr() * TAU, sp: 0.4 + rr() * 0.8 }); pages.setColorAt(i, pc[i % pc.length]); }
-  hit(ie, 0.15, 0, 0, 0);
-  seq.add(ie, 0.5, 0.8, { rise: 0.1 });
-  const ic = chip('المعلومات', 0, 0xef8f2a, { k: 1.05 }); ic.position.set(0.28, 0.45, -0.18); g.add(ic); seq.add(ic, 1.7, 0.5);
-  pulse.add(ie, 0xffb24a, 0.22, 0, 0, 0, { op: 0.4 });
-  let tame = 0, tameTo = 0;
-  touch(ctx, ie, () => { tameTo = tameTo ? 0 : 1; ctx.ui.card({ tag: 'أثر الاتصال', title: 'انفجار المعلومات', body: 'نجهّز المعارف ونديرها قبل أن نفقد السيطرة عليها.', color: 0xef8f2a }); found('i'); }, 0xef8f2a);
+  // the pages: a storm around a globe, or one calm ring
+  const world = new THREE.Group(); world.position.copy(IE).add(V(0, -0.056, 0)); g.add(world); const pages = many(new THREE.BoxGeometry(0.026, 0.0009, 0.019), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 }), M), pt = [0xf7b45c, 0x8cc8ef, 0xfffaf0, 0xffe2a0, 0x9ddccf, 0xfffaf0].map((c) => new THREE.Color(c)), P = []; for (let i = 0; i < M; i++) { const u = 1 - 2 * (i + 0.5) / M, a = i * 2.39996, q = Math.sqrt(1 - u * u); P.push({ x: Math.cos(a) * q, y: u, z: Math.sin(a) * q, r: 0.085 + (i * 0.618 % 1) * 0.055, ph: i * 1.7, sp: 0.5 + (i * 0.377 % 1) * 0.8 }); pages.setColorAt(i, pt[i % 6]); } pages.castShadow = true; g.add(pages);
+  const ig = glow(0xffc870, 0.34, 0); ig.position.copy(IE); ig.renderOrder = 6; g.add(ig); const tagI = words('المعلومات', 0.15, { border: 0xef8f2a, size: 74 }); tagI.position.copy(IE).add(V(0.17, 0.105, 0.02)); g.add(tagI); let tame = 0, tameTo = 0;
+  ctx.tap(zone(0.26, 0.2, 0.2, IE), () => { tameTo = tameTo ? 0 : 1; ctx.sfx.whoosh?.(); ctx.ui.card({ tag: 'أثر الاتصال', title: 'انفجار المعلومات', body: 'نجهّز المعارف ونديرها قبل أن نفقد السيطرة عليها.', color: 0xef8f2a }); found('i'); });
 
-  // ---------------- the teacher: funnel pouring knowledge -> a compass that guides
-  const tc = grp(g, 0.26, 0.014, 0.2); tc.scale.setScalar(2.0);
-  add(tc, new THREE.CylinderGeometry(0.06, 0.064, 0.012, 32), std(0xf2e6cf), 0, 0.006, 0, true);
-  const fig = grp(tc, -0.026, 0.012, 0.0);
-  add(fig, new THREE.CapsuleGeometry(0.017, 0.05, 6, 16), std(0x2b2e3a, { roughness: 0.5 }), 0, 0.045, 0, true);
-  add(fig, new THREE.SphereGeometry(0.0165, 20, 14), std(0xf1d6b8), 0, 0.105, 0, true);
-  add(fig, new THREE.CylinderGeometry(0.0035, 0.004, 0.02, 8), std(0xbd2b45), 0, 0.075, 0.017).rotation.x = 1.1;
-  const funnel = grp(tc, 0.03, 0.012, 0);
-  add(funnel, lathe([[0.0001, 0.0], [0.006, 0.0], [0.007, 0.05], [0.034, 0.09], [0.036, 0.095], [0.032, 0.095], [0.0055, 0.056], [0.0001, 0.054]], 28), gloss(0xe0b85e, { metalness: 0.7, side: THREE.DoubleSide }), 0, 0, 0, true);
-  const compass = grp(tc, 0.03, 0.055, 0); compass.scale.setScalar(1e-4);
-  add(compass, new THREE.TorusGeometry(0.038, 0.004, 10, 40), brass(), 0, 0, 0).rotation.x = Math.PI / 2;
-  add(compass, new THREE.CylinderGeometry(0.036, 0.036, 0.003, 36), std(0xf7f2e7), 0, 0, 0);
-  const needle = grp(compass, 0, 0.004, 0);
-  add(needle, new THREE.ConeGeometry(0.008, 0.055, 4), lit(0xe0453c, 0.6), 0, 0, 0).rotation.x = Math.PI / 2;
-  add(needle, new THREE.ConeGeometry(0.008, 0.035, 4), std(0x2b2620), 0, 0, 0).rotation.x = -Math.PI / 2;
-  const orbs = Array.from({ length: 6 }, (_, i) => add(compass, new THREE.SphereGeometry(0.009, 14, 10), lit([0x2a8fd0, 0x1f9aa6, 0xef8f2a, 0x8a9a1f, 0xb5489a, 0xe0b030][i], 0.9), 0, 0.035, 0));
-  hit(tc, 0.085, 0, 0.06, 0);
-  seq.add(tc, 0.7, 0.8);
-  const tcc = chip('المعلم', 0, 0x2b2e3a, { k: 1.05 }); tcc.position.set(0.26, 0.34, 0.2); g.add(tcc); seq.add(tcc, 1.8, 0.5);
-  const tpulse = pulse.add(tc, 0x1f9aa6, 0.22, 0, 0.06, 0, { op: 0.45 });
-  // knowledge poured from the funnel toward the crowd (shown while the teacher is a transmitter)
-  const poured = Array.from({ length: 6 }, () => { const s = glow(0xffd27a, 0.04, 0.9); g.add(s); return s; });
-  const pFrom = new THREE.Vector3(0.28, 0.22, 0.2), pTo = new THREE.Vector3(-0.2, 0.1, 0.14), pMid = new THREE.Vector3(0.04, 0.34, 0.2);
-  const pCurve = new THREE.QuadraticBezierCurve3(pFrom, pMid, pTo), tmp = new THREE.Vector3();
-  const halo = add(g, new THREE.TorusGeometry(0.21, 0.004, 8, 64), new THREE.MeshBasicMaterial({ color: 0x1f9aa6, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }), -0.28, 0.02, 0.14); halo.rotation.x = Math.PI / 2;
-  let mode = 0, modeTo = 0;
-  touch(ctx, tc, () => {
-    modeTo = modeTo ? 0 : 1; if (modeTo) swapped = true;
-    ctx.ui.card(modeTo ? { tag: 'وظيفة المعلم', title: 'موجّه ومرشد', body: 'يصبح دوره التوجيه والإرشاد، والمساهمة بفاعلية في تطبيق الأساليب الحديثة.', color: 0x1f9aa6 }
-      : { tag: 'وظيفة المعلم', title: 'من ناقل ومُلقّن', body: 'كان ناقلاً للمعرفة وملقّناً للمعلومة، ثم صار مصمماً لها ومحفزاً على توظيفها.', color: 0xbd2b45 });
-    found('t');
-  }, 0x1f9aa6);
-
-  // light tubes linking the four
-  const tubes = [[0, 0.2, -0.02, -0.28, 0.12, 0.14, 0x2a8fd0], [0, 0.26, -0.02, 0.28, 0.24, -0.18, 0xef8f2a], [0, 0.22, -0.02, 0.26, 0.16, 0.2, 0x1f9aa6]].map(([ax, ay, az, bx, by, bz, col]) => {
-    const a = new THREE.Vector3(ax, ay, az), b = new THREE.Vector3(bx, by, bz), m = a.clone().lerp(b, 0.5); m.y += 0.07;
-    const tb = lightTube(new THREE.QuadraticBezierCurve3(a, m, b), { radius: 0.005, color: col, speed: 0.5 }); g.add(tb); tb.userData.fill(0); return tb;
+  // the teacher, a funnel that pours, a compass that guides
+  const teach = new THREE.Group(); teach.position.copy(TE); g.add(teach); S.part(teach, 0.6, { rise: 0.05 }); const dais = lathe([[0, 0], [0.082, 0], [0.087, 0.003], [0.087, 0.007], [0.082, 0.01], [0, 0.009]], gold, 64); dais.castShadow = dais.receiveShadow = true; teach.add(dais); const man = new THREE.Group(); man.position.set(-0.03, 0.009, -0.006); teach.add(man);
+  const funnel = new THREE.Group(), fb = lathe([[0.006, 0], [0.0075, 0.004], [0.007, 0.045], [0.014, 0.056], [0.038, 0.09], [0.041, 0.094], [0.0385, 0.095], [0.012, 0.061], [0.0055, 0.05], [0.0055, 0]], pale, 48); fb.castShadow = true; funnel.position.set(0.037, 0.012, 0.012); funnel.add(fb); const fl = glow(0xffd27a, 0.08, 0); fl.position.y = 0.095; funnel.add(fl); teach.add(funnel);
+  const comp = new THREE.Group(); comp.position.set(0.037, 0.066, 0.014); comp.rotation.x = 0.85; teach.add(comp); const cb = lathe([[0, -0.006], [0.036, -0.006], [0.0405, -0.002], [0.0405, 0.004], [0.037, 0.006], [0.035, 0.003], [0, 0.0025]], gold, 56), face = mesh(new THREE.CylinderGeometry(0.0346, 0.0346, 0.0012, 48), enamel(0xfbf4e2, { roughness: 0.5 }), 0, 0.0032, 0), rose = many(new THREE.BoxGeometry(0.0012, 0.0006, 0.006), enamel(0x3a2a18), 24); for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; rose.userData.put(i, Math.sin(a) * 0.029, 0.0042, Math.cos(a) * 0.029, 0, a, 0, 1, 1, i % 6 ? 0.7 : 1.4); } const nd = new THREE.Group(); [[0x1f9aa6, 1], [0xd8443a, -1]].forEach(([c, s]) => { const q = mesh(new THREE.ConeGeometry(0.0052, 0.024, 4), enamel(c), 0, 0, s * 0.012); q.rotation.x = s * Math.PI / 2; q.scale.z = 0.35; nd.add(q); }); nd.position.y = 0.0062; const cap = mesh(new THREE.SphereGeometry(0.0032, 14, 10), pale, 0, 0.0075, 0); comp.add(cb, face, rose, nd, cap); comp.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  const tagT = words('المعلم', 0.11, { border: 0x8a3040, size: 74 }); tagT.position.set(TE.x, TOP + 0.158, TE.z); g.add(tagT); const pour = Array.from({ length: 9 }, () => { const s = glow(0xffcf72, 0.034, 0); s.renderOrder = 9; g.add(s); return s; }), halo = new THREE.Mesh(new THREE.TorusGeometry(0.108, 0.0022, 8, 90), new THREE.MeshBasicMaterial({ color: 0x35c8ba, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); halo.rotation.x = Math.PI / 2; halo.position.copy(CR).add(V(0, 0.014, 0)); g.add(halo);
+  const pc = new THREE.QuadraticBezierCurve3(V(TE.x + 0.037, TOP + 0.105, TE.z), V(0, 0.2, 0.22), V(CR.x + 0.02, TOP + 0.03, CR.z)); let mode = 0, modeTo = 0;
+  ctx.tap(zone(0.18, 0.15, 0.17, V(TE.x, TOP + 0.07, TE.z)), () => { modeTo = modeTo ? 0 : 1; if (modeTo) swapped = true; ctx.sfx.pop?.(); ctx.ui.card(modeTo ? { tag: 'وظيفة المعلم', title: 'موجّه ومرشد', body: 'يصبح دوره التوجيه والإرشاد، والمساهمة بفاعلية في تطبيق الأساليب الحديثة.', color: 0x1f9aa6 } : { tag: 'وظيفة المعلم', title: 'من ناقل ومُلقّن', body: 'كان ناقلاً للمعرفة وملقّناً للمعلومة، ثم صار مصمماً لها ومحفزاً على توظيفها.', color: 0xbd2b45 }); found('t'); });
+  props('ab').then((Q) => {
+    L.add(prop(Q, 'jiga', { 0: 0xc42d4a }, { k: PK, roughness: 0.3 })); R.add(prop(Q, 'jigb', { 1: 0xf6efe0 }, { k: PK, roughness: 0.3 })); const a = prop(Q, 'peg', { 0: 0x2f74c9, 2: 0xf1d6b4 }, { k: 1.55 }), b = prop(Q, 'peg', { 0: 0xe8862e, 2: 0xf1d6b4 }, { k: 1.55 }); a.position.set(-0.122, TOP - PZ.y, 0); b.position.set(0.122, TOP - PZ.y, 0); a.rotation.z = -0.1; b.rotation.z = 0.1; L.add(a); R.add(b); world.add(prop(Q, 'globe', {}, { k: 1.05 })); man.add(prop(Q, 'peg', { 0: 0x3a2f52, 2: 0xf1d6b4 }, { k: 1.2 }));
   });
 
-  ctx.ui.hud('المس القطع الأربع');
-  const dummy = new THREE.Object3D(), eu = new THREE.Euler();
-
-  return {
-    update(t, dt, e) {
-      seq.update(t, e); pulse.update(t, e);
-      tubes.forEach((tb, i) => { tb.userData.fill(stag(t, 0.9 + i * 0.3, 1.0, ease) * e); tb.userData.update(dt); });
-      let sep = t < snapT ? 0.08 : 0;
-      if (snapRe >= 0) { snapRe += dt; sep = snapRe < 0.5 ? 0.08 * ease(snapRe / 0.5) : 0.08 * (1 - ease((snapRe - 0.9) / 0.45)); if (snapRe > 1.35) snapRe = -1; }
-      else if (t >= snapT) sep = 0.08 * (1 - ease((t - snapT) / 0.8));
-      const gap = 0.11 + sep;
-      pa.position.x = -gap / 2; pb.position.x = gap / 2;
-      lock.material.opacity = e * clamp01(1 - sep / 0.03) * (0.4 + 0.25 * Math.sin(t * 3)); lock.scale.setScalar(0.3 + 0.06 * Math.sin(t * 3));
-      pz.rotation.y = Math.sin(t * 0.5) * 0.45; pz.position.y = 0.26 + Math.sin(t * 1.1) * 0.007;
-      const target = Math.min(N, Math.max(crowd, 4 + Math.floor(Math.max(0, t - 1.0) * 4)));
-      if (target > crowd) crowd = target;
-      bodies.count = heads.count = Math.floor(crowd);
-      tame += (tameTo - tame) * Math.min(1, dt * 2.2);
-      for (let i = 0; i < M; i++) {
-        const d = pdir[i], a = t * d.sp * 0.6 + d.ph, rad = d.r * (1 + 0.25 * Math.sin(t * 1.3 + d.ph));
-        const cx = d.x * rad + Math.sin(a) * 0.01, cy = d.y * rad, cz = d.z * rad + Math.cos(a) * 0.01;
-        const ang = (i / M) * TAU + t * 0.4, ox = Math.cos(ang) * 0.1, oz = Math.sin(ang) * 0.1;
-        dummy.position.set(cx + (ox - cx) * tame, cy * (1 - tame) + Math.sin(t + i) * 0.003 * tame, cz + (oz - cz) * tame);
-        eu.set(a * 1.3 * (1 - tame), a + (ang * tame), a * 0.7 * (1 - tame)); dummy.quaternion.setFromEuler(eu); dummy.updateMatrix(); pages.setMatrixAt(i, dummy.matrix);
-      }
-      pages.instanceMatrix.needsUpdate = true;
-      mode += (modeTo - mode) * Math.min(1, dt * 3);
-      funnel.scale.setScalar(Math.max(1e-4, 1 - mode)); funnel.visible = mode < 0.98;
-      compass.scale.setScalar(Math.max(1e-4, mode)); compass.visible = mode > 0.02; compass.rotation.y += dt * 0.5;
-      needle.rotation.y = Math.sin(t * 1.4) * 0.7 + t * 0.2;
-      orbs.forEach((o, i) => { const a = t * 0.9 + i * TAU / 6; o.position.set(Math.cos(a) * 0.058, 0.032 + Math.sin(t * 2 + i) * 0.004, Math.sin(a) * 0.058); });
-      // the pouring stream: knowledge dropped into heads (transmitter) -> a guiding halo around the crowd (guide)
-      poured.forEach((s, i) => { const u = ((t * 0.35 + i / 6) % 1); pCurve.getPoint(u, tmp); s.position.copy(tmp); s.material.opacity = e * (1 - mode) * Math.sin(u * Math.PI) * 0.95; s.visible = mode < 0.97; });
-      halo.material.opacity = e * mode * (0.35 + 0.3 * Math.sin(t * 3)); halo.scale.setScalar(1 + 0.05 * Math.sin(t * 3));
-      tpulse.material.color.setHex(mode > 0.5 ? 0x1f9aa6 : 0xbd2b45);
-    },
-  };
+  ctx.ui.hud('المس القطع الأربع'); const v = V();
+  S.loop((t, dt, e) => {
+    if (snapRe >= 0) { snapRe += dt; sep = snapRe < 0.45 ? 0.07 * smooth(snapRe / 0.45) : 0.07 * (1 - smooth((snapRe - 0.75) / 0.35)); if (snapRe > 1.15) { snapRe = -1; joined = false; } } else sep = t < snapT ? 0.07 : 0.07 * (1 - smooth((t - snapT) / 0.6)) ** 2;
+    if (sep < 0.001 && !joined && t > 1) { joined = true; S.burst(lock.position.clone(), 0xffd27a, 26, 0.32, 0.026); } const k0 = easeBack(clamp01((t - 0.45) / 0.8)) * e, push = Math.sin(t * 1.5) * 0.0015; [[L, -1], [R, 1]].forEach(([o, s]) => { o.position.set(PZ.x + s * (HALF + sep), PZ.y + (1 - Math.min(1, k0)) * 0.05, PZ.z); o.scale.setScalar(Math.max(0.0001, k0)); o.rotation.z = s * -0.05 * (sep / 0.07) + s * push; }); const lk = clamp01(1 - sep / 0.02); lock.material.opacity = lk * (0.07 + 0.03 * Math.sin(t * 2.4)) * e; lock.scale.setScalar(0.22); seam.intensity = lk * 0.025 * e; setSpr(tagC, 0.15, smooth((t - 1.4) / 0.5) * e);
+    const want = Math.min(N, Math.max(crowd, 4 + Math.floor(Math.max(0, t - 1.2) * 1.6))); crowd = want; for (let i = 0; i < N; i++) { age[i] = i < crowd ? Math.min(1, age[i] + dt * 2.4) : 0; const a = i * 2.39996, r = 0.088 * Math.sqrt((i + 0.5) / N), s = Math.max(0.0001, easeBack(age[i]) * e), y = TOP + 0.009 + Math.abs(Math.sin(t * 2.2 + i * 1.9)) * 0.0022 * (0.3 + mode), ry = mode * Math.sin(t + i); [bodies, heads].forEach((m) => m.userData.put(i, CR.x + Math.cos(a) * r, y, CR.z + Math.sin(a) * r, 0, ry, 0, s * 1.12, s * 1.12, s * 1.12)); } bodies.instanceMatrix.needsUpdate = heads.instanceMatrix.needsUpdate = true; setSpr(tagS, 0.118, smooth((t - 1.6) / 0.5) * e);
+    tame = THREE.MathUtils.damp(tame, tameTo, 2.4, dt); const pk = smooth((t - 0.8) / 1.0) * e; world.rotation.y = t * 0.35; world.position.y = IE.y - 0.056 + Math.sin(t * 1.1) * 0.004; world.scale.setScalar(Math.max(0.0001, pk)); for (let i = 0; i < M; i++) { const d = P[i], w = 1 - tame, a = t * d.sp * 0.5 + d.ph, r = d.r * (1 + 0.16 * Math.sin(t * 1.3 + d.ph)), c = Math.cos(t * 0.6), s = Math.sin(t * 0.6), x = d.x * c - d.z * s, z = d.x * s + d.z * c, rw = i % 2, b = (i / M) * TAU + t * (rw ? 0.35 : -0.35), rr = 0.098 + rw * 0.034; pages.userData.put(i, IE.x + x * r * w + Math.cos(b) * rr * tame, IE.y + d.y * r * 0.85 * w + (rw ? 0.006 : -0.006) * tame, IE.z + z * r * w + Math.sin(b) * rr * tame, a * 1.2 * w, a * w - b * tame, a * 0.7 * w + (Math.PI / 2 - 0.25) * 0 * tame, pk || 0.0001, pk || 0.0001, pk || 0.0001); } pages.instanceMatrix.needsUpdate = true; ig.material.opacity = (0.16 + 0.06 * Math.sin(t * 2)) * pk; setSpr(tagI, 0.15, smooth((t - 1.8) / 0.5) * e);
+    mode = THREE.MathUtils.damp(mode, modeTo, 4, dt); funnel.scale.setScalar(Math.max(0.0001, 1 - mode)); funnel.visible = mode < 0.97; comp.scale.setScalar(Math.max(0.0001, mode)); comp.visible = mode > 0.03; nd.rotation.y = Math.sin(t * 1.3) * 0.5 + Math.sin(t * 3.1) * 0.08; man.rotation.y = Math.sin(t * 0.8) * 0.2; man.rotation.z = Math.sin(t * 1.4) * 0.02; fl.material.opacity = 0.5 * (1 - mode) * e; pour.forEach((s, i) => { const u = (t * 0.34 + i / 9) % 1; pc.getPoint(u, v); s.position.copy(v); s.material.opacity = Math.sin(u * Math.PI) * (1 - mode) * 0.85 * e * smooth((t - 1.6) / 0.8); }); halo.material.opacity = mode * (0.55 + 0.25 * Math.sin(t * 3)) * e; halo.scale.setScalar(1 + 0.03 * Math.sin(t * 3)); setSpr(tagT, 0.11, smooth((t - 2) / 0.5) * e);
+  });
+  return { update: S.update };
 }

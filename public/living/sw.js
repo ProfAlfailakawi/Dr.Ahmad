@@ -1,9 +1,9 @@
 // Offline cache for the living encyclopedia: after the first visit the app, its libraries, the fonts
 // and the recognition packs come from the phone, so it opens instantly even with a weak network.
-const CACHE = 'living-v45';
+const CACHE = 'living-v46';
 const BASE = new URL('./', self.location);                       // …/living/
 const PAGE = BASE.pathname === '/' ? BASE.href : BASE.href.slice(0, -1); // …/living (the page itself)
-const SHELL = ['app.js?v=45', 'remote-link.js?v=45', 'experiences.js?v=45', 'kit.js?v=45', 'look.js?v=45', 'tex/detail.webp?v=45', 'pencil.js?v=45', 'doors34.js?v=45', 'sound.js?v=45', 'boot.js?v=45', 'fast.js?v=45', 'fast-index.js?v=45', 'extras.js?v=45', 'targets/all.stub.mind?v=17'].map((p) => new URL(p, BASE).href);
+const SHELL = ['app.js?v=46', 'remote-link.js?v=46', 'experiences.js?v=46', 'kit.js?v=46', 'look.js?v=46', 'tex/detail.webp?v=46', 'pencil.js?v=46', 'doors34.js?v=46', 'sound.js?v=46', 'boot.js?v=46', 'fast.js?v=46', 'fast-index.js?v=46', 'extras.js?v=46', 'targets/all.stub.mind?v=17'].map((p) => new URL(p, BASE).href);
 const LIBS = [
   'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js',
   'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js',

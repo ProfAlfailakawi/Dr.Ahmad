@@ -1,147 +1,74 @@
-// p245: escape the hall. A round vault door with four padlocks; three gem-keys at a time, only one opens the lock.
-import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow } from '../../kit.js?v=45';
-import { rising, halos, liveTag, motes, blob, TAU, css } from '../lib/a4-kit.js?v=45';
+// p245: escape the hall. A lacquered wall with a round vault door, four padlocks on it and three jewelled keys at a time;
+// each lock draws back two of the eight bolts, and behind the door a small bright world is waiting.
+import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, words, setSpr, picture, many, jewel, band, TAU } from '../lib/atelier.js?v=46';
+import { props, prop } from '../lib/props.js?v=46';
 
 export const meta = { free: true, center: [0.5, 0.68], typeLabel: 'لعبة هروب', title: 'اهرب من القاعة' };
-
 const LOCKS = [
   { hud: 'تدرس مساءً وتعمل نهاراً: أي خاصية؟', keys: ['مرونة الوقت والمكان', 'إلقاء وإنصات', 'قاعات المحاضرات'], why: 'المرونة الشديدة تقدّم للمتعلم خيارات من حيث وقت التعلم ومكانه وحرية الاختيار بينها.', title: 'المرونة الشديدة' },
   { hud: 'منصة إلكترونية داخل القاعة: تعليم إلكتروني؟', keys: ['نعم، داخل الفصل', 'لا، تعليم تقليدي', 'لا، عن بعد فقط'], why: 'التعليم الإلكتروني معيار توظيف التقنية لا بُعد المكان، وقد يحدث داخل الفصل الدراسي.', title: 'ليس شرطاً أن يكون عن بعد' },
   { hud: '«يلغي المعلم»: ما الردّ الأدق؟', keys: ['منظّم لبيئة التعلم', 'الأدوات تكفي', 'ملقٍ ومنصت'], why: 'التعليم الإلكتروني لا يلغي دور المعلم، وإنما يوضح دوره منظّماً للبيئة التي تسهّل حدوث التعلم.', title: 'المعلم منظّم البيئة' },
   { hud: 'مهمة من مهام الإدارة الإلكترونية؟', keys: ['اختبارات وشهادات', 'تصنيع الأجهزة', 'تأليف المقررات'], why: 'تشمل الإدارة قبول الدارسين وتسجيلهم ودفع المصروفات وتقديم المحتوى ومتابعة التعلم وإدارة الاختبارات ومنح الشهادات.', title: 'الإدارة الإلكترونية' },
 ];
-const GEM = [0x35b5a8, 0xe0453c, 0x3a86d6];
-const R = 0.25;
-
-function keyModel(gem) {
-  const k = new THREE.Group();
-  const head = new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.0045, 10, 24), goldMat()); head.position.y = 0.04; k.add(head);
-  const g = new THREE.Mesh(new THREE.SphereGeometry(0.0095, 16, 12), glossy(gem, { emissive: gem, emissiveIntensity: 0.55 })); g.position.y = 0.04; k.add(g);
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.0034, 0.0034, 0.058, 10), goldMat()); shaft.position.y = 0.0; k.add(shaft);
-  [0.006, -0.004].forEach((y, i) => { const t = new THREE.Mesh(new THREE.BoxGeometry(0.012 + i * 0.004, 0.006, 0.004), goldMat()); t.position.set(0.007, -0.02 + y, 0); k.add(t); });
-  k.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  return k;
-}
+const TOP = 0.024, GZ = -0.082, HY = 0.186, R = 0.140, WW = 0.452, WH = 0.374, GEM = [0xe0453c, 0x2f9fd6, 0x8d5fd3], KX = [-0.196, 0, 0.196], KZ = [0.118, 0.136, 0.118], fold = (s) => { const w = s.split(' '); if (w.length < 2) return s; let b = s, m = 99; for (let i = 1; i < w.length; i++) { const p = w.slice(0, i).join(' '), q = w.slice(i).join(' '), n = Math.max(p.length, q.length); if (n < m) { m = n; b = p + '\n' + q; } } return b; };
 
 export default function build(ctx) {
-  const g = new THREE.Group(); g.position.copy(P(meta.center[0], meta.center[1])); ctx.stage.add(g);
-  const rise = rising(), hal = halos();
-  const sh = blob(0.36, 0.34); sh.position.set(0, 0.0015, -0.04); sh.scale.set(0.8, 0.5, 1); g.add(sh);
-  const mo = motes(g, 20, { r: 0.4, h: 0.55, color: 0xfff0c0 });
+  const S = scene(ctx, meta), g = S.g, hoop = (...q) => { const b = band(...q); b.rotation.x = Math.PI / 2; return b; }, gold = brass(), pale = brass(0xf0ddb0), walnut = wood(0x6b3f24, { scale: 2.2 }), oak = wood(0x9a6136, { scale: 2.6 });
+  lay(S, sunlight(1.05, 0.95, { turn: 0.4, tile: 0.9, k: 0.8 }), { delay: 0.2 }); lay(S, contact(0.82, 0.62, 0.62), { delay: 0.1 });
+  const on = (o) => { o.traverse((m) => { if (m.isMesh && !m.material.transparent) m.castShadow = m.receiveShadow = true; }); return o; }, zone = (w, h, d, p, to = g) => { const m = mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ visible: false }), p.x, p.y, p.z); to.add(m); return m; };
+  const base = new THREE.Group(), slab = lathe([[0, 0], [0.292, 0], [0.305, 0.004], [0.309, 0.011], [0.305, 0.018], [0.297, 0.022], [0, 0.022]], walnut, 96), felt = lathe([[0, 0.022], [0.280, 0.022], [0.280, 0.0234], [0, 0.0234]], enamel(0x173f4a, { roughness: 0.8, clearcoat: 0 }), 96), rg = hoop(0.284, 0.005, 0.004, gold); rg.position.y = 0.0236; base.add(slab, felt, rg); base.scale.z = 0.74; base.position.z = 0.012; S.part(on(base), 0, { dur: 0.8, rise: 0.04 });
 
-  // ---- the door stands upright at the back
-  const DY = R + 0.05;
-  const gate = new THREE.Group(); gate.position.set(0, DY - 0.02, -0.12); gate.rotation.x = -0.5; g.add(gate);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(R + 0.016, 0.017, 16, 64), goldMat()); gate.add(ring);
-  const ring2 = new THREE.Mesh(new THREE.TorusGeometry(R + 0.016, 0.011, 12, 64), mat(0x5b4636)); ring2.position.z = -0.03; gate.add(ring2);
-  const lightDisc = new THREE.Mesh(new THREE.CircleGeometry(R, 48), new THREE.MeshBasicMaterial({ color: 0xfff4cc, toneMapped: false, side: THREE.DoubleSide })); lightDisc.position.z = -0.02; gate.add(lightDisc);
-  const flood = glow(0xffe6a0, 0.9, 0); flood.position.z = 0.0; gate.add(flood);
-  // legs
-  [-1, 1].forEach((s) => { const f = new THREE.Mesh(new RoundedBoxGeometry(0.07, 0.04, 0.16, 3, 0.01), mat(0x5b4636)); f.position.set(s * 0.14, -DY + 0.02 + 0.02, 0.0); gate.add(f); });
-  const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.02, 12), goldMat()); strut.position.y = -R - 0.02; gate.add(strut);
-  // the door itself, hinged on its left edge
-  const pivot = new THREE.Group(); pivot.position.x = -R; gate.add(pivot);
-  const door = new THREE.Group(); door.position.x = R; pivot.add(door);
-  const slab = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 0.045, 64), mat(0x8f6d2c, { metalness: 0.75, roughness: 0.38 })); slab.rotation.x = Math.PI / 2; door.add(slab);
-  [R * 0.86, R * 0.64].forEach((rr) => { const t = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.0035, 8, 64), goldMat()); t.position.z = 0.018; door.add(t); const t2 = t.clone(); t2.position.z = -0.018; door.add(t2); });
-  const hub = new THREE.Group(); hub.position.z = 0.03; door.add(hub);
-  const hubC = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.014, 24), goldMat()); hubC.rotation.x = Math.PI / 2; hub.add(hubC);
-  for (let i = 0; i < 6; i++) { const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.09, 8), goldMat()); sp.position.set(Math.cos(i / 6 * TAU) * 0.045, Math.sin(i / 6 * TAU) * 0.045, 0.004); sp.rotation.z = i / 6 * TAU + Math.PI / 2; hub.add(sp); const kn = new THREE.Mesh(new THREE.SphereGeometry(0.008, 10, 8), goldMat()); kn.position.set(Math.cos(i / 6 * TAU) * 0.09, Math.sin(i / 6 * TAU) * 0.09, 0.004); hub.add(kn); }
-  const hubR = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.004, 8, 40), goldMat()); hubR.position.z = 0.004; hub.add(hubR);
-  hub.scale.setScalar(1.5); const wheelBack = hub.clone(); wheelBack.position.z = -0.03; wheelBack.rotation.y = Math.PI; door.add(wheelBack);
-  shadowed(gate);
-  rise.add(gate, 0.15, 0.3);
+  // ---------------- the wall
+  const gate = new THREE.Group(); gate.position.set(0, TOP, GZ); S.part(gate, 0.2, { rise: 0.08 }); const sh = new THREE.Shape(), a = WW / 2, r = 0.045; sh.moveTo(-a, 0); sh.lineTo(a, 0); sh.lineTo(a, WH - r); sh.quadraticCurveTo(a, WH, a - r, WH); sh.lineTo(-a + r, WH); sh.quadraticCurveTo(-a, WH, -a, WH - r); sh.closePath(); const hole = new THREE.Path(); hole.absarc(0, HY, R + 0.004, 0, TAU, true); sh.holes.push(hole);
+  const wall = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.036, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 3, curveSegments: 60 }).translate(0, 0, -0.018), enamel(0x1f8f93, { roughness: 0.34 })); gate.add(on(wall)); const flat = new THREE.Group(); flat.position.y = HY; flat.rotation.x = Math.PI / 2; gate.add(flat); // inside "flat", y looks at the reader
+  const frame = lathe([[R + 0.001, -0.024], [R + 0.001, 0.024], [R + 0.006, 0.031], [R + 0.018, 0.031], [R + 0.023, 0.026], [R + 0.024, 0.020], [R + 0.024, -0.024]], gold, 96); flat.add(on(frame)); const riv = many(new THREE.SphereGeometry(0.0034, 14, 10), pale, 24); for (let i = 0; i < 24; i++) { const q = i / 24 * TAU; riv.userData.put(i, Math.cos(q) * (R + 0.012), 0.0312, Math.sin(q) * (R + 0.012), 0, 0, 0, 1, 0.6, 1); } riv.instanceMatrix.needsUpdate = true; flat.add(riv);
+  const foot = box(WW + 0.034, 0.016, 0.078, 0.004, oak), foot2 = box(WW + 0.038, 0.0032, 0.082, 0.001, gold); foot.position.y = 0.008; foot2.position.y = 0.0168; gate.add(on(foot), on(foot2)); const fr = new THREE.Shape(), rim = (s, d) => { const A = a - d, H = WH - d, B = d + 0.012, q = r * 0.8; s.moveTo(-A, B); s.lineTo(A, B); s.lineTo(A, H - q); s.quadraticCurveTo(A, H, A - q, H); s.lineTo(-A + q, H); s.quadraticCurveTo(-A, H, -A, H - q); s.closePath(); return s; }; rim(fr, 0.010); fr.holes.push(rim(new THREE.Path(), 0.0128)); const fine = new THREE.Mesh(new THREE.ExtrudeGeometry(fr, { depth: 0.0022, bevelEnabled: false, curveSegments: 16 }), gold); fine.position.z = 0.0216; gate.add(fine);
 
-  // ---- four padlocks on the door
-  const lockPos = [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([sx, sy]) => [sx * 0.14, sy * 0.14]);
-  const locks = lockPos.map(([x, y], i) => {
-    const grp = new THREE.Group(); grp.position.set(x, y, 0.03); grp.scale.setScalar(2.5); door.add(grp);
-    const body = new THREE.Mesh(new RoundedBoxGeometry(0.04, 0.032, 0.016, 3, 0.005), mat(0x3a3f48, { metalness: 0.7, roughness: 0.35 })); grp.add(body);
-    const sh = new THREE.Group(); sh.position.set(-0.011, 0.016, 0); grp.add(sh);
-    const arch = new THREE.Mesh(new THREE.TorusGeometry(0.011, 0.0028, 8, 18, Math.PI), goldMat()); arch.position.x = 0.011; sh.add(arch);
-    const led = new THREE.Mesh(new THREE.SphereGeometry(0.0045, 10, 8), new THREE.MeshBasicMaterial({ color: 0xe0453c, toneMapped: false })); led.position.set(0, -0.002, 0.0095); grp.add(led);
-    const hl = glow(0xffd27a, 0.2, 0); hl.position.z = 0.015; grp.add(hl);
-    return { grp, body, sh, led, hl, open: 0, openT: 0, wob: 0 };
+  // ---------------- what waits behind the door: a lit chamber with a small world
+  const sky = picture(512, 512, (c, w, h) => { const q = c.createRadialGradient(w / 2, h * 0.60, 10, w / 2, h * 0.55, w * 0.6); q.addColorStop(0, '#fffdf0'); q.addColorStop(0.32, '#ffe9a8'); q.addColorStop(0.7, '#8fd8e4'); q.addColorStop(1, '#3fa7c9'); c.fillStyle = q; c.fillRect(0, 0, w, h); c.globalAlpha = 0.35; c.fillStyle = '#fff'; for (let i = 0; i < 18; i++) { c.beginPath(); c.moveTo(w / 2, h * 0.6); const u = i / 18 * TAU; c.arc(w / 2, h * 0.6, w, u, u + 0.12); c.closePath(); c.fill(); } }), back = mesh(new THREE.CircleGeometry(R + 0.006, 64), new THREE.MeshBasicMaterial({ map: sky, toneMapped: false }), 0, HY, -0.052); gate.add(back); const tun = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.004, R + 0.004, 0.036, 72, 1, true), enamel(0xffe8b8, { roughness: 0.6, side: THREE.BackSide })); tun.position.y = -0.034; flat.add(tun); const flood = glow(0xffe6a0, 0.7, 0); flood.position.set(0, HY, 0.03); flood.renderOrder = 7; gate.add(flood); const lamp = new THREE.PointLight(0xffd890, 0, 0.8, 1.4); lamp.position.set(0, HY + 0.05, 0.09); gate.add(lamp);
+  const world = new THREE.Group(); world.position.set(0, HY - R + 0.012, -0.030); world.visible = false; gate.add(world); const plinth = lathe([[0, 0], [0.056, 0], [0.060, 0.003], [0.060, 0.010], [0.054, 0.014], [0, 0.014]], oak, 56), prng = hoop(0.058, 0.004, 0.003, gold); prng.position.y = 0.0145; world.add(on(plinth), prng); let ball = null;
+
+  // ---------------- the door
+  const pivot = new THREE.Group(); pivot.position.set(-R, HY, 0.012); gate.add(pivot); const door = new THREE.Group(); door.position.x = R; pivot.add(door); const df = new THREE.Group(); df.rotation.x = Math.PI / 2; door.add(df); const navy = enamel(0x24425f, { roughness: 0.3 }), leaf = lathe([[0, -0.018], [R - 0.004, -0.018], [R, -0.014], [R, 0.006], [R - 0.005, 0.011], [R - 0.030, 0.011], [R - 0.034, 0.007], [0.074, 0.007], [0.070, 0.013], [0.050, 0.016], [0, 0.016]], navy, 96); df.add(on(leaf)); [[R - 0.0045, 0.0042, 0.0115], [R - 0.0315, 0.0036, 0.0105], [0.0720, 0.0040, 0.0125], [0.0500, 0.0030, 0.0162]].forEach(([q, w, y]) => { const b = hoop(q, w, 0.004, gold); b.position.y = y; df.add(b); }); const backR = hoop(R - 0.02, 0.006, 0.004, gold); backR.position.y = -0.018; df.add(backR);
+  const bolts = Array.from({ length: 8 }, (_, i) => { const o = new THREE.Group(), q = i / 8 * TAU + TAU / 16, rod = mesh(new THREE.CylinderGeometry(0.0052, 0.0052, 0.052, 16).rotateZ(Math.PI / 2), pale), cap = mesh(new THREE.CylinderGeometry(0.0068, 0.0068, 0.006, 16).rotateZ(Math.PI / 2), gold, -0.024), bed = box(0.026, 0.014, 0.010, 0.002, gold); bed.position.set(-0.006, 0, -0.002); const s = new THREE.Group(); s.add(rod, cap); o.add(s, bed); o.rotation.z = q; o.position.set(Math.cos(q) * (R - 0.022), Math.sin(q) * (R - 0.022), 0.0165); on(o); door.add(o); return { s, lock: Math.floor(((q + TAU) % TAU) / (TAU / 4)), k: 0 }; });
+  const wheel = new THREE.Group(); wheel.position.z = 0.026; door.add(wheel); const wr = new THREE.Mesh(new THREE.TorusGeometry(0.047, 0.0040, 14, 64), gold), hub = lathe([[0, -0.012], [0.012, -0.012], [0.014, -0.004], [0.014, 0.004], [0.009, 0.009], [0, 0.010]], gold, 40); hub.rotation.x = Math.PI / 2; wheel.add(wr, hub); for (let i = 0; i < 5; i++) { const q = i / 5 * TAU, sp = mesh(new THREE.CylinderGeometry(0.0030, 0.0036, 0.060, 14).translate(0, 0.030, 0), gold), kn = lathe([[0, -0.007], [0.0052, -0.006], [0.0072, 0.001], [0.0048, 0.007], [0, 0.008]], enamel(0xb4342c, { roughness: 0.25 }), 26); sp.rotation.z = q; kn.position.set(-Math.sin(q) * 0.064, Math.cos(q) * 0.064, 0); kn.rotation.z = q; wheel.add(sp, kn); } const eye = jewel([[0.0105, 0.0030], [0.0065, 0.0075], [0.0010, 0.0090], [-0.004, 0.0070], [-0.010, 0.0010]], 0xffb52e, { sides: 8 }); eye.rotation.x = Math.PI / 2; eye.position.z = 0.012; wheel.add(eye); on(wheel);
+
+  // ---------------- four padlocks on their hasps
+  const locks = [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([sx, sy]) => { const o = new THREE.Group(); o.position.set(sx * 0.186, HY + sy * 0.132, 0.022); gate.add(o); const plate = box(0.040, 0.012, 0.004, 0.0015, gold), staple = mesh(new THREE.TorusGeometry(0.0056, 0.0018, 10, 24), gold, 0, 0.018, 0.006); plate.position.set(0, 0.020, 0.001); staple.rotation.y = Math.PI / 2; o.add(on(plate), staple); const hang = new THREE.Group(); hang.position.set(0, 0.018, 0.010); o.add(hang); const hl = glow(0xffd27a, 0.15, 0); hl.position.z = 0.03; hl.renderOrder = 8; o.add(hl); return { o, hang, hl, open: 0, to: 0, wob: 0, body: null, bow: null }; }), at3 = (i) => V(locks[i].o.position.x, locks[i].o.position.y + TOP - 0.004, GZ + 0.052);
+
+  // ---------------- three jewelled keys on their stands
+  const keyOf = (c) => { const o = new THREE.Group(), st = jewel([[0.0125, 0.0040], [0.0075, 0.0095], [0.0015, 0.0112], [-0.006, 0.0085], [-0.0135, 0.0012]], c, { sides: 8 }), bow = new THREE.Mesh(new THREE.TorusGeometry(0.0165, 0.0032, 12, 44), gold), shaft = lathe([[0, 0.001], [0.0036, 0], [0.0030, -0.004], [0.0056, -0.006], [0.0056, -0.009], [0.0030, -0.012], [0.0028, -0.050], [0.0038, -0.052], [0.0030, -0.056], [0, -0.057]], gold, 24); st.rotation.x = Math.PI / 2; bow.position.y = st.position.y = 0.0195; [0, 1, 2].forEach((i) => { const p = mesh(new THREE.SphereGeometry(0.0046, 16, 12), gold, Math.cos(i * Math.PI / 2) * 0.0195, 0.0195 + Math.sin(i * Math.PI / 2) * 0.0195, 0); o.add(p); }); const t1 = box(0.015, 0.0062, 0.0034, 0.0008, gold), t2 = box(0.011, 0.0052, 0.0034, 0.0008, gold); t1.position.set(0.0085, -0.046, 0); t2.position.set(0.0065, -0.037, 0); o.add(shaft, bow, st, t1, t2); on(o); return o; };
+  const slots = KX.map((x, i) => { const st = new THREE.Group(), body = lathe([[0, 0], [0.036, 0], [0.038, 0.003], [0.034, 0.007], [0.027, 0.012], [0.029, 0.018], [0.031, 0.021], [0, 0.021]], oak, 56), pad = lathe([[0, 0.021], [0.029, 0.021], [0.030, 0.0235], [0.027, 0.0255], [0.006, 0.0245], [0, 0.0225]], enamel(GEM[i], { roughness: 0.55, clearcoat: 0.2 }), 48), rn = hoop(0.031, 0.003, 0.003, gold); rn.position.y = 0.0212; st.add(body, pad, rn); st.position.set(x, TOP, KZ[i]); S.part(on(st), 0.6 + i * 0.1, { rise: 0.03 }); const o = new THREE.Group(), key = keyOf(GEM[i]), hl = glow(GEM[i], 0.17, 0); hl.renderOrder = 6; hl.position.set(0, 0.02, -0.012); o.add(key, hl); o.visible = false; g.add(o); const tags = LOCKS.map((L) => L.keys.map((k) => { const f = fold(k), n = Math.max(...f.split('\n').map((q) => q.length)), W = Math.min(0.188, 0.062 + n * 0.0112), w = words(f, W, { border: GEM[i], size: 84 }); w.userData.w = W; w.visible = false; w.position.set(x * 1.02, TOP + 0.010, KZ[i] + 0.070); g.add(w); return w; })), s = { o, key, hl, i, home: V(x, TOP + 0.108, KZ[i]), state: 'off', k: 0, fly: 0, from: V(), opt: null, tags, tag: null, tk: 0, hit: false }; ctx.tap(zone(0.17, 0.15, 0.13, V(x, TOP + 0.055, KZ[i] + 0.02)), () => choose(s)); return s; });
+  props('ac').then((M) => {
+    locks.forEach((L) => { const p = prop(M, 'lock', { 0: 0x8c2f2a, 6: 0x8c2f2a }, { k: 0.62, roughness: 0.3 }); p.position.y = -0.058; L.hang.add(p); L.body = p.children[0].material; L.bow = p.children[1]; });
+    const b1 = prop(M, 'book', { 0: 0xc8402c }, { k: 0.62 }), b2 = prop(M, 'cap', {}, { k: 0.62 }); ball = prop(M, 'globe', {}, { k: 1.25 }); ball.position.set(0, 0.014, 0); b1.position.set(-0.052, 0.002, 0.020); b1.rotation.y = 0.5; b2.position.set(0.054, 0.004, 0.018); b2.rotation.y = -0.4; world.add(ball, b1, b2);
   });
 
-  // ---- three keys
-  const slots = [-0.28, 0, 0.28].map((x, i) => {
-    const grp = new THREE.Group(); grp.position.set(x, 0.12, 0.3); g.add(grp);
-    const key = keyModel(GEM[i]); key.scale.setScalar(1.9); grp.add(key);
-    const hl = hal.add(grp, GEM[i], 0.3, [0, 0.03, 0], 9999);
-    const s = { grp, key, hl, home: new THREE.Vector3(x, 0.12, 0.3), state: 'off', k: 0, fly: 0, from: new THREE.Vector3(), opt: null, tag: liveTag(0.25, GEM[i], { size: 54, fixed: 1, style: 'solid' }), i };
-    s.tag.set('مفتاح'); g.add(s.tag.sp); s.tag.sp.position.set(x, 0.27, 0.32); s.tag.apply(0);
-    grp.visible = false;
-    ctx.tap(grp, () => choose(s));
-    return s;
-  });
-
-  let now = 0, phase = 'build', li = -1, tPhase = 0, chosen = null, finished = false, doorOpen = 0, order = [0, 1, 2];
-  const tmp = new THREE.Vector3(), tgt = new THREE.Vector3(), wp = new THREE.Vector3();
-  const lockWorld = (i) => { locks[i].grp.getWorldPosition(wp); g.worldToLocal(wp); return wp; };
-
-  function startLock(i) {
-    li = i; chosen = null; phase = 'choose'; tPhase = now; ctx.ui.hideCard(); ctx.ui.hud(LOCKS[i].hud);
-    order = [0, 1, 2].sort(() => Math.random() - 0.5);
-    slots.forEach((s, k) => { s.opt = { t: LOCKS[i].keys[order[k]], ok: order[k] === 0 }; s.tag.set(s.opt.t, GEM[k]); s.state = 'idle'; s.k = 0; s.grp.visible = true; s.grp.position.copy(s.home); s.grp.scale.setScalar(0.0001); s.fly = 0; });
+  let phase = 'build', li = -1, tPhase = 0, finished = false, open = 0, spin = 0; const later = [], at = (d, f) => later.push([S.now + d, f]), tmp = V();
+  function startLock(i) { li = i; phase = 'choose'; tPhase = S.now; ctx.ui.hideCard(); ctx.ui.hud(LOCKS[i].hud); const order = [0, 1, 2].sort(() => Math.random() - 0.5); slots.forEach((s, k) => { if (s.tag) s.tag.visible = false; s.opt = { ok: order[k] === 0 }; s.tag = s.tags[i][order[k]]; s.tk = 0; s.state = 'idle'; s.k = 0; s.fly = 0; }); }
+  function choose(s) { if (phase !== 'choose' || s.state !== 'idle' || S.now < 3.2) return; phase = 'react'; s.state = 'fly'; s.fly = 0; s.hit = false; s.from.copy(s.o.position); ctx.sfx.pop?.(); if (s.opt.ok) slots.forEach((q) => { if (q !== s) q.state = 'fade'; }); }
+  function land(s) {
+    if (!s.opt.ok) { s.state = 'idle'; s.k = 1; phase = 'choose'; return; }
+    locks[li].to = 1; spin = 1; ctx.sfx.good?.(); S.burst(at3(li), 0xffd27a, 26, 0.35, 0.026); ctx.ui.card({ tag: `القفل ${['الأول', 'الثاني', 'الثالث', 'الرابع'][li]} انفتح`, title: LOCKS[li].title, body: LOCKS[li].why, color: 0xd4ad55 }); s.state = 'gone'; tPhase = S.now; phase = 'opened';
   }
-  function choose(s) {
-    if (phase !== 'choose' || s.state !== 'idle' || now < 3.4) return;
-    phase = 'react'; chosen = s; s.state = 'fly'; s.fly = 0; s.from.copy(s.grp.position); ctx.sfx.pop?.();
-    if (s.opt.ok) slots.forEach((o) => { if (o !== s) o.state = 'fade'; });
-  }
-  function arrive(s) {
-    if (s.opt.ok) {
-      const L = locks[li]; L.openT = 1; ctx.sfx.good?.(); ctx.fx.burst(g.position.clone().add(lockWorld(li)), 0xffd27a, 26, 0.35, 0.03);
-      ctx.ui.card({ tag: `القفل ${['الأول', 'الثاني', 'الثالث', 'الرابع'][li]} انفتح`, title: LOCKS[li].title, body: LOCKS[li].why, color: 0xd4ad55 });
-      s.state = 'gone'; tPhase = now; phase = 'opened';
-    }
-  }
-  function wrong(s) {
-    ctx.sfx.bad?.(); ctx.ui.toast('ليس هذا المفتاح، جرّب غيره'); locks[li].wob = 1; ctx.fx.burst(g.position.clone().add(lockWorld(li)), 0xe0453c, 10, 0.2, 0.025);
-    s.state = 'idle'; s.k = 1; phase = 'choose';
-  }
-  ctx.tap(gate, () => ctx.ui.card({ tag: 'قاعة التدريب الافتراضية', title: 'أربعة أقفال متتابعة', body: 'لكل قفل موقف يحتاج إلى فهم خصائص التعليم الإلكتروني.', color: 0xd4ad55 }));
-  ctx.tap(hub, () => { hub.userData.spin = 1; ctx.sfx.click?.(); ctx.ui.hud(li >= 0 && li < 4 && phase !== 'done' ? LOCKS[li].hud : 'الباب مفتوح'); });
+  ctx.tap(zone(WW, WH, 0.03, V(0, WH / 2, 0), gate), () => ctx.ui.card({ tag: 'قاعة التدريب الافتراضية', title: 'أربعة أقفال متتابعة', body: 'لكل قفل موقف يحتاج إلى فهم خصائص التعليم الإلكتروني.', color: 0xd4ad55 }));
+  ctx.tap(zone(0.13, 0.13, 0.03, V(0, HY, 0.04), gate), () => { spin = 1; ctx.sfx.click?.(); ctx.ui.hud(li >= 0 && li < 4 && phase !== 'done' ? LOCKS[li].hud : 'الباب مفتوح'); });
   ctx.ui.hud('أربعة أقفال لفتح الباب');
 
-  return {
-    update(t, dt, e) {
-      now = t; rise.update(t, e); hal.update(t, e); mo.update(t, dt, e);
-      if (phase === 'build' && t > 3.2) startLock(0);
-      hub.rotation.z += dt * (0.2 + (hub.userData.spin || 0) * 4 + doorOpen * 2); hub.userData.spin = Math.max(0, (hub.userData.spin || 0) - dt * 1.5);
-      wheelBack.rotation.z -= dt * 0.2;
-      locks.forEach((L, i) => {
-        L.open = THREE.MathUtils.damp(L.open, L.openT, 6, dt);
-        L.sh.position.y = 0.016 + L.open * 0.009; L.sh.rotation.y = L.open * 2.4;
-        L.body.material.color.setHex(L.open > 0.5 ? 0xd4ad55 : 0x3a3f48); L.led.material.color.setHex(L.open > 0.5 ? 0x4fd06a : 0xe0453c);
-        const active = i === li && L.openT === 0 && phase !== 'build' && phase !== 'done';
-        L.hl.material.opacity = (active ? 0.65 + 0.3 * Math.sin(t * 4) : 0) * e; L.hl.scale.setScalar(0.16 + (active ? 0.03 * Math.sin(t * 4) : 0));
-        L.wob = Math.max(0, L.wob - dt * 2.5); L.grp.rotation.z = Math.sin(t * 50) * 0.18 * L.wob;
-      });
-      slots.forEach((s, i) => {
-        if (s.state === 'idle') { s.k = Math.min(1, s.k + dt * 2.2); s.grp.position.set(s.home.x, s.home.y + Math.sin(t * 1.8 + i * 2) * 0.008, s.home.z); }
-        if (s.state === 'fade' || s.state === 'gone') s.k = Math.max(0, s.k - dt * 3);
-        if (s.state === 'fly') {
-          s.fly = Math.min(1, s.fly + dt / (chosen && chosen.opt.ok ? 0.9 : 1.1)); tgt.copy(lockWorld(li));
-          const f = s.opt.ok ? s.fly : (s.fly < 0.5 ? s.fly * 2 * 0.75 : (1 - s.fly) * 2 * 0.75);
-          tmp.lerpVectors(s.from, tgt, ease(f)); tmp.y += Math.sin(Math.PI * Math.min(1, f)) * 0.07; s.grp.position.copy(tmp); s.k = 1;
-          s.key.rotation.y += dt * 6;
-          if (!s.opt.ok && s.fly > 0.5 && !s.hit) { s.hit = true; locks[li].wob = 1; ctx.sfx.bad?.(); }
-          if (s.fly >= 1) { s.hit = false; s.opt.ok ? arrive(s) : wrong(s); }
-        }
-        s.grp.visible = s.state !== 'off' && (s.k > 0.01 || s.state === 'fly');
-        s.grp.scale.setScalar(s.state === 'fly' ? 1 - s.fly * 0.35 * (s.opt.ok ? 1 : 0) : Math.max(0.0001, easeBack(s.k)));
-        s.hl.on = s.state === 'idle' ? 1 : 0; if (s.state !== 'fly') s.key.rotation.y += dt * 0.9;
-        s.tag.apply(s.state === 'idle' ? easeBack(s.k) * e : 0);
-      });
-      if (phase === 'opened' && t - tPhase > 4.2) { if (li < 3) startLock(li + 1); else if (!finished) { finished = true; phase = 'done'; ctx.ui.hideCard(); ctx.ui.hud('انفتح الباب'); ctx.sfx.whoosh?.(); setTimeout(() => { ctx.fx.burst(g.position.clone().add(new THREE.Vector3(0, 0.25, -0.05)), 0xffe6a0, 60, 0.6, 0.045); ctx.ui.card({ tag: 'خرجت من القاعة', title: 'فككت الأقفال الأربعة', body: 'بنيت خصائص التعليم الإلكتروني بنفسك قطعةً بعد قطعة.', color: 0xd4ad55 }); ctx.ui.done(); }, 1500); } }
-      doorOpen = THREE.MathUtils.damp(doorOpen, finished ? 1 : 0, 1.6, dt);
-      pivot.rotation.y = -1.75 * ease(doorOpen);
-      flood.material.opacity = doorOpen * 0.75 * e * (0.85 + 0.15 * Math.sin(t * 3)); flood.scale.setScalar(0.5 + doorOpen * 0.7);
-      lightDisc.material.color.setHex(0xfff4cc);
-    },
-  };
+  S.loop((t, dt, e) => {
+    for (let i = later.length - 1; i >= 0; i--) if (t >= later[i][0]) { const f = later[i][1]; later.splice(i, 1); f(); }
+    if (phase === 'build' && t > 3.0) startLock(0);
+    if (phase === 'opened' && t - tPhase > 4.2) { if (li < 3) startLock(li + 1); else if (!finished) { finished = true; phase = 'done'; ctx.ui.hideCard(); ctx.ui.hud('انفتح الباب'); ctx.sfx.whoosh?.(); at(1.7, () => { S.burst(V(0, TOP + HY, GZ + 0.09), 0xffe6a0, 54, 0.55, 0.036); ctx.ui.card({ tag: 'خرجت من القاعة', title: 'فككت الأقفال الأربعة', body: 'بنيت خصائص التعليم الإلكتروني بنفسك قطعةً بعد قطعة.', color: 0xd4ad55 }); ctx.ui.done(); }); } }
+    spin = Math.max(0, spin - dt * 0.7); wheel.rotation.z -= dt * (0.12 + spin * spin * 7 + (finished && open < 0.9 ? 3 : 0)); eye.userData.glowTo(0.3 + 0.2 * Math.sin(t * 2) + spin);
+    bolts.forEach((b) => { b.k = THREE.MathUtils.damp(b.k, locks[b.lock === 0 ? 1 : b.lock === 1 ? 0 : b.lock === 2 ? 3 : 2].open, 5, dt); b.s.position.x = 0.010 - 0.021 * b.k; });
+    locks.forEach((L, i) => { L.open = THREE.MathUtils.damp(L.open, L.to, 6, dt); L.wob = Math.max(0, L.wob - dt * 1.8); const act = i === li && !L.to && phase !== 'build' && phase !== 'done'; L.hl.material.opacity = (act ? 0.55 + 0.25 * Math.sin(t * 4) : 0) * e; L.hl.scale.setScalar(0.15 + (act ? 0.02 * Math.sin(t * 4) : 0)); L.hang.rotation.z = Math.sin(t * 1.4 + i * 2) * 0.035 + Math.sin(t * 34) * 0.22 * L.wob + L.open * 0.34 * (i % 2 ? -1 : 1); if (L.body) { L.body.emissive.setHex(L.to ? 0x1f8a3c : 0xff6a20); L.body.emissiveIntensity = L.to ? 0.55 * L.open : act ? 0.16 + 0.10 * Math.sin(t * 4) : 0; L.bow.position.y = 0.020 * L.open; L.bow.rotation.y = 0.5 * L.open; } });
+    slots.forEach((s, i) => {
+      if (s.state === 'idle') { s.k = Math.min(1, s.k + dt * 2); s.o.position.set(s.home.x, s.home.y + Math.sin(t * 1.8 + i * 2) * 0.005, s.home.z); s.key.rotation.set(0, Math.sin(t * 0.9 + i * 1.6) * 0.7, 0); }
+      if (s.state === 'fade' || s.state === 'gone') s.k = Math.max(0, s.k - dt * (s.state === 'gone' ? 1.6 : 3));
+      if (s.state === 'fly') { s.fly = Math.min(1, s.fly + dt / 1.05); const to = at3(li), f = s.opt.ok ? smooth(s.fly / 0.72) : smooth(s.fly < 0.5 ? s.fly * 2 : (1 - s.fly) * 2) * 0.96; tmp.lerpVectors(s.from, to, f); tmp.y += Math.sin(Math.PI * f) * 0.05; tmp.z += Math.sin(Math.PI * f) * 0.05 + 0.020 * f; s.o.position.copy(tmp); s.key.rotation.set(Math.PI / 2 * f, 0, s.opt.ok ? smooth((s.fly - 0.74) / 0.22) * Math.PI / 2 : f > 0.9 ? Math.sin(t * 40) * 0.25 : 0); if (!s.opt.ok && s.fly > 0.5 && !s.hit) { s.hit = true; locks[li].wob = 1; ctx.sfx.bad?.(); ctx.ui.toast('ليس هذا المفتاح، جرّب غيره'); S.burst(at3(li), 0xe0453c, 10, 0.2, 0.022); } if (s.fly >= 1) land(s); }
+      s.o.visible = s.state !== 'off' && s.k > 0.01; s.o.scale.setScalar(Math.max(0.0001, s.state === 'idle' ? easeBack(s.k) : s.k) * (s.state === 'fly' ? 1 - 0.2 * s.fly : s.state === 'gone' ? 0.8 : 1) * e * 1.42); s.hl.material.opacity = (s.state === 'idle' ? 0.24 + 0.06 * Math.sin(t * 2.4 + i) : 0) * s.k * e; if (s.tag) { s.tk = THREE.MathUtils.damp(s.tk, s.state === 'idle' || (s.state === 'fly' && !s.opt.ok) || (s.opt?.ok && s.state === 'fly') ? 1 : 0, 8, dt); s.tag.visible = s.tk > 0.03; setSpr(s.tag, s.tag.userData.w, s.tk * e); }
+    });
+    if (finished) open = Math.min(1, open + dt / 2.1); const o = smooth(open); pivot.rotation.y = -1.92 * o; world.visible = o > 0.02; world.position.z = -0.030 + 0.105 * smooth((open - 0.45) / 0.55); world.scale.setScalar(0.86 + 0.22 * smooth((open - 0.45) / 0.55)); if (ball) ball.rotation.y = t * 0.7; flood.material.opacity = o * (0.28 + 0.06 * Math.sin(t * 2.6)) * e; flood.scale.setScalar(0.34 + 0.36 * o); lamp.intensity = 0.9 * o * e;
+  });
+  return { update: S.update };
 }

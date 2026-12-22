@@ -1,144 +1,63 @@
-// p289 (round 4): a 3D printer that builds the orange head layer by layer. Tap the head and its layers float apart; tap the print head to print again.
-import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow, sprite } from '../../kit.js?v=46';
-import { rising, halos, motes, blob, canvasTex, screen, paintText, TAU } from '../lib/b4-kit.js?v=46';
+// p289: a brass 3D printer that really builds a head, layer over layer, on a turning bed. Open it and the layers part;
+// three things that grew out of the same idea stand in front.
+import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, words, setSpr, band, TAU } from '../lib/atelier.js?v=46';
+import { props, prop } from '../lib/props.js?v=46';
+import { visor, skin } from '../lib/devices.js?v=46';
 
 export const meta = { free: true, center: [0.46, 0.52], typeLabel: 'مجسّم تفاعلي', title: 'الطباعة ثلاثية الأبعاد' };
+const ORANGE = 0xf0591a, TOP = 0.024, BED = TOP + 0.036, HZ = -0.050, HH = 0.268, SCALE = 0.200, LAYERS = 72, PER = 8, SEG = 96, SUB = 3, TOK = [
+  { w: 'STEM', c: 0xe8873a, sub: 'علوم', title: 'حيث تبرز التقنية', body: 'تبرز التقنية تحديداً في تعليم العلوم والتكنولوجيا والهندسة والرياضيات، وفي التعليم الطبي وتدريب موظفي الشركات والبحوث.' },
+  { w: 'VR', c: 0x35b5a8, sub: 'افتراضي', title: 'أساس العالم الافتراضي', body: 'تُعدّ تقنية ثلاثية الأبعاد أساس العالم الافتراضي الذي يخدم العملية التعليمية التعلمية.' },
+  { w: 'zSpace', c: 0x8d6bd1, sub: 'مختبر', title: 'المختبر ثلاثي الأبعاد', body: 'مختبر zSpace STEM يتيح للطلاب التصوّر والتجربة والبناء بطرق غير ممكنة في بيئة الحوسبة التقليدية.' }];
 
-const BLUE = 0x3d7bd8, ORANGE = 0xff5f1f;
-const H = 0.36, N = 50, BED = 0.052;
-const TAB = [[0, 0.040, 0.043], [0.14, 0.043, 0.046], [0.2, 0.05, 0.055], [0.28, 0.064, 0.074], [0.4, 0.074, 0.088], [0.58, 0.080, 0.096], [0.78, 0.078, 0.092], [0.9, 0.062, 0.07], [0.97, 0.04, 0.045], [1, 0.014, 0.017]];
-function prof(y) { for (let i = 1; i < TAB.length; i++) if (y <= TAB[i][0]) { const a = TAB[i - 1], b = TAB[i], k = (y - a[0]) / (b[0] - a[0]); return [(a[1] + (b[1] - a[1]) * k) * 1.05, (a[2] + (b[2] - a[2]) * k) * 1.05]; } return [0.017, 0.02]; }
+// eight layers in one piece; every layer is a soft bead of plastic
+function chunk(k) {
+  const P = [], N = [], I = [], row = SEG + 1; let v = 0; for (let l = 0; l < PER; l++) { const L = k * PER + l, y0 = L / LAYERS, mid = (L + 0.5) / LAYERS; for (let s = 0; s <= SUB; s++) { const u = s / SUB, q = Math.cos((u - 0.5) * 2.5), y = (y0 + u / LAYERS) * HH, tilt = Math.sin((u - 0.5) * 2.1); for (let i = 0; i <= SEG; i++) { const a = i / SEG * TAU, r = skin(mid, a) * SCALE + 0.0009 * q, e = 0.012, d = (skin(mid, a + e) - skin(mid, a - e)) / (2 * e) * SCALE, sl = (skin(Math.min(1, mid + 0.012), a) - skin(Math.max(0, mid - 0.012), a)) * SCALE / (0.024 * HH), sn = Math.sin(a), c = Math.cos(a), nx = sn * r - c * d, nz = c * r + sn * d, m = Math.hypot(nx, nz) || 1, ny = tilt * 0.8 - sl * 0.9, w = Math.hypot(1, ny); P.push(sn * r, y, c * r); N.push(nx / m / w, ny / w, nz / m / w); } } for (let s = 0; s < SUB; s++) for (let i = 0; i < SEG; i++) { const a = v + s * row + i, b = a + 1, c = a + row, d = c + 1; I.push(a, b, d, a, d, c); } v += (SUB + 1) * row; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setIndex(I); return g;
+}
 
 export default function build(ctx) {
-  const g = new THREE.Group(); g.position.copy(P(meta.center[0], meta.center[1])); ctx.stage.add(g);
-  const rise = rising(), hal = halos(), mo = motes(g, 14, { r: 0.4, h: 0.5 });
-  const sh = blob(0.42, 0.3); sh.position.y = -0.03; g.add(sh);
+  const S = scene(ctx, meta), g = S.g, gold = brass(), pale = brass(0xf0ddb0), walnut = wood(0x6b3f24, { scale: 2.2 }), oak = wood(0x9a6136, { scale: 2.6 }), hoop = (...q) => { const b = band(...q); b.rotation.x = Math.PI / 2; return b; };
+  lay(S, sunlight(1.05, 0.95, { turn: 0.4, tile: 0.9, k: 0.8 }), { delay: 0.2 }); lay(S, contact(0.82, 0.66, 0.62), { delay: 0.1 });
+  const on = (o) => { o.traverse((m) => { if (m.isMesh && !m.material.transparent) m.castShadow = m.receiveShadow = true; }); return o; }, zone = (w, h, d, p) => { const m = mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ visible: false }), p.x, p.y, p.z); g.add(m); return m; }, at = (d, f) => later.push([S.now + d, f]), later = [];
+  // the blue hexagon of the printed page, in wood and enamel
+  const hex = (r, h, bevel, m) => { const s = new THREE.Shape(); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } s.closePath(); const q = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 3 }).rotateX(-Math.PI / 2), m); return q; }, base = new THREE.Group(), h1 = hex(0.306, 0.014, 0.003, walnut), h2 = hex(0.288, 0.003, 0.001, gold), h3 = hex(0.281, 0.004, 0.001, enamel(0x2458a6, { roughness: 0.5 })), h4 = hex(0.232, 0.0046, 0.0008, gold), h5 = hex(0.228, 0.0052, 0.0008, enamel(0x173a72, { roughness: 0.75, clearcoat: 0 })); h1.position.y = 0.003; h2.position.y = 0.0185; h3.position.y = h4.position.y = h5.position.y = 0.0185; base.add(h1, h2, h3, h4, h5); base.scale.z = 0.84; base.position.z = 0.018; S.part(on(base), 0, { dur: 0.8, rise: 0.04 });
 
-  // ---- hexagonal base (the printed hexagons), thick finished underside
-  const hexBase = new THREE.Group(); g.add(hexBase);
-  const hb = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.034, 6), glossy(BLUE, { clearcoat: 0.6 })); hb.rotation.y = Math.PI / 6; hb.position.y = 0.017; hexBase.add(hb);
-  const hb2 = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.012, 6), mat(0xf6f1e4, { roughness: 0.4 })); hb2.rotation.y = Math.PI / 6; hb2.position.y = 0.04; hexBase.add(hb2);
-  const hb3 = new THREE.Mesh(new THREE.CylinderGeometry(0.345, 0.345, 0.004, 6), goldMat()); hb3.rotation.y = Math.PI / 6; hb3.position.y = 0.0375; hexBase.add(hb3);
-  const hb4 = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.3, 0.05, 6), mat(0x28487e)); hb4.rotation.y = Math.PI / 6; hb4.position.y = -0.025; hexBase.add(hb4);
-  const hb5 = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.004, 6), goldMat()); hb5.rotation.y = Math.PI / 6; hb5.position.y = -0.052; hexBase.add(hb5);
-  shadowed(hexBase); rise.add(hexBase, 0.05, 0.1, 0.8);
-  const bed = new THREE.Group(); bed.position.y = 0.046; g.add(bed);   // turntable that carries the head
-  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.16, 0.012, 48), glossy(0xf1ece0, { clearcoat: 0.6 })); disc.position.y = 0.0; bed.add(disc);
-  const dr = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.004, 8, 60), goldMat()); dr.rotation.x = Math.PI / 2; dr.position.y = 0.006; bed.add(dr);
-  rise.add(bed, 0.3, 0.08, 0.7);
+  // ---------------- the machine
+  const rig = new THREE.Group(); rig.position.set(0, TOP, HZ); S.part(rig, 0.25, { rise: 0.07 }); const FH = 0.372, FX = 0.150, foot = box(0.342, 0.016, 0.150, 0.005, oak), trim = box(0.346, 0.003, 0.154, 0.001, gold); foot.position.y = 0.008; trim.position.y = 0.0165; rig.add(foot, trim); [-1, 1].forEach((s) => { const col = lathe([[0, 0], [0.012, 0], [0.012, 0.006], [0.0072, 0.012], [0.0060, 0.020], [0.0060, FH - 0.034], [0.0085, FH - 0.028], [0.0085, FH - 0.022], [0, FH - 0.022]], gold, 32), rod = mesh(new THREE.CylinderGeometry(0.0032, 0.0032, FH - 0.03, 14), pale, s * (FX - 0.017), FH / 2, 0); col.position.set(s * FX, 0.016, 0); rig.add(col, rod); }); const beam = box(0.340, 0.020, 0.030, 0.005, oak), beamT = box(0.344, 0.003, 0.034, 0.001, gold); beam.position.y = FH + 0.004; beamT.position.y = FH - 0.006; rig.add(beam, beamT);
+  const spool = new THREE.Group(), sp = lathe([[0.006, -0.012], [0.032, -0.012], [0.033, -0.0105], [0.032, -0.009], [0.014, -0.008], [0.014, 0.008], [0.032, 0.009], [0.033, 0.0105], [0.032, 0.012], [0.006, 0.012]], oak, 48), wound = lathe([[0.014, -0.0085], [0.026, -0.0085], [0.0272, -0.004], [0.0265, 0], [0.0272, 0.004], [0.026, 0.0085], [0.014, 0.0085]], enamel(ORANGE, { roughness: 0.4 }), 48); spool.add(sp, wound); spool.rotation.x = Math.PI / 2; spool.position.set(0.096, FH + 0.042, 0); const sr = new THREE.Group(); sr.add(spool); rig.add(sr); const prop1 = box(0.006, 0.034, 0.006, 0.002, gold); prop1.position.set(0.096, FH + 0.026, -0.018); rig.add(prop1);
+  const cross = new THREE.Group(); rig.add(cross); const bar = mesh(new THREE.CylinderGeometry(0.0042, 0.0042, FX * 2, 16).rotateZ(Math.PI / 2), pale, 0, 0, 0.008), bar2 = mesh(new THREE.CylinderGeometry(0.0042, 0.0042, FX * 2, 16).rotateZ(Math.PI / 2), pale, 0, 0, -0.008); cross.add(bar, bar2); [-1, 1].forEach((s) => { const b = box(0.026, 0.026, 0.032, 0.005, enamel(0x2458a6, { roughness: 0.3 })), sc = lathe([[0, 0], [0.004, 0], [0.004, 0.0015], [0, 0.002]], gold, 20); b.position.x = s * (FX - 0.008); sc.rotation.x = Math.PI / 2; sc.position.set(s * (FX - 0.008), 0, 0.016); cross.add(b, sc); });
+  const car = new THREE.Group(); cross.add(car); const cb = box(0.044, 0.036, 0.040, 0.007, enamel(0x2458a6, { roughness: 0.26 })), fan = hoop(0.0115, 0.003, 0.004, gold), noz = lathe([[0, -0.030], [0.0018, -0.030], [0.0024, -0.027], [0.0072, -0.018], [0.0082, -0.016], [0.0082, -0.006], [0, -0.006]], gold, 32), nv = lathe([[0.0112, -0.008], [0.0112, -0.012], [0.0092, -0.013], [0.0092, -0.007]], pale, 32); fan.rotation.x = 0; fan.position.z = 0.0205; const blades = new THREE.Group(); for (let i = 0; i < 5; i++) { const q = box(0.0085, 0.0035, 0.0008, 0.0003, pale); q.position.x = 0.0052; q.rotation.x = 0.5; const w = new THREE.Group(); w.add(q); w.rotation.z = i / 5 * TAU; blades.add(w); } blades.position.z = 0.0206; noz.position.y = nv.position.y = -0.012; car.add(cb, fan, blades, noz, nv); const hot = glow(0xffb060, 0.055, 0); hot.position.y = -0.042; hot.renderOrder = 8; car.add(hot); const hl = new THREE.PointLight(0xff9a40, 0, 0.3, 1.6); hl.position.y = -0.045; car.add(hl); on(rig);
+  // the thread of plastic from spool to head
+  const thread = new THREE.Mesh(new THREE.BufferGeometry(), enamel(ORANGE, { roughness: 0.4 })); rig.add(thread); const TS = 22, tp = new Float32Array((TS + 1) * 6 * 3), ti = []; for (let i = 0; i < TS; i++) for (let j = 0; j < 6; j++) { const a = i * 6 + j, b = i * 6 + (j + 1) % 6; ti.push(a, a + 6, b, b, a + 6, b + 6); } thread.geometry.setAttribute('position', new THREE.BufferAttribute(tp, 3)); thread.geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(tp.length), 3)); thread.geometry.setIndex(ti); thread.frustumCulled = false; const A = V(), B = V(), C = V();
+  function string(x, y) { A.set(0.070, FH + 0.040, 0); C.set(x, y + 0.018, 0); B.set((A.x + C.x) / 2 + 0.03, Math.max(A.y, C.y) + 0.030, 0.012); const p = thread.geometry.attributes.position, n = thread.geometry.attributes.normal; for (let i = 0; i <= TS; i++) { const u = i / TS, a = (1 - u) ** 2, b = 2 * u * (1 - u), c = u * u, X = a * A.x + b * B.x + c * C.x, Y = a * A.y + b * B.y + c * C.y, Z = b * B.z; for (let j = 0; j < 6; j++) { const q = j / 6 * TAU, nx = Math.cos(q), nz = Math.sin(q); p.setXYZ(i * 6 + j, X + nx * 0.0016, Y + nx * 0.0008, Z + nz * 0.0016); n.setXYZ(i * 6 + j, nx, 0.4, nz); } } p.needsUpdate = n.needsUpdate = true; }
 
-  // ---- one tall post, an arm and a halo ring that climbs with the print; the nozzle rides the ring
-  const post = new THREE.Group(); post.position.set(0.0, 0.04, -0.3); g.add(post);
-  const pb = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.03, 28), goldMat()); pb.position.y = 0.015; post.add(pb);
-  const pp = new THREE.Mesh(new RoundedBoxGeometry(0.04, 0.6, 0.04, 4, 0.014), glossy(0xf4f1ea, { clearcoat: 0.6 })); pp.position.y = 0.32; post.add(pp);
-  const pc = new THREE.Mesh(new THREE.SphereGeometry(0.026, 20, 14), goldMat()); pc.position.y = 0.635; post.add(pc);
-  const slot = new THREE.Mesh(new RoundedBoxGeometry(0.006, 0.5, 0.006, 2, 0.002), goldMat()); slot.position.set(0, 0.3, 0.021); post.add(slot);
-  shadowed(post); rise.add(post, 0.5, 0.18, 0.9);
-  const halo = new THREE.Group(); g.add(halo);
-  const arm = new THREE.Mesh(new RoundedBoxGeometry(0.03, 0.022, 0.2, 3, 0.008), glossy(0xf4f1ea, { clearcoat: 0.6 })); arm.position.set(0, 0, -0.17); halo.add(arm);
-  const hring = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.007, 10, 72), goldMat()); hring.rotation.x = Math.PI / 2; halo.add(hring);
-  const hring2 = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.003, 8, 72), new THREE.MeshBasicMaterial({ color: 0xff9a40, toneMapped: false })); hring2.rotation.x = Math.PI / 2; hring2.position.y = -0.008; halo.add(hring2);
-  const carriage = new THREE.Group(); halo.add(carriage);
-  const cb = new THREE.Mesh(new RoundedBoxGeometry(0.06, 0.04, 0.05, 3, 0.012), glossy(0xff7a2a, { clearcoat: 0.6 })); cb.position.y = 0.02; carriage.add(cb);
-  const noz = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.003, 0.03, 14), goldMat()); noz.position.y = -0.012; carriage.add(noz);
-  const tip = glow(0xff9a40, 0.08, 0.9); tip.position.y = -0.03; carriage.add(tip);
-  const fil = new THREE.Mesh(new THREE.CylinderGeometry(0.0022, 0.0022, 1, 6), new THREE.MeshBasicMaterial({ color: 0xff8a30, toneMapped: false })); halo.add(fil);
-  shadowed(halo); rise.add(halo, 0.9, 0.1, 0.7);
-  hal.add(halo, 0xffd27a, 0.22, [0.15, 0.03, 0], 3.6);
+  // ---------------- the bed and the head
+  const bed = new THREE.Group(); bed.position.set(0, BED, HZ); S.part(bed, 0.45, { rise: 0.05 }); const plate = lathe([[0, -0.016], [0.030, -0.016], [0.032, -0.012], [0.082, -0.010], [0.085, -0.007], [0.085, -0.003], [0.082, 0], [0, 0]], pale, 72), mat = lathe([[0, 0], [0.076, 0], [0.076, 0.001], [0, 0.001]], enamel(0x14233f, { roughness: 0.5 }), 64), bh = hoop(0.0785, 0.003, 0.002, gold); bh.position.y = 0.001; bed.add(on(plate), on(mat), bh); const head = new THREE.Group(); head.position.set(0, 0.0012, 0); bed.add(head); const skinM = enamel(ORANGE, { roughness: 0.38, side: THREE.DoubleSide }), full = PER * SUB * SEG * 6, pieces = Array.from({ length: LAYERS / PER }, (_, k) => { const m = new THREE.Mesh(chunk(k), skinM); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; head.add(m); return m; });
+  const lidG = new THREE.BufferGeometry(), lp = new Float32Array((SEG + 1) * 3), li = []; for (let i = 0; i < SEG; i++) li.push(0, i + 1, (i + 1) % SEG + 1); lidG.setAttribute('position', new THREE.BufferAttribute(lp, 3)); const lN = new Float32Array(lp.length); for (let i = 1; i < lN.length; i += 3) lN[i] = 1; lidG.setAttribute('normal', new THREE.BufferAttribute(lN, 3)); lidG.setIndex(li); const lids = pieces.map(() => null), lid = new THREE.Mesh(lidG, enamel(0xff7a35, { roughness: 0.5, emissive: 0xff5a10, emissiveIntensity: 0.35, side: THREE.DoubleSide })); lid.frustumCulled = false; head.add(lid); let lidAt = -1; const capAt = (L) => { if (L === lidAt) return; lidAt = L; const y = Math.min(1, L / LAYERS); for (let i = 0; i < SEG; i++) { const a = i / SEG * TAU, r = skin(Math.min(0.999, y), a) * SCALE; lp[(i + 1) * 3] = Math.sin(a) * r; lp[(i + 1) * 3 + 1] = 0; lp[(i + 1) * 3 + 2] = Math.cos(a) * r; } lidG.attributes.position.needsUpdate = true; lid.position.y = y * HH; };
+  // when the head opens, each cut shows its own flat face
+  pieces.forEach((m, k) => { if (!k) return; const q = new THREE.BufferGeometry(), p = [0, 0, 0], n = [0, -1, 0]; for (let i = 0; i < SEG; i++) { const a = i / SEG * TAU, r = skin(k * PER / LAYERS, a) * SCALE; p.push(Math.sin(a) * r, 0, Math.cos(a) * r); n.push(0, 1, 0); } n[1] = 1; q.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); q.setIndex(li); const f = new THREE.Mesh(q, enamel(k % 2 ? 0xffb27a : 0xffd2a0, { roughness: 0.6, side: THREE.DoubleSide })); f.position.y = k * PER / LAYERS * HH - 0.0003; f.visible = false; f.receiveShadow = true; pieces[k - 1].add(f); lids[k - 1] = f; });
+  const halo = glow(0xffb070, 0.42, 0); halo.position.set(0, 0.15, -0.05); halo.renderOrder = 1; bed.add(halo);
 
-  // ---- the head: instanced layers
-  const items = [];
-  for (let i = 0; i < N; i++) { const y = (i + 0.5) / N; const [ax, az] = prof(y); items.push({ y, x: 0, z: 0, ax, az }); }
-  const add = (y0, y1, n, f) => { for (let i = 0; i < n; i++) { const y = y0 + (y1 - y0) * (i + 0.5) / n; const [ax, az] = prof(y); items.push({ y, ...f(i / (n - 1 || 1), ax, az) }); } };
-  add(0.36, 0.52, 8, (k, ax, az) => ({ x: 0, z: az * 0.95 + 0.01, ax: 0.015 + 0.004 * Math.sin(k * 3), az: 0.034 - 0.02 * k }));
-  add(0.2, 0.3, 5, (k, ax, az) => ({ x: 0, z: az * 0.8, ax: 0.036 - 0.004 * k, az: 0.03 }));
-  add(0.42, 0.6, 6, (k, ax, az) => ({ x: ax + 0.002, z: -0.008, ax: 0.005, az: 0.018 + 0.004 * Math.sin(k * 3) }));
-  add(0.42, 0.6, 6, (k, ax, az) => ({ x: -ax - 0.002, z: -0.008, ax: 0.005, az: 0.018 + 0.004 * Math.sin(k * 3) }));
-  add(0.55, 0.62, 3, (k, ax, az) => ({ x: 0, z: az * 0.9, ax: 0.062, az: 0.014 }));   // brow
-  const NI = items.length;
-  const geo = new THREE.CylinderGeometry(1, 1, 1, 28);
-  const head = new THREE.InstancedMesh(geo, glossy(0xffffff, { clearcoat: 0.8, roughness: 0.28, emissive: 0xff3d00, emissiveIntensity: 0.1 }), NI); head.castShadow = true; head.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  const turn = new THREE.Group(); turn.position.y = 0.006; bed.add(turn); turn.add(head);
-  const col = new THREE.Color();
-  items.forEach((it, i) => { col.setHex(ORANGE).multiplyScalar(0.9 + 0.1 * ((i * 7) % 3) / 2); head.setColorAt(i, col); });
-  const dm = new THREE.Object3D(), TH = H / N * 1.08;
-  hal.add(head, 0xffd27a, 0.3, [0, 0.12, 0.08], 6.6);
-  ctx.tap(head, () => toggleExplode());
-  ctx.tap(halo, () => reprint());
+  // ---------------- what grew out of it
+  const toks = TOK.map((T, i) => { const x = [0.176, 0, -0.176][i], z = [0.126, 0.150, 0.126][i], o = new THREE.Group(); o.position.set(x, TOP, z); const b = lathe([[0, 0], [0.047, 0], [0.050, 0.003], [0.049, 0.008], [0.041, 0.012], [0.039, 0.018], [0.043, 0.023], [0.043, 0.027], [0, 0.027]], oak, 60), pad = lathe([[0, 0.027], [0.0405, 0.027], [0.0405, 0.029], [0, 0.029]], enamel(T.c, { roughness: 0.3 }), 60), r = hoop(0.0422, 0.003, 0.003, gold), h = glow(T.c, 0.2, 0); r.position.y = 0.0278; h.position.y = 0.06; h.renderOrder = 6; o.add(on(b), pad, r, h); S.part(o, 0.7 + i * 0.1, { rise: 0.04 }); const hold = new THREE.Group(); hold.position.y = 0.029; o.add(hold); const tag = words(T.w + ' · ' + T.sub, i === 0 ? 0.158 : 0.166, { border: T.c, size: 84 }); tag.position.set(x, TOP + 0.006, z + 0.062); g.add(tag); const s = { T, i, hold, pad, h, tag, w: i === 0 ? 0.158 : 0.166, seen: false, lift: 0 }; ctx.tap(zone(0.15, 0.10, 0.12, V(x, TOP + 0.045, z + 0.014)), () => { s.seen = true; s.lift = 1; ctx.sfx.click?.(); ctx.ui.card({ tag: 'ثلاثية الأبعاد', title: T.title, body: T.body, color: T.c }); check(); }); return s; });
+  const vr = visor(); vr.scale.setScalar(0.80); vr.position.z = -0.006; toks[1].hold.add(vr); props('ab').then((M) => { toks[0].hold.add(prop(M, 'scope', {}, { k: 0.74 })); const q = prop(M, 'screen', {}, { k: 0.70 }); toks[2].hold.add(q); const cube = new THREE.Mesh(new THREE.OctahedronGeometry(0.013), new THREE.MeshPhysicalMaterial({ color: 0xc9b0ff, emissive: 0x8d6bd1, emissiveIntensity: 0.6, roughness: 0.1, clearcoat: 1, transparent: true, opacity: 0.86 })); cube.position.set(0, 0.046, 0.022); q.add(cube); toks[2].cube = cube; });
 
-  // ---- three tokens on the front edge
-  const toks = [
-    { w: 'STEM', c: '#e8873a', sub: 'علوم', title: 'حيث تبرز التقنية', body: 'تبرز التقنية تحديداً في تعليم العلوم والتكنولوجيا والهندسة والرياضيات، وفي التعليم الطبي وتدريب موظفي الشركات والبحوث.' },
-    { w: 'VR', c: '#35b5a8', sub: 'افتراضي', title: 'أساس العالم الافتراضي', body: 'تُعدّ تقنية ثلاثية الأبعاد أساس العالم الافتراضي الذي يخدم العملية التعليمية التعلمية.' },
-    { w: 'zSpace', c: '#8d6bd1', sub: 'مختبر', title: 'المختبر ثلاثي الأبعاد', body: 'مختبر zSpace STEM يتيح للطلاب التصوّر والتجربة والبناء بطرق غير ممكنة في بيئة الحوسبة التقليدية.' },
-  ].map((T, i) => {
-    const grp = new THREE.Group(); grp.position.set((i - 1) * 0.255, 0.044, 0.285); g.add(grp);
-    const lean = new THREE.Group(); lean.rotation.x = -0.9; lean.position.y = 0.055; grp.add(lean);
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.014, 6), glossy(0xfbf7ee, { clearcoat: 0.5 })); body.rotation.x = Math.PI / 2; body.rotation.z = Math.PI / 6; lean.add(body);
-    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.081, 0.081, 0.01, 6), goldMat()); rim.rotation.x = Math.PI / 2; rim.rotation.z = Math.PI / 6; rim.position.z = -0.005; lean.add(rim);
-    const sc = screen(0.12, 0.12, 256); sc.draw((c, w, h) => {
-      c.save(); c.translate(w / 2, h * 0.38); c.strokeStyle = T.c; c.fillStyle = T.c; c.lineWidth = 9; c.lineCap = 'round'; c.lineJoin = 'round';
-      if (i === 0) { for (let k = 0; k < 3; k++) { c.save(); c.rotate(k * Math.PI / 3); c.beginPath(); c.ellipse(0, 0, 50, 19, 0, 0, TAU); c.stroke(); c.restore(); } c.beginPath(); c.arc(0, 0, 9, 0, TAU); c.fill(); }
-      else if (i === 1) { c.beginPath(); c.roundRect(-46, -22, 92, 44, 16); c.stroke(); c.beginPath(); c.arc(-20, 0, 7, 0, TAU); c.arc(20, 0, 7, 0, TAU); c.fill(); c.beginPath(); c.moveTo(-46, -4); c.quadraticCurveTo(-60, -36, -30, -40); c.moveTo(46, -4); c.quadraticCurveTo(60, -36, 30, -40); c.stroke(); }
-      else { c.beginPath(); c.moveTo(0, -42); c.lineTo(40, -20); c.lineTo(40, 24); c.lineTo(0, 46); c.lineTo(-40, 24); c.lineTo(-40, -20); c.closePath(); c.stroke(); c.beginPath(); c.moveTo(-40, -20); c.lineTo(0, 2); c.lineTo(40, -20); c.moveTo(0, 2); c.lineTo(0, 46); c.stroke(); }
-      c.restore();
-    });
-    sc.mesh.position.z = 0.0075; sc.mesh.material.polygonOffset = true; sc.mesh.material.polygonOffsetFactor = -4; sc.mesh.material.polygonOffsetUnits = -4; lean.add(sc.mesh); sc.mesh.renderOrder = 6;
-    const tag = sprite(T.sub, 0.112, { size: 92, color: '#2b2620', bg: 'rgba(255,251,242,.97)', border: T.c, radius: 30, pad: 14 }); tag.position.set(0, 0.035, 0.145); grp.add(tag);
-    grp.scale.setScalar(1.55); shadowed(grp); rise.add(grp, 1.5 + i * 0.2, 0.1, 0.7);
-    const hh = hal.add(lean, 0xffe0a0, 0.2, [0, 0, 0.03], 4.2);
-    const s = { T, grp, lean, hh, seen: false, lift: 0 };
-    ctx.tap(grp, () => { s.seen = true; s.lift = 1; ctx.sfx.click?.(); ctx.ui.card({ tag: 'ثلاثية الأبعاد', title: T.title, body: T.body, color: parseInt(T.c.slice(1), 16) }); check(); });
-    return s;
+  let prog = 0, printing = true, printed = false, tapped = false, over = false, open = 0, openTo = 0, spinV = 0, ang = 0;
+  function check() { if (over || !printed || !tapped || !toks.every((s) => s.seen)) return; over = true; at(1.3, () => { ctx.sfx.whoosh?.(); S.burst(V(0, BED + 0.24, HZ), 0xffd27a, 46, 0.5, 0.034); ctx.ui.card({ tag: 'اكتمل المجسّم', title: 'من التصميم إلى الشيء', body: 'الأجسام ثلاثية الأبعاد تجعل المفهوم المجرّد شيئاً ملموساً في متناول المتعلم.', color: 0xff5f1f }); ctx.ui.done(); }); }
+  ctx.tap(zone(0.20, 0.27, 0.13, V(0, BED + 0.135, HZ + 0.01)), () => { if (S.now < 3 || printing) return; openTo = openTo ? 0 : 1; tapped = true; ctx.sfx.pop?.(); spinV = 5; ctx.ui.hud(openTo ? 'طبقة فوق طبقة' : 'مجسّم يمكن الدوران حوله'); ctx.ui.card({ tag: 'مجسّم', title: openTo ? 'طبقة فوق طبقة' : 'مجسّم يمكن الدوران حوله', body: 'رؤية الشيء من جميع جهاته بدل الاكتفاء بصورة مسطّحة، وهذا ما يجعل التقنية وسيلة بصرية مهمة في التعليم.', color: 0xff5f1f }); check(); });
+  const again = () => { if (printing || S.now < 3) return; prog = 0; printing = true; openTo = 0; ctx.sfx.whoosh?.(); ctx.ui.hud('يُطبع من جديد'); ctx.ui.card({ tag: 'الطابعة', title: 'من التصميم إلى الشيء', body: 'الأجسام ثلاثية الأبعاد تجعل المفهوم المجرّد شيئاً ملموساً في متناول المتعلم.', color: 0x3d7bd8 }); };
+  ctx.tap(zone(0.35, 0.07, 0.06, V(0, TOP + FH + 0.03, HZ)), again); [-1, 1].forEach((s) => ctx.tap(zone(0.05, 0.36, 0.06, V(s * 0.150, TOP + 0.18, HZ)), again)); ctx.ui.hud('الطابعة تبني المجسّم'); let cy = 0.30, cx = 0;
+
+  S.loop((t, dt, e) => {
+    for (let i = later.length - 1; i >= 0; i--) if (t >= later[i][0]) { const f = later[i][1]; later.splice(i, 1); f(); }
+    if (printing && t > 1.3 && open < 0.05) { prog = Math.min(1, prog + dt / 5.4); if (prog >= 1) { printing = false; printed = true; ctx.ui.hud('المس المجسّم'); ctx.sfx.good?.(); S.burst(V(0, BED + 0.24, HZ + 0.03), 0xffa060, 24, 0.3, 0.026); check(); } }
+    const L = prog * LAYERS, whole = Math.floor(L), y = L / LAYERS; pieces.forEach((m, k) => { const n = clamp01((L - k * PER) / PER); m.visible = n > 0; m.geometry.setDrawRange(0, Math.floor(n * PER * SEG * SUB) * 6); }); lid.visible = prog > 0.002 && prog < 1; if (lid.visible) capAt(Math.max(0.05, L)); lid.material.emissiveIntensity = 0.30 + 0.15 * Math.sin(t * 20);
+    open = THREE.MathUtils.damp(open, openTo, 4, dt); const n = pieces.length; pieces.forEach((m, k) => { const o = smooth(clamp01(open * 1.5 - k * 0.055)); m.position.y = o * k * 0.0098; m.rotation.y = Math.sin(t * 0.9 + k * 0.55) * 0.16 * open; if (lids[k]) lids[k].visible = open > 0.02; }); head.scale.setScalar(1 - 0.19 * open);
+    spinV = Math.max(0.32, spinV * Math.exp(-dt * 1.6)); if (printing) ang += (0 - ang) * Math.min(1, dt * 3); else ang += dt * spinV; if (ang > TAU) ang -= TAU; bed.rotation.y = printing ? ang : Math.sin(ang) * 0.95; halo.material.opacity = (0.10 + 0.16 * prog + 0.10 * open) * e;
+    // the carriage follows the layer it is laying
+    const w = printing && prog > 0 ? skin(Math.min(0.99, y), (t * 9) % TAU) * SCALE * 0.9 : 0, ty = printing ? BED - TOP + y * HH + 0.0435 : FH - 0.045; cy = THREE.MathUtils.damp(cy, ty, printing ? 9 : 3, dt); cx = THREE.MathUtils.damp(cx, printing ? Math.sin(t * 9) * w : 0.095, 12, dt); cross.position.y = cy; car.position.x = cx; blades.rotation.z = t * 16; hot.material.opacity = (printing && prog > 0 ? 0.8 + 0.2 * Math.sin(t * 30) : 0.08) * e; hl.intensity = (printing && prog > 0 ? 0.30 : 0) * e; sr.position.set(0, 0, 0); sp.rotation.y = wound.rotation.y = t * (printing ? 1.8 : 0.05); string(cx, cy);
+    toks.forEach((s, i) => { s.lift = Math.max(0, s.lift - dt * 0.8); const l = Math.sin(clamp01(s.lift) * Math.PI); s.hold.position.y = 0.029 + 0.022 * l + Math.max(0, Math.sin(t * 1.7 - i)) * 0.002; s.hold.rotation.y = Math.sin(t * 0.7 + i * 1.4) * 0.35 + smooth(1 - s.lift) * (s.lift > 0 ? TAU : 0); s.h.material.opacity = ((s.seen ? 0.12 : 0.22 + 0.06 * Math.sin(t * 2.4 + i)) + 0.4 * l) * e; s.pad.material.emissive.setHex(s.T.c); s.pad.material.emissiveIntensity = s.seen ? 0.3 : 0.08; if (s.cube) { s.cube.rotation.set(t * 0.8, t * 1.1, 0); s.cube.position.y = 0.046 + Math.sin(t * 1.6) * 0.003; } const k = clamp01((t - 1.6 - i * 0.12) * 2.2) * e; s.tag.visible = k > 0.02; setSpr(s.tag, s.w, k); }); vr.userData.glow.material.opacity = (0.35 + 0.15 * Math.sin(t * 3)) * e;
   });
-
-  let prog = 0, printing = true, startAt = 1.6, exploded = 0, expT = 0, now = 0, printedOnce = false, tappedHead = false, done = false;
-  const spin = { v: 0, a: 0 }, tmpP = new THREE.Vector3(), tmpQ = new THREE.Vector3(), tmpD = new THREE.Vector3(), yAxis = new THREE.Vector3(0, 1, 0); let carAng = 0;
-  function check() { if (!done && printedOnce && tappedHead && toks.every((s) => s.seen)) { done = true; setTimeout(() => { ctx.sfx.whoosh?.(); ctx.fx.burst(g.position.clone().add(new THREE.Vector3(0, 0.3, 0)), 0xffd27a, 50, 0.5, 0.04); ctx.ui.card({ tag: 'اكتمل المجسّم', title: 'من التصميم إلى الشيء', body: 'الأجسام ثلاثية الأبعاد تجعل المفهوم المجرّد شيئاً ملموساً في متناول المتعلم.', color: 0xff5f1f }); ctx.ui.done(); }, 1000); } }
-  function toggleExplode() {
-    if (now < 3 || printing) return; expT = expT ? 0 : 1; tappedHead = true; ctx.sfx.pop?.(); spin.v = 3;
-    ctx.ui.hud(expT ? 'طبقة فوق طبقة' : 'مجسّم يمكن الدوران حوله');
-    ctx.ui.card({ tag: 'مجسّم', title: expT ? 'طبقة فوق طبقة' : 'مجسّم يمكن الدوران حوله', body: 'رؤية الشيء من جميع جهاته بدل الاكتفاء بصورة مسطّحة، وهذا ما يجعل التقنية وسيلة بصرية مهمة في التعليم.', color: 0xff5f1f }); check();
-  }
-  function reprint() { if (printing || now < 3) return; prog = 0; printing = true; expT = 0; bed.rotation.y = 0; ctx.sfx.whoosh?.(); ctx.ui.hud('يُطبع من جديد'); ctx.ui.card({ tag: 'الطابعة', title: 'من التصميم إلى الشيء', body: 'الأجسام ثلاثية الأبعاد تجعل المفهوم المجرّد شيئاً ملموساً في متناول المتعلم.', color: 0x3d7bd8 }); }
-  ctx.ui.hud('الطابعة تبني المجسّم');
-
-  return {
-    update(t, dt, e) {
-      now = t; rise.update(t, e); hal.update(t, e); mo.update(t, dt, e);
-      if (printing && t > startAt) { prog = Math.min(1, prog + dt / 5.6); if (prog >= 1) { printing = false; printedOnce = true; ctx.ui.hud('المس المجسّم'); ctx.sfx.good?.(); ctx.fx.burst(g.position.clone().add(new THREE.Vector3(0, 0.3, 0.05)), 0xffa060, 24, 0.3, 0.03); check(); } }
-      exploded = THREE.MathUtils.damp(exploded, expT, 4, dt);
-      const topY = prog * H;
-      for (let i = 0; i < NI; i++) {
-        const it = items[i]; const k = clamp01((prog * 1.0 - it.y) * N / 1.2 + 0.0); // grows in as the nozzle reaches it
-        const kk = it.y <= prog ? 1 : (it.y <= prog + 0.02 ? 0.4 : 0);
-        const full = clamp01((prog - it.y) * N * 1.0 + 0.6) * (it.y <= prog + 0.0001 ? 1 : 0);
-        const vis = e * (prog >= 1 ? 1 : full);
-        const yy = it.y * H * (1 + exploded * 0.55);
-        dm.position.set(it.x, yy, it.z); dm.scale.set(Math.max(0.0001, it.ax * vis), Math.max(0.0001, TH * (1 - 0.55 * exploded) * vis), Math.max(0.0001, it.az * vis)); dm.rotation.set(0, 0, 0); dm.updateMatrix(); head.setMatrixAt(i, dm.matrix);
-      }
-      head.instanceMatrix.needsUpdate = true;
-      head.material.emissiveIntensity = 0.1 + exploded * 0.25 + (printing ? 0.12 : 0);
-      // turntable slowly turns; spins faster after a tap
-      spin.v = THREE.MathUtils.damp(spin.v, 0, 1.4, dt); bed.rotation.y += dt * (printing ? 0.0 : 0.35 + spin.v * 2);
-      // halo ring follows the print height, the nozzle rides it and the filament reaches the layer's rim
-      const topNow = printing || prog < 1 ? topY : H * (1 + exploded * 0.55);
-      const gy = 0.046 + 0.006 + Math.max(topNow, 0.001) + 0.03;
-      halo.position.y = THREE.MathUtils.damp(halo.position.y || gy, gy, 8, dt);
-      const [ax, az] = prof(Math.min(0.999, Math.max(0.02, prog)));
-      const act = printing && t > startAt ? 1 : 0;
-      const th = act ? t * 3.2 : t * 0.6; carAng = th;
-      const R = 0.15; carriage.position.set(Math.cos(th) * R, 0, Math.sin(th) * R); carriage.rotation.y = -th + Math.PI / 2;
-      // bed spins, so trace in bed-local coordinates, then draw the filament in halo space
-      tmpP.set(Math.cos(th - bed.rotation.y) * (ax + 0.004), 0, Math.sin(th - bed.rotation.y) * (az + 0.004));
-      const k1 = Math.cos(-bed.rotation.y), k2 = Math.sin(-bed.rotation.y);
-      tmpP.set(Math.cos(th) * (ax + 0.004) , -0.014, Math.sin(th) * (az + 0.004));
-      tmpQ.set(Math.cos(th) * R, -0.03, Math.sin(th) * R);
-      fil.visible = act > 0; tmpD.subVectors(tmpP, tmpQ); const L = tmpD.length() || 1e-4; fil.position.lerpVectors(tmpQ, tmpP, 0.5); fil.scale.set(1, L, 1); fil.quaternion.setFromUnitVectors(yAxis, tmpD.divideScalar(L));
-      tip.material.opacity = (act ? 0.9 : 0.25) * e; tip.scale.setScalar(0.07 + 0.02 * Math.sin(t * 20) * act);
-      toks.forEach((s, i) => { s.lift = Math.max(0, s.lift - dt * 1.2); s.grp.position.y = 0.044 + Math.sin(Math.PI * Math.min(1, s.lift)) * 0.03; s.hh.on = s.seen ? 0.3 : 1; });
-    },
-  };
+  return { update: S.update };
 }

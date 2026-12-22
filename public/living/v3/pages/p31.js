@@ -1,7 +1,7 @@
 // Two glass vessels. One is only filled; in the other, every idea joins the rest and the whole thing comes alive.
-import { THREE, scene, V, picture, font, stag, easeBack, clamp01, smooth, ease, glow, toAr, contact, lay, sunlight, caustics, TAU, brass, wood, mesh, lathe, plaque, setSpr, P, spring } from '../lib/atelier.js?v=43';
+import { THREE, scene, V, picture, font, stag, easeBack, clamp01, smooth, ease, glow, toAr, contact, lay, sunlight, caustics, TAU, brass, wood, mesh, lathe, plaque, setSpr, P, spring } from '../lib/atelier.js?v=44';
 
-export const meta = { free: false, center: [0.49, 0.8], typeLabel: 'أسئلة' };
+export const meta = { flat: true, free: false, center: [0.49, 0.8], typeLabel: 'أسئلة' };
 const PAGE_H = 1024 / 838;
 const ROWS = { goal: { v: 0.264, h: 0.04, n: 'الهدف' }, student: { v: 0.311, h: 0.046, n: 'أدوار الطالب' }, teacher: { v: 0.361, h: 0.047, n: 'أدوار المعلم' }, mats: { v: 0.428, h: 0.075, n: 'دور الخبرات والمواد الدراسية' } };
 const COLS = { taalim: { u: 0.53, w: 0.315, n: 'التعليم', c: 0x2f86c9 }, tadris: { u: 0.245, w: 0.25, n: 'التدريس', c: 0xe0664e } };

@@ -1,9 +1,9 @@
 // p351 — a cork board of pinned paper slips: each slip is one student's slide; tap them into the rail and they fuse into one deck the projector lights.
 import * as THREE from 'three';
-import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed } from '../../kit.js?v=43';
-import { TAU, canvasTex, rbox, lit, rig, hints, burstAt, lightPool, tagSprite, setSpr } from '../lib/a7.js?v=43';
+import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed } from '../../kit.js?v=44';
+import { TAU, canvasTex, rbox, lit, rig, hints, burstAt, lightPool, tagSprite, setSpr } from '../lib/a7.js?v=44';
 
-export const meta = { free: true, center: [0.4, 0.56], typeLabel: 'مجسّم تفاعلي' };
+export const meta = { flat: true, free: true, center: [0.4, 0.56], typeLabel: 'مجسّم تفاعلي' };
 
 const LETTERS = [
   ['G', 0x4285f4], ['o', 0xea4335], ['o', 0xfbbc05], ['g', 0x4285f4], ['l', 0x34a853], ['e', 0xea4335],

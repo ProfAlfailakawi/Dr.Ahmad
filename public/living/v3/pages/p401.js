@@ -1,9 +1,9 @@
 // p401: three ways to teach thinking. A mind alone under glass; a lamp whose light goes through every school subject; and
 // between them two halves that lock together. Each situation flies to the trend it belongs to.
-import { THREE, scene, V, brass, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, words, setSpr, TAU } from '../lib/atelier.js?v=49';
-import { props, prop } from '../lib/props.js?v=49';
-import { shuffle } from '../lib/b7-kit.js?v=49';
-import { round, plinth, lane, zones, timers, on, hoop, TOP } from '../lib/table.js?v=49';
+import { THREE, scene, V, brass, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, words, setSpr, TAU } from '../lib/atelier.js?v=50';
+import { props, prop } from '../lib/props.js?v=50';
+import { shuffle } from '../lib/b7-kit.js?v=50';
+import { round, plinth, lane, zones, timers, on, hoop, TOP } from '../lib/table.js?v=50';
 
 export const meta = { free: true, center: [0.5, 0.65], typeLabel: 'أسئلة تطبيقية' };
 const ST = [

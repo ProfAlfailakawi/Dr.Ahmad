@@ -1,8 +1,8 @@
 // p469: the printed bulb made of small coloured icons. It stands up here as a network: six ideas joined by brass threads inside the
 // outline of a bulb. Touch one and the whole net sways, because every idea hangs on the others.
-import { THREE, scene, V, brass, enamel, glow, easeBack, clamp01, contact, lay, sunlight, mesh, lathe, words, setSpr, spring } from '../lib/atelier.js?v=49';
-import { disc, zones, timers, on, TOP } from '../lib/table.js?v=49';
-import { medallion } from '../lib/icons.js?v=49';
+import { THREE, scene, V, brass, enamel, glow, easeBack, clamp01, contact, lay, sunlight, mesh, lathe, words, setSpr, spring } from '../lib/atelier.js?v=50';
+import { disc, zones, timers, on, TOP } from '../lib/table.js?v=50';
+import { medallion } from '../lib/icons.js?v=50';
 
 export const meta = { free: true, center: [0.40, 0.70], typeLabel: 'مجسّم معلّق', title: 'شبكة مستقبل التعليم' };
 

@@ -1,176 +1,77 @@
-// p267: a glass-bright cloud above a hexagon of hands and devices. Upload from the tablet, the file rests in the servers, then comes down to a phone.
-import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow } from '../../kit.js?v=49';
-import { rising, halos, liveTag, motes, canvasTex, beam, tagSprite, setSpr, TAU, css, arcPoint } from '../lib/a4-kit.js?v=49';
+// p267: the printed blue hexagon comes true. A carved cloud floats over it; the teacher's tablet sends a file up, the servers keep it, and hands that hold
+// their phones take it down again.
+import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, spring, contact, lay, sunlight, mesh, lathe, box, picture, many, setSpr, mergeGeometries, RoundedBox, TAU } from '../lib/atelier.js?v=50';
+import { hexagon, zones, timers, lit, label, hoop, hand, on, TOP } from '../lib/table.js?v=50';
+import { draw } from '../lib/icons.js?v=50';
+import { props, prop } from '../lib/props.js?v=50';
 
 export const meta = { free: true, center: [0.53, 0.4], typeLabel: 'خريطة ضوئية', title: 'السحابة الحاسوبية في التعلّم' };
 
-const NAVY = 0x1f2d44, ORANGE = 0xf0702a, SKY = 0x93dbf6, BLUE = 0x4a8fd8;
+const NAVY = 0x22314c, ORANGE = 0xf0702a, BLUE = 0x3f86d6;
 const CARDS = {
-  cloud: { tag: 'السحابة', title: 'السحابة الحاسوبية', body: 'موارد تخزين ومعالجة تُقدَّم عبر الإنترنت، فيصل المستخدم إلى ملفاته وبرامجه من أي جهاز.', c: BLUE },
-  server: { tag: 'تخزين', title: 'خوادم التخزين', body: 'تحتفظ بالمحتوى التعليمي في مراكز بيانات بعيدة عن جهاز المتعلم.', c: NAVY },
+  cloud: { tag: 'السحابة', title: 'السحابة الحاسوبية', body: 'موارد تخزين ومعالجة تُقدَّم عبر الإنترنت، فيصل المستخدم إلى ملفاته وبرامجه من أي جهاز.', c: 0x4a8fd8 },
+  server: { tag: 'تخزين', title: 'خوادم التخزين', body: 'تحتفظ بالمحتوى التعليمي في مراكز بيانات بعيدة عن جهاز المتعلم.', c: 0x1f2d44 },
   services: { tag: 'معالجة', title: 'خدمات ومعالجة سحابية', body: 'تُنفَّذ المعالجة والتطبيقات على السحابة، فلا يحتاج الجهاز إلى قدرة عالية.', c: ORANGE },
   lock: { tag: 'حماية', title: 'الأمان والخصوصية', body: 'حماية بيانات الطلاب وضبط صلاحيات الوصول شرط أساسي لاعتماد الخدمة.', c: ORANGE },
   upload: { tag: 'رفع', title: 'رفع المحتوى', body: 'يرفع المعلم الملفات والمقاطع من جهازه إلى السحابة.', c: ORANGE },
-  down: { tag: 'تنزيل', title: 'وصول المتعلم من هاتفه', body: 'يستعيد المتعلم المادة ويشغّلها من هاتفه أو جهازه اللوحي في أي وقت.', c: BLUE },
-  files: { tag: 'إتاحة', title: 'ملفات المحتوى', body: 'مستندات ومقاطع وصوتيات تُحفظ مرة واحدة وتتاح لمجموعات متعددة.', c: BLUE },
+  down: { tag: 'تنزيل', title: 'وصول المتعلم من هاتفه', body: 'يستعيد المتعلم المادة ويشغّلها من هاتفه أو جهازه اللوحي في أي وقت.', c: 0x4a8fd8 },
+  files: { tag: 'إتاحة', title: 'ملفات المحتوى', body: 'مستندات ومقاطع وصوتيات تُحفظ مرة واحدة وتتاح لمجموعات متعددة.', c: 0x4a8fd8 },
 };
-
-function gear(r, teeth = 8, col = ORANGE) {
-  const g = new THREE.Group();
-  g.add(new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.008, 18), mat(col, { roughness: 0.4 })));
-  for (let i = 0; i < teeth; i++) { const t = new THREE.Mesh(new THREE.BoxGeometry(r * 0.5, 0.008, r * 0.4), mat(col, { roughness: 0.4 })); const a = (i / teeth) * TAU; t.position.set(Math.cos(a) * r * 1.02, 0, Math.sin(a) * r * 1.02); t.rotation.y = -a; g.add(t); }
-  const h = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.35, r * 0.35, 0.01, 12), mat(0xf6f1e4)); g.add(h);
-  g.rotation.x = Math.PI / 2; const w = new THREE.Group(); w.add(g); return w;
-}
-function cloudMesh(col = 0xffffff, s = 1) {
-  const g = new THREE.Group();
-  [[-0.07, 0, 0, 0.05], [-0.02, 0.03, 0.005, 0.062], [0.045, 0.022, 0, 0.056], [0.09, -0.005, 0, 0.044], [0, -0.012, 0.02, 0.054], [-0.04, -0.014, -0.012, 0.05], [0.04, -0.012, -0.018, 0.05]].forEach(([x, y, z, r]) => {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(r * s, 24, 16), new THREE.MeshStandardMaterial({ color: col, roughness: 0.85 })); m.position.set(x * s, y * s, z * s); g.add(m);
-  });
-  const flat = new THREE.Mesh(new THREE.CylinderGeometry(0.1 * s, 0.1 * s, 0.01, 24), new THREE.MeshStandardMaterial({ color: col, roughness: 0.85 })); flat.position.set(0.01 * s, -0.04 * s, 0); flat.scale.set(1, 1, 0.45); g.add(flat);
-  return g;
-}
+const hx = (c) => '#' + new THREE.Color(c).getHexString();
+// a cloud carved in one piece: round balls melted into each other and cut flat below; the skin is found along rays from the middle
+const BALLS = [[-0.092, -0.006, 0, 0.042], [-0.046, 0.028, -0.006, 0.055], [0.022, 0.046, -0.002, 0.062], [0.086, 0.008, 0, 0.049], [-0.004, -0.004, 0.034, 0.050], [-0.058, -0.008, 0.026, 0.042], [0.050, -0.002, 0.030, 0.047], [0, 0, 0, 0.050]], sdf = (x, y, z) => { let d = 9; for (const [a, b, c, r] of BALLS) { const q = Math.hypot(x - a, y - b, z - c) - r, h = Math.max(0.013 - Math.abs(d - q), 0) / 0.013; d = Math.min(d, q) - h * h * 0.013 * 0.25; } const p = -0.040 - y, h = Math.max(0.016 - Math.abs(d - p), 0) / 0.016; return Math.max(d, p) + h * h * 0.016 * 0.25; };
+const cloudGeo = (dark = false) => { const q = new THREE.SphereGeometry(1, 104, 68), p = q.attributes.position, n = q.attributes.normal, col = new Float32Array(p.count * 3), lo = new THREE.Color(dark ? 0x141f36 : 0x8fcdf6), hi = new THREE.Color(dark ? 0x3b5078 : 0xffffff), c = new THREE.Color(), E = 0.0012; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); let a = 0, b = 0.16; for (let r = 0.158; r > 0; r -= 0.004) if (sdf(x * r, y * r, z * r) < 0) { a = r; b = r + 0.004; break; } for (let k = 0; k < 9; k++) { const m = (a + b) / 2; if (sdf(x * m, y * m, z * m) < 0) a = m; else b = m; } const X = x * a, Y = y * a, Z = z * a, gx = sdf(X + E, Y, Z) - sdf(X - E, Y, Z), gy = sdf(X, Y + E, Z) - sdf(X, Y - E, Z), gz = sdf(X, Y, Z + E) - sdf(X, Y, Z - E), l = Math.hypot(gx, gy, gz) || 1; p.setXYZ(i, X, Y, Z); n.setXYZ(i, gx / l, gy / l, gz / l); c.copy(lo).lerp(hi, clamp01((Y + 0.036) / 0.075)); col.set([c.r, c.g, c.b], i * 3); } q.setAttribute('color', new THREE.BufferAttribute(col, 3)); return q; };
+const gearGeo = (r, n) => { const s = new THREE.Shape(); for (let i = 0; i < n; i++) [[0, 0.80], [0.18, 0.80], [0.30, 1.06], [0.62, 1.06], [0.74, 0.80]].forEach(([u, k], j) => { const a = (i + u) / n * TAU; s[i || j ? 'lineTo' : 'moveTo'](Math.cos(a) * r * k, Math.sin(a) * r * k); }); s.closePath(); const h = new THREE.Path(); h.absarc(0, 0, r * 0.34, 0, TAU, true); s.holes.push(h); return new THREE.ExtrudeGeometry(s, { depth: 0.0060, bevelEnabled: true, bevelSize: 0.0010, bevelThickness: 0.0014, bevelSegments: 3, curveSegments: 24 }).translate(0, 0, -0.0030); };
 
 export default function build(ctx) {
-  const g = new THREE.Group(); g.position.copy(P(meta.center[0], meta.center[1])); g.scale.setScalar(1.25); ctx.stage.add(g);
-  const rise = rising(), hal = halos();
-  // no plinth: a thin glass hexagon with a glowing blue outline lies on the print
-  const hexShape = (r) => { const sh = new THREE.Shape(); for (let k = 0; k < 6; k++) { const a = Math.PI / 6 + (k / 6) * TAU; k ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); } sh.closePath(); return sh; };
-  const hexFill = new THREE.Mesh(new THREE.ShapeGeometry(hexShape(0.36)), new THREE.MeshBasicMaterial({ color: SKY, transparent: true, opacity: 0.22, depthWrite: false, toneMapped: false })); hexFill.rotation.x = Math.PI / 2; hexFill.position.y = 0.002; g.add(hexFill);
-  const outer = hexShape(0.37), hole = new THREE.Path(); hexShape(0.345).getPoints().forEach((p2, k) => (k ? hole.lineTo(p2.x, p2.y) : hole.moveTo(p2.x, p2.y))); outer.holes.push(hole);
-  const hexRing = new THREE.Mesh(new THREE.ExtrudeGeometry(outer, { depth: 0.012, bevelEnabled: false }), new THREE.MeshStandardMaterial({ color: BLUE, roughness: 0.3, metalness: 0.2, emissive: BLUE, emissiveIntensity: 0.3 })); hexRing.rotation.x = Math.PI / 2; hexRing.position.y = 0.012; hexRing.castShadow = true; g.add(hexRing);
-  const hexRing2 = new THREE.Mesh(new THREE.ExtrudeGeometry((() => { const o2 = hexShape(0.335), h2 = new THREE.Path(); hexShape(0.325).getPoints().forEach((p2, k) => (k ? h2.lineTo(p2.x, p2.y) : h2.moveTo(p2.x, p2.y))); o2.holes.push(h2); return o2; })(), { depth: 0.006, bevelEnabled: false }), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, toneMapped: false })); hexRing2.rotation.x = Math.PI / 2; hexRing2.position.y = 0.007; g.add(hexRing2);
-  const TOP = 0.0;
-  const mo = motes(g, 16, { r: 0.32, h: 0.5, color: 0xffffff, cy: 0.03 });
+  const S = scene(ctx, meta), g = S.g, T = timers(S), zone = zones(g), gold = brass(), navy = enamel(NAVY, { roughness: 0.24 }), orange = enamel(ORANGE, { roughness: 0.2 }), white = enamel(0xfdfcf8, { roughness: 0.4 });
+  lay(S, sunlight(1.05, 0.95, { turn: 0.4, tile: 0.9, k: 0.8 }), { delay: 0.2 }); lay(S, contact(0.86, 0.76, 0.62), { delay: 0.1 }); S.part(hexagon(0.318, 0x3b74d0, 0x62bdf0, { sz: 0.96, z: 0.010 }), 0, { dur: 0.8, rise: 0.04 });
+  const DN = 46, dash = many(RoundedBox(0.0150, 0.0014, 0.0030, 0.0006), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.25, roughness: 0.5 }), DN); g.add(dash);
 
-  // ---- cloud
-  const cloud = new THREE.Group(); cloud.position.set(0, 0.3, -0.03); g.add(cloud);
-  const cl = cloudMesh(); cloud.add(cl); shadowed(cl);
-  const cglow = glow(0xbfe8ff, 0.4, 0); cglow.position.z = 0.0; cloud.add(cglow);
-  rise.add(cloud, 0.3, 0.2);
-  const cTag = tagSprite('السحابة', 0.12, BLUE); cTag.visible = false;
+  // ---------------- the cloud with its padlock, and the little tiles of content that circle it
+  const CY = 0.212, CZ = -0.044, cloud = new THREE.Group(), skin = mesh(cloudGeo(), new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.62, sheen: 0.6, sheenRoughness: 0.5, sheenColor: new THREE.Color(0xdff2ff), emissive: 0xd6eeff, emissiveIntensity: 0.26 })), cg = glow(0xbfe8ff, 0.52, 0), shade = mesh(new THREE.CircleGeometry(0.13, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, opacity: 0, map: picture(128, 128, (c) => { c.clearRect(0, 0, 128, 128); const q = c.createRadialGradient(64, 64, 4, 64, 64, 62); q.addColorStop(0, 'rgba(24,62,110,.75)'); q.addColorStop(1, 'rgba(24,62,110,0)'); c.fillStyle = q; c.fillRect(0, 0, 128, 128); }) }), 0, TOP + 0.0012, CZ); skin.castShadow = false; skin.scale.setScalar(1.16); cloud.add(cg, skin); cg.position.z = -0.04; cg.renderOrder = 1; shade.scale.z = 0.62; g.add(cloud, shade); const puff = spring(60, 6, 1); puff.to = 1; const lockG = new THREE.Group(); lockG.position.set(0, -0.038, 0.108); cloud.add(lockG);
+  const TILE = [['book', 0x2f9fe8], ['play', 0xe63b5a], ['pencil', 0xf2a01e], ['screen', 0x6a5ae0], ['chat', 0x12a58a], ['image', 0xf0702a]], tiles = TILE.map(([k, c], i) => { const o = new THREE.Group(), b = box(0.0340, 0.0340, 0.0070, 0.0032, enamel(c, { roughness: 0.2 })), f = mesh(new THREE.PlaneGeometry(0.0290, 0.0290), lit(picture(256, 256, (x, w, h) => { x.fillStyle = hx(c); x.fillRect(0, 0, w, h); draw(x, k, '#ffffff'); }), 0.62), 0, 0, 0.0037); o.add(on(b), f); g.add(o); return { o, i }; });
 
-  // ---- servers (upper left)
-  const rack = new THREE.Group(); rack.position.set(-0.17, TOP, -0.11); g.add(rack);
-  const stripes = [];
-  [0.03, 0.085].forEach((y) => { const b = new THREE.Mesh(new RoundedBoxGeometry(0.08, 0.05, 0.06, 3, 0.006), mat(NAVY, { roughness: 0.45 })); b.position.y = y; rack.add(b);
-    for (let i = 0; i < 3; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.004, 0.003), new THREE.MeshBasicMaterial({ color: ORANGE, toneMapped: false })); s.position.set(0, y - 0.012 + i * 0.012, 0.031); rack.add(s); stripes.push(s); } });
-  const led = new THREE.Mesh(new THREE.SphereGeometry(0.004, 8, 6), new THREE.MeshBasicMaterial({ color: 0x4fd06a, toneMapped: false })); led.position.set(0.03, 0.115, 0.031); rack.add(led);
-  const rg = gear(0.018); rg.position.set(-0.05, 0.02, 0.04); rack.add(rg);
-  shadowed(rack); rise.add(rack, 0.7, 0.15);
-  hal.add(rack, 0x7fd0ff, 0.2, [0, 0.07, 0], 4);
+  // ---------------- the servers: four drawers of lights in a brass frame
+  const rack = new THREE.Group(), RW = 0.088; [0, 1, 2, 3].forEach((i) => { const b = box(RW, 0.0250, 0.0620, 0.0044, navy), v = box(RW - 0.034, 0.0052, 0.0020, 0.0009, orange), q = hoop; void q; b.position.y = 0.0205 + i * 0.0282; v.position.set(-0.010, b.position.y, 0.0312); rack.add(on(b), v); }); [-1, 1].forEach((s) => { const p = box(0.0046, 0.1230, 0.0660, 0.0018, gold); p.position.set(s * (RW / 2 + 0.0018), 0.0640, 0); rack.add(on(p)); }); { const b = box(RW + 0.0160, 0.0070, 0.0760, 0.0026, wood(0x7a4a28)), c = box(RW + 0.0060, 0.0050, 0.0680, 0.0022, navy), d = box(RW + 0.0120, 0.0026, 0.0710, 0.0012, gold); b.position.y = 0.0035; c.position.y = 0.1268; d.position.y = 0.1236; rack.add(on(b), on(c), on(d)); for (let i = 0; i < 5; i++) { const v = box(0.0600, 0.0012, 0.0040, 0.0005, orange); v.position.set(0, 0.1296, -0.018 + i * 0.0090); rack.add(v); } } const leds = many(new THREE.SphereGeometry(0.0024, 12, 9), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), 12); rack.add(leds); const rg = glow(0x7fd0ff, 0.30, 0); rg.position.set(0, 0.070, 0.02); rg.renderOrder = 1; rack.add(rg); rack.position.set(-0.206, TOP, -0.088); rack.rotation.y = 0.16; S.part(rack, 0.5, { rise: 0.06 });
 
-  // ---- services (upper right): a dark cloud with gears
-  const svc = new THREE.Group(); svc.position.set(0.18, 0.2, -0.12); g.add(svc);
-  const sc = cloudMesh(0x2b3d57, 0.55); svc.add(sc); shadowed(sc);
-  const g1 = gear(0.02), g2 = gear(0.013); g1.position.set(-0.01, 0, 0.04); g2.position.set(0.026, -0.012, 0.04); svc.add(g1, g2);
-  rise.add(svc, 0.9, 0.15);
-  hal.add(svc, 0xffa060, 0.22, [0, 0, 0.03], 4.2);
+  // ---------------- the services: a small dark cloud that turns two wheels
+  const svc = new THREE.Group(), sk = mesh(cloudGeo(true), new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.4, clearcoat: 0.4 })), g1 = mesh(gearGeo(0.0290, 10), orange, -0.0130, 0.0040, 0.0510), g2 = mesh(gearGeo(0.0200, 7), enamel(0xffc23a, { roughness: 0.2 }), 0.0330, -0.0110, 0.0510), sg = glow(0xffa060, 0.32, 0), pole = lathe([[0, 0], [0.0330, 0], [0.0345, 0.0024], [0.0300, 0.0070], [0.0080, 0.0110], [0.0046, 0.0180], [0.0042, 0.0800], [0, 0.0800]], gold, 48); sk.scale.setScalar(0.66); sg.position.z = -0.02; sg.renderOrder = 1; svc.add(on(sk), on(g1), on(g2), sg); [[-0.0130, 0.0040, 0.0070], [0.0330, -0.0110, 0.0052]].forEach(([x, y, r]) => { const h = mesh(new THREE.SphereGeometry(r, 18, 14), gold, x, y, 0.0540); h.scale.z = 0.5; svc.add(h); }); g.add(svc); pole.position.set(0.206, TOP, -0.092); S.part(on(pole), 0.6, { rise: 0.05 });
 
-  // ---- lock
-  const lock = new THREE.Group(); lock.position.set(0.215, 0.085, -0.01); g.add(lock);
-  const lb = new THREE.Mesh(new RoundedBoxGeometry(0.06, 0.06, 0.02, 3, 0.012), mat(NAVY)); lock.add(lb);
-  const lk = new THREE.Mesh(new RoundedBoxGeometry(0.03, 0.024, 0.008, 2, 0.004), mat(ORANGE)); lk.position.set(0, -0.004, 0.013); lock.add(lk);
-  const lsh = new THREE.Mesh(new THREE.TorusGeometry(0.0095, 0.0025, 8, 18, Math.PI), mat(ORANGE)); lsh.position.set(0, 0.008, 0.013); lock.add(lsh);
-  shadowed(lock); rise.add(lock, 1.0, 0.12);
-  hal.add(lock, 0xffa060, 0.16, [0, 0, 0.02], 4.4);
+  // ---------------- the teacher's tablet
+  const tab = new THREE.Group(), TW = 0.150, TH = 0.100, tmap = picture(900, 600, (c, w, h) => chart(c, w, h, 1)), tl = new THREE.Group(), tb = box(TW + 0.0150, TH + 0.0150, 0.0090, 0.0040, navy), te = box(TW + 0.0176, TH + 0.0176, 0.0046, 0.0022, gold), ts = mesh(new THREE.PlaneGeometry(TW, TH), lit(tmap, 0.74), 0, 0, 0.0047), rest = box(0.1000, 0.0100, 0.0440, 0.0036, wood(0x9a6136)), lip = box(0.1000, 0.0100, 0.0050, 0.0020, gold), ug = glow(0xffa060, 0.34, 0); function chart(c, w, h, k) { c.fillStyle = '#f0702a'; c.fillRect(0, 0, w, h); c.fillStyle = '#ff8a45'; for (let i = 1; i < 5; i++) c.fillRect(130, i * h / 5, w - 170, 4); c.fillStyle = '#fbf6ea'; c.fillRect(0, 0, 104, h); ['#22314c', '#f0702a', '#3f86d6', '#22314c'].forEach((q, i) => { c.fillStyle = q; c.beginPath(); i % 2 ? c.roundRect(28, 60 + i * 130, 48, 48, 10) : c.arc(52, 84 + i * 130, 25, 0, TAU); c.fill(); }); const P = [[170, 470], [300, 330], [430, 400], [570, 220], [690, 280], [830, 110]]; c.fillStyle = 'rgba(255,255,255,.22)'; c.beginPath(); c.moveTo(170, h - 50); P.forEach((p) => c.lineTo(p[0], p[1])); c.lineTo(830, h - 50); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 16; c.lineJoin = c.lineCap = 'round'; c.beginPath(); P.forEach((p, i) => (i ? c.lineTo(...p) : c.moveTo(...p))); c.stroke(); P.forEach((p) => { c.fillStyle = '#fff'; c.beginPath(); c.arc(p[0], p[1], 24, 0, TAU); c.fill(); c.fillStyle = '#22314c'; c.beginPath(); c.arc(p[0], p[1], 11, 0, TAU); c.fill(); }); void k; }
+  tl.add(on(tb), on(te), ts); tl.position.set(0, 0.0480, 0); tl.rotation.x = -0.74; rest.position.set(0, 0.0050, 0.016); lip.position.set(0, 0.0120, 0.0360); ug.position.set(0, 0.07, 0.01); ug.renderOrder = 1; tab.add(tl, on(rest), on(lip), ug); tab.position.set(0, TOP, 0.150); S.part(tab, 0.75, { rise: 0.06 });
 
-  // ---- learner phones and the teacher's tablet
-  const mkPhone = (x, z, ry) => {
-    const grp = new THREE.Group(); grp.position.set(x, TOP, z); grp.rotation.y = ry; g.add(grp);
-    const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.04, 0.012, 20), mat(0xf6f1e4)); pl.position.y = 0.006; grp.add(pl);
-    const ph = new THREE.Mesh(new RoundedBoxGeometry(0.05, 0.088, 0.008, 3, 0.006), mat(0xf6f6f8, { roughness: 0.3 })); ph.position.y = 0.062; ph.rotation.x = -0.18; grp.add(ph);
-    const tex = canvasTex(128, 224, (c, w, h) => { c.fillStyle = '#f0702a'; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(255,255,255,.9)'; c.beginPath(); c.moveTo(48, 84); c.lineTo(48, 140); c.lineTo(94, 112); c.fill(); });
-    const sc2 = new THREE.Mesh(new THREE.PlaneGeometry(0.043, 0.078), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })); sc2.position.z = 0.0045; ph.add(sc2);
-    shadowed(grp); return { grp, ph, sc2 };
-  };
-  const phL = mkPhone(-0.2, 0.1, 0.5), phR = mkPhone(0.17, 0.14, -0.45);
-  rise.add(phL.grp, 1.1, 0.12); rise.add(phR.grp, 1.25, 0.12);
-  const tab = new THREE.Group(); tab.position.set(-0.01, TOP, 0.17); g.add(tab);
-  const tp = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.056, 0.012, 24), mat(0xf6f1e4)); tp.position.y = 0.006; tab.add(tp);
-  const tb = new THREE.Mesh(new RoundedBoxGeometry(0.11, 0.075, 0.008, 3, 0.005), mat(NAVY)); tb.position.y = 0.045; tb.rotation.x = -1.0; tab.add(tb);
-  const ttex = canvasTex(256, 176, (c, w, h) => { c.fillStyle = '#f0702a'; c.fillRect(0, 0, w, h); c.strokeStyle = '#fff'; c.lineWidth = 7; c.lineJoin = 'round'; c.beginPath(); c.moveTo(24, 130); c.lineTo(80, 90); c.lineTo(130, 112); c.lineTo(200, 40); c.stroke(); [[24, 130], [80, 90], [130, 112], [200, 40]].forEach(([x, y]) => { c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, 9, 0, TAU); c.fill(); }); });
-  const tsc = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.066), new THREE.MeshBasicMaterial({ map: ttex, toneMapped: false })); tsc.position.z = 0.0045; tb.add(tsc);
-  shadowed(tab); rise.add(tab, 1.0, 0.12);
-  hal.add(tab, 0xffa060, 0.2, [0, 0.05, 0.02], 4.1);
-  hal.add(phL.grp, 0x7fd0ff, 0.16, [0, 0.06, 0.02], 4.3); hal.add(phR.grp, 0x7fd0ff, 0.16, [0, 0.06, 0.02], 4.5);
+  // ---------------- two hands with their phones, in dark sleeves as they are printed
+  const faces = { 0: (c, w, h, k) => { const q = c.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#2f7fe0'); q.addColorStop(1, '#1b3a78'); c.fillStyle = q; c.fillRect(0, 0, w, h); c.strokeStyle = c.fillStyle = '#fff'; c.lineWidth = 26; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(w / 2, h * 0.30); c.lineTo(w / 2, h * 0.56); c.moveTo(w / 2 - 58, h * 0.46); c.lineTo(w / 2, h * 0.57); c.lineTo(w / 2 + 58, h * 0.46); c.moveTo(w / 2 - 84, h * 0.68); c.lineTo(w / 2 + 84, h * 0.68); c.stroke(); void k; }, 1: (c, w, h, k) => { c.fillStyle = '#f0702a'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; if (k) { c.beginPath(); c.moveTo(w * 0.36, h * 0.28); c.lineTo(w * 0.36, h * 0.54); c.lineTo(w * 0.74, h * 0.41); c.fill(); } else { c.lineWidth = 20; c.strokeStyle = '#fff'; c.beginPath(); c.ellipse(w * 0.34, h * 0.52, 34, 26, -0.4, 0, TAU); c.ellipse(w * 0.66, h * 0.48, 34, 26, -0.4, 0, TAU); c.fill(); c.beginPath(); c.moveTo(w * 0.44, h * 0.51); c.lineTo(w * 0.44, h * 0.30); c.lineTo(w * 0.76, h * 0.26); c.lineTo(w * 0.76, h * 0.47); c.stroke(); } c.fillStyle = 'rgba(255,255,255,.9)'; c.beginPath(); c.roundRect(w * 0.16, h * 0.70, w * 0.68, 22, 11); c.roundRect(w * 0.16, h * 0.78, w * 0.44, 22, 11); c.fill(); } }, cloth = enamel(NAVY, { roughness: 0.85, clearcoat: 0 });
+  const arms = [-1, 1].map((s, i) => { const o = new THREE.Group(), arm = new THREE.Group(), L = 0.030, p = []; for (let j = 0; j <= 12; j++) { const f = j / 12; p.push([0.0246 - 0.0050 * f + 0.0004 * Math.sin(f * 16), f * L]); } const sl = lathe([[0, 0], ...p, [0, L + 0.0012]], cloth, 40), cf = lathe([[0, 0], [0.0188, 0], [0.0196, 0.0014], [0.0190, 0.0110], [0.0180, 0.0120], [0, 0.0120]], white, 40), ring = hoop(0.0278, 0.004, 0.003, gold), hd = hand(enamel(i ? 0xeab58d : 0xd99a6c, { roughness: 0.5, clearcoat: 0.15 })), ph = new THREE.Group(), pb = box(0.0560, 0.1040, 0.0076, 0.0036, i ? navy : white), pe = box(0.0576, 0.1056, 0.0040, 0.0019, gold), map = picture(300, 580, (c, w, h) => faces[0](c, w, h, i)), sc = mesh(new THREE.PlaneGeometry(0.0490, 0.0950), lit(map, 0.76), 0, 0, 0.0039), pg = glow(0x7fd0ff, 0.26, 0); cf.position.y = L; hd.position.y = L + 0.010; ph.add(on(pb), on(pe), sc); ph.position.set(0, L + 0.010 + 0.062, 0.0092); pg.position.set(0, L + 0.075, -0.004); pg.renderOrder = 1; arm.add(on(sl), on(cf), on(hd), ph, pg); arm.scale.x = -s; ph.scale.x = -s; arm.rotation.set(-0.30, 0, s * 0.07); ring.position.y = 0.002; o.add(arm, on(ring)); o.position.set(s * 0.130, TOP, 0.096); S.part(o, 0.9 + i * 0.12, { rise: 0.06 }); return { o, arm, ph, pg, map, s, i, k: 0, got: false }; });
+  props('c').then((M) => { const l = prop(M, 'lock', { 0: ORANGE }, { k: 0.60 }); lockG.add(l); }).catch(() => {});
 
-  // ---- flowing beams
-  const V = (x, y, z) => new THREE.Vector3(x, y, z);
-  const bm = (a, b, lift, col, sp) => { const m = a.clone().lerp(b, 0.5); m.y += lift; return beam(new THREE.QuadraticBezierCurve3(a, m, b), { radius: 0.0034, color: col, segs: 28, speed: sp }); };
-  const cloudBase = V(0, 0.255, -0.02);
-  const beams = [
-    { m: bm(V(-0.01, 0.1, 0.16), V(-0.015, 0.25, 0.02), 0.01, ORANGE, 0.5), d: 0.6 },
-    { m: bm(V(-0.04, 0.25, 0.0), V(-0.2, 0.125, 0.1), 0.05, BLUE, 0.45), d: 0.9 },
-    { m: bm(V(0.04, 0.25, 0.0), V(0.17, 0.125, 0.14), 0.05, BLUE, 0.45), d: 1.1 },
-    { m: bm(V(-0.06, 0.26, -0.05), V(-0.17, 0.15, -0.1), 0.03, 0x5aa8e0, 0.35), d: 1.3 },
-    { m: bm(V(0.07, 0.26, -0.05), V(0.17, 0.21, -0.11), 0.03, 0xf08a4a, 0.35), d: 1.5 },
-    { m: bm(V(0.05, 0.27, 0.0), V(0.215, 0.115, -0.01), 0.04, 0xf08a4a, 0.35), d: 1.7 },
-  ];
-  beams.forEach((b) => g.add(b.m));
-  const upTag = tagSprite('رفع', 0.07, ORANGE), dnTag = tagSprite('تنزيل', 0.08, BLUE); upTag.visible = dnTag.visible = false;
+  // ---------------- the ways: beads that climb to the cloud and come down again
+  const PT = { tab: V(0, TOP + 0.080, 0.132), base: V(0, CY - 0.046, CZ + 0.010), core: V(0, CY, CZ), rack: V(-0.200, TOP + 0.134, -0.086), svc: V(0.178, 0.128, -0.080), 0: V(-0.124, TOP + 0.152, 0.062), 1: V(0.124, TOP + 0.152, 0.062) }, curve = (a, b, up) => { const m = a.clone().add(b).multiplyScalar(0.5); m.y += up; return new THREE.QuadraticBezierCurve3(a, m, b); }, ways = [[curve(PT.tab, PT.base, 0), ORANGE, 9], [curve(V(-0.070, CY - 0.030, CZ + 0.040), PT[0], 0.030), 0x2f7fe0, 11], [curve(V(0.070, CY - 0.030, CZ + 0.040), PT[1], 0.030), 0x2f7fe0, 11], [curve(V(-0.120, CY - 0.010, CZ - 0.01), PT.rack, 0.028), 0x2f7fe0, 8], [curve(PT.svc, V(0.110, CY - 0.020, CZ), 0.020), ORANGE, 7]], WN = ways.reduce((n, w) => n + w[2], 0), beads = many(new THREE.SphereGeometry(0.0046, 14, 10), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), WN); { let n = 0; ways.forEach(([, c, k]) => { for (let i = 0; i < k; i++) beads.setColorAt(n++, new THREE.Color(c)); }); } g.add(beads); const boost = [0, 0, 0, 0, 0], ph = [0, 0, 0, 0, 0];
 
-  // ---- the travelling file
-  const fileM = new THREE.Group();
-  fileM.add(new THREE.Mesh(new RoundedBoxGeometry(0.034, 0.042, 0.005, 2, 0.002), mat(0xffffff, { roughness: 0.3 })));
-  const hd = new THREE.Mesh(new THREE.PlaneGeometry(0.022, 0.006), new THREE.MeshBasicMaterial({ color: ORANGE, toneMapped: false })); hd.position.set(0, 0.012, 0.003); fileM.add(hd);
-  [0.002, -0.006, -0.014].forEach((y) => { const l = new THREE.Mesh(new THREE.PlaneGeometry(0.022, 0.002), new THREE.MeshBasicMaterial({ color: 0x8aa0b8, toneMapped: false })); l.position.set(0, y, 0.003); fileM.add(l); });
-  const fg = glow(0xffd8a0, 0.09, 0.8); fileM.add(fg); fileM.visible = false; g.add(fileM);
-  const act = { on: false, wps: [], seg: 0, t: 0, dur: 1, done: null, lift: 0.1 };
-  const stored = { n: 0 };
-  const tag = liveTag(0.2, '#4a8fd8', { size: 60 }); tag.set('السحابة'); g.add(tag.sp); tag.apply(0);
-  let now = 0, tagK = 0, tagT = 0, uploaded = false, downs = 0, others = new Set(), finished = false, started = false, demo = true; const tagPos = new THREE.Vector3(), tmp = new THREE.Vector3();
-  ctx.ui.hud('المس الجهاز لترى المحتوى يصعد');
+  // ---------------- the travelling file
+  const file = new THREE.Group(), fm = picture(300, 380, (c, w, h) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h); c.fillStyle = '#f0702a'; c.beginPath(); c.roundRect(34, 36, 150, 40, 14); c.fill(); c.fillStyle = '#3f86d6'; c.beginPath(); c.roundRect(34, 108, w - 68, 104, 14); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(130, 132); c.lineTo(130, 188); c.lineTo(182, 160); c.fill(); c.fillStyle = '#9fb0c6'; [0, 1, 2].forEach((i) => { c.beginPath(); c.roundRect(34, 240 + i * 38, w - 68 - i * 44, 18, 9); c.fill(); }); }), fb = box(0.0440, 0.0560, 0.0044, 0.0020, white), fe = box(0.0456, 0.0576, 0.0024, 0.0011, orange), ff = lit(fm, 0.70), f1 = mesh(new THREE.PlaneGeometry(0.0410, 0.0530), ff, 0, 0, 0.0024), f2 = mesh(new THREE.PlaneGeometry(0.0410, 0.0530).rotateY(Math.PI), ff, 0, 0, -0.0024), fg = glow(0xffd8a0, 0.20, 0.7); file.add(on(fb), on(fe), f1, f2, fg); file.visible = false; g.add(file); const act = { on: false, seg: [], t: 0, dur: 1, end: null, hit: false };
+  let uploaded = false, downs = 0, demo = true, fin = false, busy = 0; const others = new Set(), fly = (seg, dur, end) => { Object.assign(act, { on: true, seg, t: 0, dur, end, hit: false }); file.visible = true; }, show = (k) => { const c = CARDS[k]; ctx.ui.card({ tag: 'رحلة المحتوى', title: c.title, body: c.body, color: c.c }); };
+  const check = () => { if (uploaded && downs > 0 && others.size >= 1 && !fin) { fin = true; T.at(1.5, () => { S.burst(V(0, CY + 0.06, CZ), 0xffd27a, 60, 0.62, 0.036); ctx.sfx.good?.(); ctx.ui.hud('ملف واحد ومتعلمون كثيرون'); ctx.ui.done(); }); } }, live = () => S.now > 2.4;
+  const climb = (end) => { boost[0] = 1; ctx.sfx.whoosh?.(); fly([curve(PT.tab, PT.core, 0.02), curve(PT.core, PT.rack, 0.085)], 2.2, () => { uploaded = true; busy = 1; boost[3] = 1; S.burst(PT.rack, ORANGE, 24, 0.4, 0.028); end?.(); }); };
+  ctx.tap(zone(0.176, 0.090, 0.100, V(0, TOP + 0.045, 0.154)), () => { if (act.on || !live()) return; climb(() => ctx.sfx.good?.()); show('upload'); check(); });
+  arms.forEach((a) => ctx.tap(zone(0.084, 0.150, 0.070, V(a.s * 0.128, TOP + 0.080, 0.084)), () => { if (act.on || !live()) return; if (!uploaded) { ctx.ui.toast('ارفع الملف أولاً'); ctx.sfx.bad?.(); return; } ctx.sfx.whoosh?.(); boost[1 + a.i] = 1; fly([curve(PT.core, PT[a.i].clone().add(V(0, -0.040, 0.026)), 0.075)], 1.4, () => { downs++; a.k = 1; if (!a.got) { a.got = true; a.map.userData.redraw((c, w, h) => faces[1](c, w, h, a.i)); } ctx.sfx.good?.(); S.burst(PT[a.i], 0x7fd0ff, 24, 0.4, 0.026); check(); }); show(downs ? 'files' : 'down'); }));
+  const other = (k, w, fn) => { if (!live()) return; show(k); others.add(k); ctx.sfx.pop?.(); if (w >= 0) boost[w] = 1; fn?.(); check(); }; let wob = 0, spin = 0;
+  ctx.tap(zone(0.066, 0.080, 0.040, V(0, CY - 0.014, CZ + 0.105)), () => other('lock', -1, () => { wob = 1; })); ctx.tap(zone(0.270, 0.110, 0.110, V(0, CY + 0.012, CZ)), () => other('cloud', -1, () => { puff.v += 1.6; })); ctx.tap(zone(0.106, 0.130, 0.090, V(-0.206, TOP + 0.066, -0.084)), () => other('server', 3, () => { busy = 1; })); ctx.tap(zone(0.140, 0.116, 0.090, V(0.206, 0.112, -0.080)), () => other('services', 4, () => { spin = 1; }));
+  const tags = [['تخزين', -0.206, -0.018, NAVY, 0.094], ['معالجة', 0.206, -0.018, ORANGE, 0.098], ['رفع', 0, 0.226, ORANGE, 0.076]].map(([s, x, z, c, w]) => { const t = label(w, 0.044, { size: 100, order: 12 }); t.userData.say(s, hx(c)); t.position.set(x, TOP + 0.004, z); g.add(t); return { t, w }; }); ctx.ui.hud('المس الجهاز لترى المحتوى يصعد'); const q0 = V(), lc = new THREE.Color();
 
-  function fly(wps, dur, done) { act.on = true; act.wps = wps; act.seg = 0; act.t = 0; act.dur = dur; act.done = done; fileM.visible = true; fileM.scale.setScalar(1); fileM.position.copy(wps[0]); }
-  const show = (k, at) => { const c = CARDS[k]; tag.set(c.tag, css(c.c)); tagPos.copy(at); tagK = 0; tagT = 1; ctx.ui.card({ tag: 'رحلة المحتوى', title: c.title, body: c.body, color: c.c }); };
-  const check = () => { if (uploaded && downs > 0 && others.size >= 1 && !finished) { finished = true; setTimeout(() => { ctx.fx.burst(g.position.clone().add(V(0, 0.3, 0)), 0xffd27a, 46, 0.5, 0.04); ctx.sfx.good?.(); ctx.ui.hud('ملف واحد ومتعلمون كثيرون'); ctx.ui.done(); }, 1500); } };
-
-  function upload() {
-    if (act.on || now < 2.4) return;
-    ctx.sfx.whoosh?.(); beams[0].m.userData.boost = 6;
-    fly([V(-0.01, 0.12, 0.16), V(0, 0.3, -0.03), V(-0.17, 0.12, -0.1)], 2.2, () => { uploaded = true; stored.n++; ctx.sfx.good?.(); ctx.fx.burst(g.position.clone().add(V(-0.17, 0.1, -0.1)), ORANGE, 18, 0.3, 0.03); fileM.visible = false; });
-    show('upload', V(-0.01, 0.2, 0.16)); check();
-  }
-  function download(ph, bi, x, z) {
-    if (act.on || now < 2.4) return;
-    if (!uploaded) { ctx.ui.toast('ارفع الملف أولاً'); ctx.sfx.bad?.(); return; }
-    ctx.sfx.whoosh?.(); beams[bi].m.userData.boost = 6;
-    fly([V(0, 0.28, -0.03), V(x, 0.14, z)], 1.4, () => { downs++; ctx.sfx.good?.(); ctx.fx.burst(g.position.clone().add(V(x, 0.12, z)), BLUE, 16, 0.25, 0.03); fileM.visible = false; ph.userData.flash = 1; check(); });
-    show(downs ? 'files' : 'down', V(x, 0.2, z));
-  }
-  ctx.tap(tab, upload);
-  ctx.tap(phL.grp, () => download(phL.grp, 1, -0.2, 0.1));
-  ctx.tap(phR.grp, () => download(phR.grp, 2, 0.17, 0.14));
-  ctx.tap(cloud, () => { show('cloud', V(0, 0.4, 0)); others.add('cloud'); check(); ctx.sfx.pop?.(); });
-  ctx.tap(rack, () => { show('server', V(-0.17, 0.2, -0.11)); others.add('server'); check(); ctx.sfx.pop?.(); beams[3].m.userData.boost = 6; });
-  ctx.tap(svc, () => { show('services', V(0.18, 0.29, -0.12)); others.add('services'); svc.userData.spin = 1; check(); ctx.sfx.pop?.(); beams[4].m.userData.boost = 6; });
-  ctx.tap(lock, () => { show('lock', V(0.215, 0.16, -0.01)); others.add('lock'); lock.userData.wob = 1; check(); ctx.sfx.pop?.(); beams[5].m.userData.boost = 6; });
-
-  return {
-    update(t, dt, e) {
-      now = t; rise.update(t, e); hal.update(t, e); mo.update(t, dt, e);
-      cloud.position.y = 0.3 + Math.sin(t * 1.1) * 0.008; cglow.material.opacity = (0.3 + 0.1 * Math.sin(t * 1.7)) * stag(t, 0.5, 1) * e; cglow.scale.setScalar(0.4);
-      cloud.rotation.y = Math.sin(t * 0.3) * 0.2;
-      beams.forEach((b, i) => { const k = stag(t, b.d, 0.9) * e; b.m.userData.grow(k); b.m.visible = k > 0.01; b.m.userData.update(dt); b.m.userData.boost = Math.max(1, b.m.userData.boost - dt * 3); });
-      const ck = stag(t, 2.4, 0.6, easeBack) * e; 
-      
-      rg.rotation.y += dt * 1.2; g1.rotation.y += dt * (0.8 + (svc.userData.spin || 0) * 6); g2.rotation.y -= dt * (1.2 + (svc.userData.spin || 0) * 6); svc.userData.spin = Math.max(0, (svc.userData.spin || 0) - dt);
-      svc.position.y = 0.2 + Math.sin(t * 1.3 + 1) * 0.006;
-      lock.userData.wob = Math.max(0, (lock.userData.wob || 0) - dt * 2); lock.rotation.z = Math.sin(t * 40) * 0.2 * lock.userData.wob;
-      stripes.forEach((s, i) => { s.visible = stored.n > 0 || Math.sin(t * 2 + i) > -0.2; });
-      led.visible = Math.sin(t * (stored.n ? 9 : 3)) > -0.3;
-      [phL, phR].forEach((p) => { const f = p.grp.userData.flash || 0; p.grp.userData.flash = Math.max(0, f - dt * 1.2); p.ph.position.y = 0.062 + f * 0.02; p.sc2.material.color.setScalar(1 + f * 0.6); });
-      // the intro demo: a file climbs to the cloud and rests in the servers, by itself
-      if (demo && t > 1.4 && !act.on) { demo = false; ctx.sfx.whoosh?.(); beams[0].m.userData.boost = 6; fly([V(-0.01, 0.12, 0.16), V(0, 0.3, -0.03), V(-0.17, 0.12, -0.1)], 2.2, () => { uploaded = true; stored.n++; fileM.visible = false; ctx.fx.burst(g.position.clone().add(V(-0.17, 0.1, -0.1)), ORANGE, 12, 0.25, 0.028); ctx.ui.hud('المس الهاتف لتنزّل الملف'); }); }
-      if (act.on) {
-        act.t += dt / (act.dur / (act.wps.length - 1)); const si = Math.min(act.wps.length - 2, Math.floor(act.t)); const f = Math.min(1, act.t - si);
-        arcPoint(fileM.position, act.wps[si], act.wps[si + 1], ease(f), 0.05); fileM.rotation.y += dt * 4; fileM.rotation.z = Math.sin(t * 6) * 0.2;
-        if (act.t >= act.wps.length - 1) { act.on = false; act.done?.(); }
-      }
-      tagK = THREE.MathUtils.damp(tagK, tagT, 6, dt); tag.sp.position.copy(tagPos); tag.apply(easeBack(tagK) * e);
-    },
-  };
+  S.loop((t, dt, e) => {
+    T.run(t); const kc = easeBack(clamp01((t - 0.7) / 0.8)) * e, y = CY + 0.0060 * Math.sin(t * 1.1), pf = puff.step(Math.min(dt, 0.04)); for (let i = 0; i < DN; i++) { const a = i / DN * TAU + t * 0.06, k = Math.max(0.0001, clamp01((t - 0.8 - i * 0.012) / 0.3) * e); dash.userData.put(i, Math.cos(a) * 0.222, TOP + 0.0012, 0.004 + Math.sin(a) * 0.176, 0, -a + Math.PI / 2, 0, k, k, k); } dash.instanceMatrix.needsUpdate = true;
+    cloud.position.set(0, y, CZ); cloud.scale.set(Math.max(0.0001, kc * pf), Math.max(0.0001, kc * (2 - pf) * (1 + 0.012 * Math.sin(t * 1.6))), Math.max(0.0001, kc * pf)); cloud.rotation.y = 0.07 * Math.sin(t * 0.5); cg.material.opacity = (0.30 + 0.05 * Math.sin(t * 1.7)) * kc; shade.material.opacity = 0.34 * kc; wob = Math.max(0, wob - dt * 1.4); lockG.rotation.z = 0.22 * Math.sin(t * 34) * wob; lockG.scale.setScalar(1 + 0.25 * Math.sin(wob * Math.PI));
+    tiles.forEach(({ o, i }) => { const a = i / 6 * TAU + t * 0.26, k = easeBack(clamp01((t - 1.5 - i * 0.08) / 0.5)) * e; o.position.set(Math.cos(a) * 0.196, CY + 0.034 + 0.016 * Math.sin(t * 1.2 + i * 2), CZ - 0.018 + Math.sin(a) * 0.100); o.rotation.set(-0.25, 0.30 * Math.cos(a), 0.08 * Math.sin(t + i)); o.scale.setScalar(Math.max(0.0001, k * (0.86 + 0.14 * Math.sin(a)))); });
+    busy = Math.max(0, busy - dt * 0.28); for (let i = 0; i < 12; i++) { const r = i >> 2, n = i % 3; void r; const row = Math.floor(i / 3), bl = 0.5 + 0.5 * Math.sin(t * (uploaded ? 5 + busy * 12 : 2) + i * 1.9), k = 0.7 + 0.5 * bl; leds.userData.put(i, 0.0180 + n * 0.0082, 0.0205 + row * 0.0282, 0.0318, 0, 0, 0, k, k, k); lc.setHex(n === 0 ? 0x5cf08a : n === 1 ? 0x7fd0ff : 0xffc23a).multiplyScalar(0.45 + 0.75 * bl); leds.setColorAt(i, lc); } leds.instanceMatrix.needsUpdate = true; leds.instanceColor.needsUpdate = true; rg.material.opacity = (0.14 + 0.34 * busy) * clamp01(t - 1) * e;
+    spin = Math.max(0, spin - dt * 0.5); g1.rotation.z += dt * (0.7 + 7 * spin); g2.rotation.z -= dt * (0.7 + 7 * spin) * 10 / 7; const ks = easeBack(clamp01((t - 0.9) / 0.7)) * e; svc.position.set(0.206, 0.122 + 0.0040 * Math.sin(t * 1.3 + 1), -0.092); svc.scale.setScalar(Math.max(0.0001, ks)); svc.rotation.y = -0.16; sg.material.opacity = (0.16 + 0.30 * spin) * ks;
+    ug.material.opacity = (0.18 + 0.10 * Math.sin(t * 2.4) + 0.4 * boost[0]) * clamp01(t - 1.2) * e; arms.forEach((a) => { a.k = Math.max(0, a.k - dt * 0.8); const h = Math.sin(a.k * Math.PI); a.arm.rotation.z = a.s * (0.07 + 0.018 * Math.sin(t * 1.1 + a.i * 2)); a.arm.position.y = 0.010 * h; a.ph.scale.set(-a.s * (1 + 0.10 * h), 1 + 0.10 * h, 1); a.pg.material.opacity = (0.16 + 0.05 * Math.sin(t * 2.2 + a.i) + 0.5 * h) * clamp01(t - 1.4) * e; });
+    let n = 0; ways.forEach(([c, , k], w) => { boost[w] = Math.max(0, boost[w] - dt * 0.45); ph[w] += dt * (0.22 + 0.5 * boost[w]); for (let i = 0; i < k; i++) { const u = (i / k + ph[w]) % 1, q = Math.max(0.0001, Math.sin(Math.PI * u) * (0.80 + 0.5 * boost[w]) * clamp01((t - 1.6 - w * 0.12) / 0.5) * e); c.getPoint(u, q0); beads.userData.put(n++, q0.x, q0.y, q0.z, 0, 0, 0, q, q, q); } }); beads.instanceMatrix.needsUpdate = true;
+    if (demo && t > 2.5 && !act.on) { demo = false; climb(() => ctx.ui.hud('المس الهاتف لتنزّل الملف')); }
+    if (act.on) { act.t = Math.min(1, act.t + dt / act.dur); const N = act.seg.length, f = act.t * N, i = Math.min(N - 1, Math.floor(f)), u = smooth(Math.min(1, f - i)); act.seg[i].getPoint(u, file.position); if (i === 1 && !act.hit) { act.hit = true; puff.v += 1.4; S.burst(V(0, CY, CZ + 0.05), 0xffffff, 26, 0.4, 0.030); } const s = N === 2 ? (i ? smooth(clamp01(u * 5)) * (1 - 0.6 * smooth(clamp01((u - 0.75) * 4))) : smooth(clamp01(u * 5)) * (1 - smooth(clamp01((u - 0.80) * 5)))) : smooth(clamp01(u * 5)) * (1 - 0.7 * smooth(clamp01((u - 0.78) * 4.5))); file.scale.setScalar(Math.max(0.0001, s * e)); file.rotation.set(-0.3, act.t * TAU * N, 0.10 * Math.sin(t * 5)); if (act.t >= 1) { act.on = false; file.visible = false; const f1e = act.end; act.end = null; f1e?.(); } }
+    tags.forEach((q, i) => setSpr(q.t, q.w, easeBack(clamp01((t - 1.6 - i * 0.1) / 0.5)) * e));
+  });
+  return { update: S.update };
 }

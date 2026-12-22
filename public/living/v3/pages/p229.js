@@ -1,162 +1,51 @@
-// p229 — anatomy of the system unit as a technical exploded view: a silver case, a green motherboard with its sockets, a cooled CPU, RAM sticks, a hard disk and a disc drive that lift out, hover and dock back in.
-import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed } from '../../kit.js?v=49';
-import { tagSprite, setSpr, softLight } from '../../v2/common.js?v=49';
-import { hints, finder, blobShadow, hitSphere } from '../lib/a3-kit.js?v=49';
+// p229: the printed parts of the computer, in the round. An open case stands empty; each of the five parts waits on its own plinth, and when it is
+// touched it flies to its place inside. Touch the case to take everything out again, or to put it all back.
+import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, spring, contact, lay, sunlight, mesh, lathe, box, picture, many, setSpr, mergeGeometries, RoundedBox, TAU } from '../lib/atelier.js?v=50';
+import { disc, zones, timers, plinth, lit, hoop, label, on, glass, TOP } from '../lib/table.js?v=50';
 
-export const meta = { free: true, center: [0.41, 0.38], typeLabel: 'تشريح مجسّم' };
+export const meta = { free: true, center: [0.40, 0.40], typeLabel: 'تشريح مجسّم' };
 
-const GOLD = 0xd4ad55, TAU = Math.PI * 2;
 const INFO = {
   mobo: ['اللوحة الأم', 'لوحة إلكترونية داخل وحدة النظام، يُوصَل بها مباشرة معظم المكوّنات الأساسية: المعالج والذواكر وكروت توصيل الأجهزة الأخرى.', 0x2c9a5a],
   cpu: ['وحدة المعالجة المركزية', 'رقاقة سيليكون صغيرة تحوي دوائر معقدة، من وحدة الحساب والمنطق ووحدة التحكم، وهي بمثابة الدماغ. تُقاس سرعتها بالميغاهيرتز.', 0xe0603a],
   ram: ['الذاكرة الرئيسية', 'تتكوّن من ذاكرة الوصول العشوائي (RAM) وذاكرة القراءة فقط (ROM).', 0x3b8fd0],
   hdd: ['القرص الثابت (الصلب)', 'مساحة التخزين الرئيسية الكبيرة؛ يُخزَّن فيه نظام التشغيل والبرامج، ويمتاز بسرعة عالية في الوصول إلى البيانات.', 0x8a96a0],
   odd: ['مشغّلات الأقراص', 'مشغّل الأقراص المرنة يعتمد على المغنطة، أما مشغّل القرص الليزري فيقرأ البيانات ويخزّنها بشعاع الليزر.', 0xb36ad0],
-  case: ['وحدة النظام', 'الصندوق الذي توجد داخله اللوحة الأم وتتصل به وحدات الإدخال والإخراج.', GOLD],
+  case: ['وحدة النظام', 'الصندوق الذي توجد داخله اللوحة الأم وتتصل به وحدات الإدخال والإخراج.', 0xd4ad55],
 };
-const asg = (m, o) => { if (o.position) m.position.copy(o.position); if (o.rotation) m.rotation.copy(o.rotation); return m; };
-const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5, metalness: 0.1, ...o });
-const box = (w, h, d, m, x = 0, y = 0, z = 0, r = 0.0015) => { const b = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.1, h / 2.1, d / 2.1)), m); b.position.set(x, y, z); return b; };
-function discTex() {
-  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
-  const gr = g.createConicGradient ? g.createConicGradient(0, 128, 128) : null;
-  if (gr) { ['#ff6a9a', '#ffd36a', '#7affb0', '#6ab4ff', '#c58aff', '#ff6a9a'].forEach((cl, i) => gr.addColorStop(i / 5, cl)); g.fillStyle = gr; } else g.fillStyle = '#c8d4ff';
-  g.beginPath(); g.arc(128, 128, 126, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.arc(128, 128, 60, 0, TAU); g.fill(); g.fillStyle = '#2b2f33'; g.beginPath(); g.arc(128, 128, 18, 0, TAU); g.fill();
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
+const hx = (c) => '#' + new THREE.Color(c).getHexString(), CW = 0.176, CH = 0.214, CD = 0.092, CZ = -0.104, FLOOR = 0.012, SP = { mobo: [0.206, -0.052], odd: [-0.206, -0.052], cpu: [0.150, 0.118], ram: [0, 0.150], hdd: [-0.150, 0.118] };
+const IN = { mobo: [0.014, 0.118, -0.026, 1], cpu: [0.006, 0.136, -0.010, 0.74], ram: [0.050, 0.136, -0.012, 0.74], hdd: [-0.052, 0.040, 0.010, 0.70], odd: [-0.052, 0.176, 0.008, 0.70] };
 
 export default function build(ctx) {
-  const g = new THREE.Group(); g.position.copy(P(0.41, 0.38)); g.scale.setScalar(0.86); ctx.stage.add(g);
-  const H = hints(), found = finder(ctx, 5);
-  const sh = blobShadow(0.9, 0.62, 0.3); g.add(sh);
-  const rig = new THREE.Group(); g.add(rig);
-  const silver = M(0xc9d0d6, { metalness: 0.65, roughness: 0.32 }), darkM = M(0x20262a, { roughness: 0.6 });
+  const S = scene(ctx, meta), g = S.g, T = timers(S), zone = zones(g), gold = brass(), steel = enamel(0xaab6c4, { roughness: 0.20 }), shell = enamel(0x5f7fae, { roughness: 0.20 }), black = enamel(0x1c2029, { roughness: 0.22 }), white = enamel(0xf4f2ea, { roughness: 0.28 });
+  lay(S, sunlight(1.05, 0.95, { turn: 0.4, tile: 0.9, k: 0.8 }), { delay: 0.2 }); lay(S, contact(0.86, 0.74, 0.62), { delay: 0.1 }); S.part(disc(0x2f3b52, { ring: 0xf0b93a, sz: 0.94, z: 0.014 }), 0, { dur: 0.8, rise: 0.04 });
 
-  // ---------------- the case: an open silver tray
-  const caseG = new THREE.Group(); rig.add(caseG);
-  const W = 0.5, D = 0.36, WH = 0.17;
-  caseG.add(box(W, 0.016, D, darkM, 0, 0.008, 0, 0.004));
-  caseG.add(box(W, WH, 0.012, silver, 0, WH / 2 + 0.008, -D / 2, 0.003));
-  [-1, 1].forEach((s) => caseG.add(box(0.012, WH, D, silver, s * W / 2, WH / 2 + 0.008, 0, 0.003)));
-  caseG.add(box(W, 0.035, 0.012, silver, 0, 0.0255, D / 2, 0.003));
-  // ventilation slots on the back wall, gold trim
-  for (let i = 0; i < 8; i++) caseG.add(box(0.03, 0.006, 0.003, darkM, -0.19 + i * 0.054, 0.15, -D / 2 + 0.008, 0.001));
-  [-1, 1].forEach((s) => caseG.add(box(0.014, 0.004, D + 0.004, goldMat(), s * W / 2, WH + 0.01, 0, 0.001)));
-  caseG.add(box(W + 0.004, 0.004, 0.014, goldMat(), 0, WH + 0.01, -D / 2, 0.001));
-  [[-0.2, -0.12], [0.2, -0.12], [-0.2, 0.1], [0.2, 0.1]].forEach(([x, z]) => caseG.add(asg(new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.05, 10), goldMat()), { position: new THREE.Vector3(x, 0.04, z) })));
-  shadowed(caseG);
-  ctx.tap(caseG, () => { if (auto) return; asmTo = asmTo ? 0 : 1; ctx.sfx.whoosh?.(); card('case'); });
+  // ---------------- the case: open to the front, a lit fan in its face, feet of brass
+  const cs = new THREE.Group(), inner = enamel(0x26304a, { roughness: 0.6 }), wall = (w, h, d, x, y, z, m = shell, r = 0.0030) => { const b = box(w, h, d, r, m); b.position.set(x, y, z); cs.add(on(b)); return b; }; wall(CW, 0.0070, CD, 0, FLOOR + 0.0035, 0); wall(CW, 0.0070, CD, 0, FLOOR + CH - 0.0035, 0); wall(0.0070, CH, CD, CW / 2 - 0.0035, FLOOR + CH / 2, 0); wall(0.0070, CH, CD, -CW / 2 + 0.0035, FLOOR + CH / 2, 0); wall(CW - 0.008, CH - 0.008, 0.0040, 0, FLOOR + CH / 2, -CD / 2 + 0.004, inner, 0.0010); wall(CW - 0.014, 0.0012, CD - 0.012, 0, FLOOR + 0.0076, 0, inner, 0.0004); [-1, 1].forEach((s) => wall(0.0012, CH - 0.014, CD - 0.012, s * (CW / 2 - 0.0076), FLOOR + CH / 2, 0, inner, 0.0004)); [[CW + 0.0028, 0.0036, 0, FLOOR + CH - 0.0035], [CW + 0.0028, 0.0036, 0, FLOOR + 0.0035]].forEach(([w, h, x, y]) => wall(w, h, 0.0050, x, y, CD / 2 - 0.004, gold, 0.0014)); [-1, 1].forEach((s) => wall(0.0036, CH, 0.0050, s * (CW / 2 - 0.0035), FLOOR + CH / 2, CD / 2 - 0.004, gold, 0.0014)); [-1, 1].forEach((a) => [-1, 1].forEach((b) => { const f = lathe([[0, 0], [0.0090, 0], [0.0098, 0.0020], [0.0070, 0.0060], [0.0060, 0.0126], [0, 0.0126]], gold, 28); f.position.set(a * (CW / 2 - 0.016), 0, b * (CD / 2 - 0.016)); cs.add(on(f)); })); for (let i = 0; i < 9; i++) wall(0.0560, 0.0022, 0.0020, -0.012, FLOOR + CH + 0.0006, -0.026 + i * 0.0064, black, 0.0008);
+  [[-0.052, 0.040], [-0.052, 0.176]].forEach(([x, y]) => { [-1, 1].forEach((s) => { wall(0.0600, 0.0018, 0.0540, x, y + s * 0.0170, 0.000, inner, 0.0006); wall(0.0600, 0.0022, 0.0022, x, y + s * 0.0170, 0.0280, gold, 0.0008); }); }); const pw = mesh(new THREE.CylinderGeometry(0.0062, 0.0062, 0.0030, 30), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x3aa0ff, emissiveIntensity: 0.1 }), 0.060, FLOOR + CH + 0.0012, 0.022), strip = [-1, 1].map((s) => { const m = new THREE.MeshBasicMaterial({ color: 0x6fd0ff, toneMapped: false, transparent: true, opacity: 0 }), q = mesh(new THREE.BoxGeometry(0.0016, CH - 0.024, 0.0016), m, s * (CW / 2 - 0.0088), FLOOR + CH / 2, CD / 2 - 0.010); cs.add(q); return m; }), ig = glow(0x6fc4ff, 0.44, 0), bgx = glow(0xffd27a, 0.60, 0); ig.position.set(0, FLOOR + CH / 2, 0.01); bgx.position.set(0, FLOOR + CH / 2, -CD / 2 - 0.02); bgx.renderOrder = 1; cs.add(pw, ig, bgx);
+  const ghost = Object.entries({ mobo: [0.014, 0.118, 0.104, 0.140], hdd: [-0.052, 0.040, 0.050, 0.030], odd: [-0.052, 0.176, 0.050, 0.026] }).map(([k, [x, y, w, h]]) => { const s = new THREE.Shape(), r = 0.004; s.moveTo(-w / 2 + r, -h / 2); s.lineTo(w / 2 - r, -h / 2); s.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r); s.lineTo(w / 2, h / 2 - r); s.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2); s.lineTo(-w / 2 + r, h / 2); s.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r); s.lineTo(-w / 2, -h / 2 + r); s.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2); const P = s.getPoints(8).map((p) => V(p.x, p.y, 0)), m = new THREE.MeshBasicMaterial({ color: INFO[k][2], transparent: true, opacity: 0, toneMapped: false, depthWrite: false }), q = mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P, true, 'catmullrom', 0.1), 120, 0.0009, 6, true), m, x, y, k === 'mobo' ? -0.034 : 0.024); cs.add(q); return { k, m }; }); cs.position.set(0, TOP, CZ); S.part(cs, 0.35, { rise: 0.08, dur: 0.9 });
 
-  const parts = [];
-  const mk = (id, model, home, away, extra) => {
-    const grp = new THREE.Group(); grp.add(model); rig.add(grp);
-    if (extra) grp.add(extra);
-    const p = { id, grp, model, home: new THREE.Vector3(...home), away: new THREE.Vector3(...away), flash: 0, delay: parts.length * 0.2 };
-    ctx.tap(grp, () => pick(id));
-    p.hint = H.add(grp, INFO[id][2], 0.14, [0, 0.03, 0], 2.8 + parts.length * 0.2);
-    parts.push(p); return p;
+  // ---------------- five parts, all standing up and facing the reader
+  const trace = picture(840, 1120, (c, w, h) => { const q = c.createLinearGradient(0, 0, w, h); q.addColorStop(0, '#1fa06c'); q.addColorStop(1, '#0c6246'); c.fillStyle = q; c.fillRect(0, 0, w, h); let s = 5; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; c.strokeStyle = '#e9c566'; c.lineWidth = 6; c.lineJoin = 'round'; for (let i = 0; i < 34; i++) { let x = r() * w, y = r() * h; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 3; k++) { const d = 40 + r() * 150; if (k % 2) y += (r() > 0.5 ? 1 : -1) * d; else x += (r() > 0.5 ? 1 : -1) * d * 0.8; c.lineTo(x, y); } c.stroke(); c.fillStyle = '#f7e2a0'; c.beginPath(); c.arc(x, y, 11, 0, TAU); c.fill(); } }), bx = (o, w, h, d, x, y, z, m, r = 0.0010) => { const b = box(w, h, d, Math.min(r, d / 2.2, w / 2.2, h / 2.2), m); b.position.set(x, y, z); o.add(b); return b; };
+  const disk = picture(512, 512, (c) => { const q = c.createConicGradient(0.4, 256, 256); ['#ff7aa8', '#ffd86a', '#86f0b0', '#6ab8ff', '#c792ff', '#ff7aa8', '#ffd86a', '#86f0b0', '#6ab8ff', '#c792ff', '#ff7aa8'].forEach((k, i) => q.addColorStop(i / 10, k)); c.fillStyle = q; c.fillRect(0, 0, 512, 512); c.fillStyle = 'rgba(255,255,255,.34)'; c.fillRect(0, 0, 512, 512); });
+  const make = {
+    mobo(o) { bx(o, 0.1020, 0.1380, 0.0036, 0, 0, 0, enamel(0x0f6a4e, { roughness: 0.4 }), 0.0014); o.add(mesh(new THREE.PlaneGeometry(0.1000, 0.1360), lit(trace, 0.5), 0, 0, 0.0020)); bx(o, 0.0400, 0.0400, 0.0040, -0.008, 0.018, 0.0036, white); bx(o, 0.0300, 0.0300, 0.0022, -0.008, 0.018, 0.0060, gold); [0.026, 0.0315, 0.037, 0.0425].forEach((x, i) => bx(o, 0.0036, 0.0560, 0.0048, x, 0.018, 0.0040, i % 2 ? black : enamel(0x2f6fd0))); [-0.030, -0.042, -0.054].forEach((y, i) => bx(o, 0.0600, 0.0052, 0.0050, -0.012, y, 0.0040, i ? black : white)); bx(o, 0.0180, 0.0180, 0.0070, 0.036, -0.036, 0.0050, steel); for (let i = 0; i < 4; i++) bx(o, 0.0160, 0.0022, 0.0030, 0.036, -0.0420 + i * 0.0040, 0.0096, gold, 0.0006); [[-0.044, 0.050, 0.0110, 0.0180, steel], [-0.044, 0.028, 0.0110, 0.0140, enamel(0x3b8fd0)], [-0.044, 0.010, 0.0110, 0.0120, enamel(0xe0603a)]].forEach(([x, y, w, h, m]) => bx(o, w, h, 0.0110, x, y, 0.0070, m)); const c = many(new THREE.CylinderGeometry(0.0026, 0.0026, 0.0070, 16).rotateX(Math.PI / 2), steel, 10); for (let i = 0; i < 10; i++) c.userData.put(i, -0.036 + (i % 5) * 0.0140, 0.058 - Math.floor(i / 5) * 0.0085, 0.0052); o.add(c); const b = lathe([[0, 0], [0.0070, 0], [0.0074, 0.0010], [0.0070, 0.0028], [0, 0.0028]], steel, 34); b.rotation.x = Math.PI / 2; b.position.set(0.038, -0.058, 0.0020); o.add(b); return [0.62, 0.069]; },
+    cpu(o) { bx(o, 0.0540, 0.0540, 0.0040, 0, 0, 0, enamel(0x1d7a4c, { roughness: 0.4 })); bx(o, 0.0440, 0.0440, 0.0034, 0, 0, 0.0034, gold); const f = many(RoundedBox(0.0500, 0.0024, 0.0170, 0.0006), steel, 9); for (let i = 0; i < 9; i++) f.userData.put(i, 0, -0.0220 + i * 0.0055, 0.0134); o.add(f); const rg = hoop(0.0225, 0.0052, 0.0044, enamel(0xe0603a, { roughness: 0.2 })), fan = new THREE.Group(); rg.rotation.x = 0; rg.position.z = 0.0254; o.add(rg); const bl = many(RoundedBox(0.0165, 0.0088, 0.0012, 0.0005), white, 7); for (let i = 0; i < 7; i++) { const a = i / 7 * TAU; bl.userData.put(i, Math.cos(a) * 0.0118, Math.sin(a) * 0.0118, 0, 0.5, 0, a); } const h = lathe([[0, 0], [0.0062, 0], [0.0062, 0.0024], [0.0044, 0.0042], [0, 0.0046]], gold, 30); h.rotation.x = Math.PI / 2; fan.add(bl, h); fan.position.z = 0.0262; o.add(fan); o.userData.fan = fan; return [1.22, 0.030]; },
+    ram(o) { [0, 1].forEach((k) => { const q = new THREE.Group(); bx(q, 0.0170, 0.0700, 0.0030, 0, 0, 0, enamel(0x17623f, { roughness: 0.4 })); bx(q, 0.0150, 0.0600, 0.0062, 0.0004, 0, 0, enamel(k ? 0x3b8fd0 : 0xd8432e, { roughness: 0.16 }), 0.0016); for (let i = 0; i < 4; i++) bx(q, 0.0110, 0.0098, 0.0014, 0.0004, -0.0210 + i * 0.0140, 0.0036, black, 0.0005); bx(q, 0.0040, 0.0640, 0.0034, -0.0076, 0, 0, gold, 0.0008); q.position.set((k - 0.5) * 0.0220, 0, k * 0.004); o.add(q); }); return [1.12, 0.036]; },
+    hdd(o) { bx(o, 0.0620, 0.0440, 0.0130, 0, 0, 0, steel, 0.0034); bx(o, 0.0560, 0.0380, 0.0020, 0, 0, 0.0064, black, 0.0009); const p = new THREE.Group(), d = lathe([[0, 0], [0.0174, 0], [0.0178, 0.0006], [0.0174, 0.0014], [0, 0.0014]], new THREE.MeshPhysicalMaterial({ color: 0xe6edf4, metalness: 1, roughness: 0.06, envMapIntensity: 1.5 }), 64), n = lathe([[0, 0], [0.0050, 0], [0.0050, 0.0022], [0.0036, 0.0030], [0, 0.0030]], gold, 32); d.rotation.x = n.rotation.x = Math.PI / 2; n.position.z = 0.0010; p.add(d, n); [0, 1, 2].forEach((i) => { const a = i / 3 * TAU, s = mesh(new THREE.CircleGeometry(0.0007, 10), black, Math.cos(a) * 0.0036, Math.sin(a) * 0.0036, 0.0042); p.add(s); }); p.position.set(-0.0080, 0.0004, 0.0076); const arm = new THREE.Group(), ab = bx(arm, 0.0240, 0.0028, 0.0012, -0.0110, 0, 0.0034, gold, 0.0006), ah = lathe([[0, 0], [0.0052, 0], [0.0052, 0.0030], [0, 0.0040]], gold, 28); ah.rotation.x = Math.PI / 2; arm.add(ah); arm.position.set(0.0200, -0.0120, 0.0076); arm.rotation.z = -0.5; o.add(p, arm); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => { const s = lathe([[0, 0], [0.0018, 0], [0.0014, 0.0010], [0, 0.0012]], gold, 14); s.rotation.x = Math.PI / 2; s.position.set(a * 0.0278, b * 0.0190, 0.0066); o.add(s); }); o.userData.plate = p; o.userData.arm = arm; return [1.26, 0.024]; },
+    odd(o) { bx(o, 0.0640, 0.0260, 0.0400, 0, 0, -0.004, steel, 0.0030); bx(o, 0.0660, 0.0280, 0.0050, 0, 0, 0.0170, white, 0.0022); bx(o, 0.0560, 0.0034, 0.0020, 0, 0.0050, 0.0192, black, 0.0006); bx(o, 0.0090, 0.0040, 0.0024, 0.0230, -0.0070, 0.0196, enamel(0xb36ad0), 0.0010); bx(o, 0.0030, 0.0030, 0.0022, -0.0240, -0.0070, 0.0196, new THREE.MeshBasicMaterial({ color: 0x6dff9a, toneMapped: false }), 0.0010); const tr = new THREE.Group(), tb = bx(tr, 0.0540, 0.0026, 0.0420, 0, 0, 0, black, 0.0010), dk = new THREE.Group(), d = lathe([[0.0040, 0], [0.0196, 0], [0.0200, 0.0004], [0.0196, 0.0010], [0.0040, 0.0010]], new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0.6, roughness: 0.1, clearcoat: 1 }), 64), r = mesh(new THREE.RingGeometry(0.0070, 0.0190, 60).rotateX(-Math.PI / 2), new THREE.MeshPhysicalMaterial({ map: disk, metalness: 0.35, roughness: 0.12, clearcoat: 1, emissive: 0xffffff, emissiveMap: disk, emissiveIntensity: 0.25 }), 0, 0.0012, 0); dk.add(d, r); dk.position.y = 0.0016; tr.add(dk); tr.position.set(0, 0.0050, 0.0100); o.add(tr); o.userData.tray = tr; o.userData.disk = dk; return [1.22, 0.020]; },
   };
+  const parts = Object.entries(SP).map(([k, [x, z]], i) => { const o = new THREE.Group(), [s, up] = make[k](o), n = INFO[k], pl = plinth(n[2], 0.0440, 0.0200), t = label(0.150, n[0].length > 12 ? 0.062 : 0.044), gw = glow(n[2], 0.24, 0), h = new THREE.Group(); on(o); h.add(o, gw); gw.position.z = -0.012; g.add(h); pl.position.set(x, TOP, z); S.part(pl, 0.75 + i * 0.09, { rise: 0.05 }); t.userData.say(n[0], hx(n[2])); t.position.set(x, TOP + 0.004, z + 0.060); g.add(t); const r = { k, i, o, h, pl, t, gw, s, x, z, y: TOP + pl.userData.top + up * s + 0.006, u: 0, to: 0, hop: 0, sel: 0, seen: false }; ctx.tap(zone(0.120, 0.110, 0.096, V(x, TOP + 0.050, z + 0.012)), () => press(r)); return r; });
+  let cur = null, fin = false, pulse = 0; const seen = new Set(); const mark = (k) => { seen.add(k); if (seen.size >= 5 && !fin) { fin = true; T.at(1.9, () => { ctx.sfx.good?.(); parts.forEach((p) => { p.to = 1; }); pulse = 1; S.burst(V(0, TOP + 0.20, CZ + 0.05), 0x8fdcff, 54, 0.6, 0.034); ctx.ui.done(); }); } };
+  function press(r) { if (S.now < 1.8) return; ctx.sfx.pop?.(); cur = r; r.hop = 1; r.seen = true; r.to = r.to ? 0 : 1; if (r.k !== 'mobo' && r.to) parts[0].need = true; T.at(0.75, () => { if (r.to) { ctx.sfx.click?.(); const a = IN[r.k]; S.burst(V(a[0], TOP + a[1], CZ + 0.05), INFO[r.k][2], 22, 0.34, 0.024); } }); const n = INFO[r.k]; ctx.ui.card({ tag: 'وحدة النظام', title: n[0], body: n[1], color: n[2] }); ctx.ui.hud('المس بقية المكوّنات، أو المس الصندوق ليجمعها'); mark(r.k); }
+  ctx.tap(zone(CW + 0.01, CH, 0.070, V(0, TOP + FLOOR + CH / 2, CZ)), () => { if (S.now < 1.8) return; const all = parts.every((p) => p.to); parts.forEach((p) => { p.to = all ? 0 : 1; }); cur = null; pulse = 1; ctx.sfx.whoosh?.(); const n = INFO.case; ctx.ui.card({ tag: 'وحدة النظام', title: n[0], body: n[1], color: n[2] }); mark('case'); });
+  ctx.ui.hud('المس كل مكوّن لتعرف عمله'); const A = V(), B = V(); let run = 0;
 
-  // ---------------- motherboard
-  const mobo = new THREE.Group();
-  mobo.add(box(0.38, 0.008, 0.28, M(0x1f8a52, { roughness: 0.35 }), 0, 0, 0, 0.004));
-  const pcb = (m, x, z, w, d, h = 0.01) => { mobo.add(box(w, h, d, m, x, 0.004 + h / 2, z)); };
-  pcb(darkM, -0.06, -0.01, 0.075, 0.075, 0.008); mobo.add(box(0.05, 0.003, 0.05, goldMat(), -0.06, 0.0125, -0.01));
-  [0.06, 0.077, 0.094, 0.111].forEach((x) => pcb(M(0x14181b), x, -0.01, 0.009, 0.12, 0.01));
-  [0.07, 0.1].forEach((z) => pcb(M(0x14181b), -0.04, z, 0.14, 0.014, 0.01));
-  pcb(M(0xd4ad55, { metalness: 0.7, roughness: 0.35 }), 0.04, 0.07, 0.05, 0.05, 0.016);
-  for (let i = 0; i < 5; i++) mobo.add(box(0.05, 0.012, 0.003, M(0xe9c97a, { metalness: 0.7 }), 0.04, 0.0245, 0.052 + i * 0.01));
-  pcb(M(0xf1f1f1), 0.17, 0.0, 0.018, 0.08, 0.012);
-  const io = mobo.add(new THREE.Group()); [[-0.13, 0x9aa3a8, 0.032, 0.02], [-0.09, 0x2a6fb0, 0.024, 0.022], [-0.06, 0x2a6fb0, 0.024, 0.022], [-0.03, 0x9aa3a8, 0.026, 0.026], [0.0, 0x20262a, 0.016, 0.016], [0.02, 0x3aa86a, 0.016, 0.016], [0.04, 0xd63a8c, 0.016, 0.016]].forEach(([x, c, w, d]) => mobo.add(box(w, 0.016, d, M(c, { metalness: 0.4 }), x, 0.012, -0.12, 0.002)));
-  mobo.add(box(0.15, 0.002, 0.003, goldMat(), -0.04, 0.0045, 0.0)); for (let i = 0; i < 7; i++) mobo.add(box(0.12 - i * 0.01, 0.002, 0.0025, goldMat(), -0.03 + (i % 3) * 0.02, 0.0045, -0.095 + i * 0.012));
-  const caps = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.014, 10), M(0xffffff, { metalness: 0.3 }), 20); const mx = new THREE.Matrix4(), cc = new THREE.Color();
-  for (let i = 0; i < 20; i++) { const a = i / 20 * TAU; mx.makeTranslation(-0.06 + Math.cos(a) * 0.06, 0.011, -0.01 + Math.sin(a) * 0.058); caps.setMatrixAt(i, mx); caps.setColorAt(i, cc.setHex([0xd4ad55, 0x20262a, 0x2a6fb0][i % 3])); } mobo.add(caps);
-  const batt = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.006, 24), M(0xd9dee2, { metalness: 0.9, roughness: 0.2 })); batt.position.set(0.12, 0.011, 0.09); mobo.add(batt);
-  [[-0.17, -0.12], [0.17, -0.12], [-0.17, 0.12], [0.17, 0.12]].forEach(([x, z]) => { const h = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.002, 14), goldMat()); h.position.set(x, 0.0045, z); mobo.add(h); });
-  shadowed(mobo);
-  mk('mobo', mobo, [0, 0.085, -0.02], [0, 0.2, -0.03]);
-
-  // ---------------- CPU with heatsink and fan
-  const cpu = new THREE.Group();
-  cpu.add(box(0.058, 0.006, 0.058, M(0x1d6b3f), 0, 0, 0)); cpu.add(box(0.038, 0.004, 0.038, M(0xdfe5e9, { metalness: 0.9, roughness: 0.2 }), 0, 0.005, 0, 0.002));
-  const hs = new THREE.Group(); hs.position.y = 0.012; cpu.add(hs);
-  hs.add(box(0.075, 0.008, 0.075, M(0xb9c1c7, { metalness: 0.85, roughness: 0.3 }), 0, 0.004, 0, 0.002));
-  for (let i = 0; i < 9; i++) hs.add(box(0.072, 0.032, 0.0035, M(0xcfd6db, { metalness: 0.85, roughness: 0.28 }), 0, 0.024, -0.032 + i * 0.008, 0.0008));
-  const fan = new THREE.Group(); fan.position.y = 0.045; cpu.add(fan); fan.rotation.x = 0;
-  fan.add(asg(new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.004, 8, 32), darkM), { rotation: new THREE.Euler(Math.PI / 2, 0, 0) }));
-  const blades = new THREE.Group(); fan.add(blades);
-  for (let i = 0; i < 7; i++) { const b = box(0.032, 0.0015, 0.014, M(0xf2f4f6, { roughness: 0.3 }), Math.cos(i / 7 * TAU) * 0.02, 0, Math.sin(i / 7 * TAU) * 0.02, 0.0007); b.rotation.y = -i / 7 * TAU; b.rotation.x = 0.3; blades.add(b); }
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.006, 14), goldMat()); blades.add(hub);
-  cpu.add(hitSphere(0.06, [0, 0.025, 0])); shadowed(cpu);
-  const cpuGlow = softLight(0xff8a4a, 0.14, 0.4); cpuGlow.position.y = 0.01; cpu.add(cpuGlow);
-  const cpuP = mk('cpu', cpu, [-0.06, 0.103, -0.03], [-0.06, 0.37, -0.01]);
-
-  // ---------------- RAM sticks
-  const ram = new THREE.Group();
-  [0, 1].forEach((i) => { const s = new THREE.Group(); s.position.x = i * 0.017;
-    s.add(box(0.006, 0.072, 0.1, M(0x1c6b3c), 0, 0.036, 0, 0.001));
-    s.add(box(0.009, 0.05, 0.09, M(i ? 0xd4402a : 0x2b6fd0, { metalness: 0.5, roughness: 0.3 }), 0, 0.04, 0, 0.0015));
-    s.add(box(0.0095, 0.008, 0.07, goldMat(), 0, 0.074, 0, 0.001)); s.add(box(0.0065, 0.004, 0.092, goldMat(), 0, 0.002, 0, 0.001));
-    ram.add(s); });
-  ram.position.x = -0.0085; ram.add(hitSphere(0.07, [0.008, 0.04, 0])); shadowed(ram);
-  mk('ram', ram, [0.0775, 0.09, -0.01], [0.17, 0.3, -0.04]);
-  ram.parent.rotation.y = 0;
-
-  // ---------------- hard disk
-  const hdd = new THREE.Group();
-  hdd.add(box(0.1, 0.03, 0.14, M(0xaeb7bd, { metalness: 0.85, roughness: 0.28 }), 0, 0.015, 0, 0.004));
-  hdd.add(box(0.07, 0.002, 0.08, M(0xf4efe0), 0, 0.031, -0.006, 0.0005));
-  for (let i = 0; i < 4; i++) hdd.add(box(0.05, 0.0016, 0.003, M(0x2b2620), 0, 0.0325, -0.03 + i * 0.013, 0.0003));
-  [[-0.04, -0.06], [0.04, -0.06], [-0.04, 0.06], [0.04, 0.06]].forEach(([x, z]) => { const sc = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.002, 10), goldMat()); sc.position.set(x, 0.031, z); hdd.add(sc); });
-  hdd.add(box(0.05, 0.012, 0.012, darkM, 0, 0.012, 0.075, 0.002)); for (let i = 0; i < 5; i++) hdd.add(box(0.004, 0.003, 0.003, goldMat(), -0.016 + i * 0.008, 0.012, 0.0825, 0.0003));
-  hdd.add(hitSphere(0.08, [0, 0.02, 0])); shadowed(hdd);
-  mk('hdd', hdd, [0.14, 0.017, 0.08], [0.32, 0.14, 0.12]);
-
-  // ---------------- disc drive with a disc on the tray
-  const odd = new THREE.Group();
-  odd.add(box(0.1, 0.03, 0.14, M(0x6f777e, { metalness: 0.6, roughness: 0.35 }), 0, 0.015, 0, 0.004));
-  odd.add(box(0.1, 0.03, 0.008, M(0xf1ecdd, { roughness: 0.4 }), 0, 0.015, 0.073, 0.003));
-  odd.add(box(0.07, 0.003, 0.009, darkM, 0, 0.02, 0.074, 0.001)); odd.add(box(0.012, 0.006, 0.01, M(0x9a9fa5), 0.036, 0.007, 0.074, 0.002));
-  const tray = new THREE.Group(); odd.add(tray);
-  tray.add(box(0.09, 0.003, 0.09, M(0xdfe3e6, { metalness: 0.5 }), 0, 0.031, 0.1, 0.002));
-  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.0015, 40), new THREE.MeshStandardMaterial({ map: discTex(), metalness: 0.8, roughness: 0.18 })); disc.position.set(0, 0.034, 0.1); tray.add(disc);
-  odd.add(hitSphere(0.08, [0, 0.02, 0.04])); shadowed(odd);
-  mk('odd', odd, [-0.14, 0.017, 0.08], [-0.33, 0.14, 0.12]);
-
-  const tag = tagSprite('اللوحة الأم', 0.22, GOLD); tag.visible = false; g.add(tag); tag.userData.nm = '';
-  let tagFor = null, asm = 0, asmTo = 0, auto = true, now = 0;
-  function card(id) { const [a, b, c] = INFO[id]; ctx.ui.card({ tag: 'وحدة النظام', title: a, body: b, color: c }); found(id); }
-  function pick(id) {
-    const p = parts.find((q) => q.id === id); p.flash = 1; p.hint.calm = true; ctx.sfx.pop?.(); card(id);
-    tagFor = p; ctx.ui.hud('المس بقية المكوّنات، أو المس الصندوق ليجمعها');
-  }
-  ctx.ui.hud('المس كل مكوّن لتعرف عمله');
-  const v = new THREE.Vector3();
-  return {
-    update(t, dt, e) {
-      now = t;
-      sh.material.opacity = 0.3 * e;
-      const ck = Math.max(stag(t, 0.1, 0.8, easeBack) * e, 0.001); caseG.scale.set(ck, ck, ck);
-      if (auto) { asmTo = t > 3.4 && t < 6.0 ? 1 : 0; if (t > 6.0) auto = false; }
-      asm += (asmTo - asm) * Math.min(1, dt * 2.6);
-      rig.rotation.y = Math.sin(t * 0.4) * 0.18;
-      parts.forEach((p, i) => {
-        const k = Math.max(stag(t, 0.35 + p.delay, 0.8, easeBack) * e, 0.001);
-        const a = ease(asm);
-        p.grp.scale.setScalar(k * (1 + 0.25 * (1 - a)));
-        v.lerpVectors(p.away, p.home, a); v.y += (1 - a) * Math.sin(t * 1.3 + i) * 0.008 + Math.sin(a * Math.PI) * 0.03 - (1 - clamp01((t - 0.35 - p.delay) / 0.9)) * 0.1;
-        p.grp.position.copy(v);
-        p.flash = Math.max(0, p.flash - dt * 1.2);
-        p.grp.rotation.y = (1 - a) * (Math.sin(t * 0.6 + i) * 0.35 + p.flash * 1.4);
-        p.grp.scale.multiplyScalar(1 + p.flash * 0.1);
-      });
-      blades.rotation.y -= dt * (6 + cpuP.flash * 14);
-      tray.position.z = 0.05 * (0.5 + 0.5 * Math.sin(t * 1.1)) * (1 - ease(asm)); disc.rotation.y += dt * 2;
-      cpuGlow.material.opacity = 0.3 + 0.15 * Math.sin(t * 3) + cpuP.flash * 0.4;
-      if (tagFor) { tagFor.grp.getWorldPosition(v); g.worldToLocal(v); tag.position.set(v.x, v.y + 0.13, v.z); tag.visible = true; const nm = INFO[tagFor.id][0]; if (tag.userData.nm !== nm) { tag.userData.nm = nm; const w = nm.length > 12 ? 0.34 : 0.25; const nt = tagSprite(nm, w, INFO[tagFor.id][2]); tag.material.map = nt.material.map; tag.userData.aspect = nt.userData.aspect; tag.userData.w = w; } setSpr(tag, tag.userData.w || 0.25, e); }
-      H.update(t, e);
-    },
-  };
+  S.loop((t, dt, e) => {
+    T.run(t); pulse = Math.max(0, pulse - dt * 0.7); const full = parts.every((p) => p.u > 0.96) ? 1 : 0; run = THREE.MathUtils.damp(run, full, 2.6, dt);
+    parts.forEach((p) => { p.u += THREE.MathUtils.clamp(p.to - p.u, -dt / 0.85, dt / 0.85); p.hop = Math.max(0, p.hop - dt * 1.3); p.sel = THREE.MathUtils.damp(p.sel, cur === p ? 1 : 0, 4, dt); const v = smooth(p.u), a = IN[p.k], k = easeBack(clamp01((t - 1.0 - p.i * 0.09) / 0.55)) * e; A.set(p.x, p.y + 0.0035 * Math.sin(t * 1.5 + p.i * 1.4), p.z); B.set(a[0], TOP + a[1], CZ + a[2]); p.h.position.copy(A).lerp(B, v); const arc = Math.sin(v * Math.PI); p.h.position.y += 0.085 * arc; p.h.position.z += 0.070 * arc * (p.k === 'mobo' || p.k === 'odd' ? 1 : 0.5); p.h.scale.setScalar(Math.max(0.0001, k * (p.s + (a[3] - p.s) * v) * (1 + 0.10 * arc))); p.h.rotation.set(-0.26 * (1 - v), (1 - v) * 0.30 * Math.sin(t * 0.8 + p.i * 1.3) + arc * 1.1, 0); p.gw.material.opacity = ((p.seen ? 0.10 : 0.20 + 0.10 * Math.sin(t * 2.4 - p.i)) * (1 - v) + 0.18 * p.sel) * k; p.pl.userData.glow.material.opacity = (0.10 + 0.25 * v) * e; setSpr(p.t, 0.150, easeBack(clamp01((t - 1.4 - p.i * 0.08) / 0.5)) * e); });
+    const [mb, od, cp, , hd] = parts; cp.o.userData.fan.rotation.z -= dt * (3 + 16 * Math.max(run, cp.hop)); hd.o.userData.plate.rotation.z += dt * (1.6 + 9 * Math.max(run, hd.hop)); hd.o.userData.arm.rotation.z = -0.5 + 0.22 * Math.sin(t * (1.6 + 4 * run)); od.o.userData.tray.position.z = 0.010 + 0.026 * smooth(0.5 + 0.5 * Math.sin(t * 1.1)) * (1 - smooth(od.u)); od.o.userData.disk.rotation.y += dt * 2.4;
+    ghost.forEach((q) => { const p = parts.find((r) => r.k === q.k); q.m.opacity = (0.40 + 0.25 * Math.sin(t * 2.6 - p.i)) * (1 - smooth(p.u)) * clamp01((t - 1.4) * 1.4) * e; }); strip.forEach((m) => { m.color.setHSL(0.55 + 0.10 * Math.sin(t * 0.8) * run, 0.9, 0.66); m.opacity = (0.25 + 0.70 * run) * e; }); pw.material.emissiveIntensity = 0.2 + 1.3 * run; ig.material.opacity = (0.10 + 0.26 * run + 0.30 * pulse) * e; bgx.material.opacity = (0.14 + 0.24 * run + 0.2 * pulse) * e;
+  });
+  return { update: S.update };
 }

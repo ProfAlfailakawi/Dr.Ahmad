@@ -1,8 +1,8 @@
 // p33: the printed teacher at the board with a rising graph. The learner climbs it instead: five steps, and each one that is reached
 // draws the next stretch of the line on the board behind.
-import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, words, setSpr, picture, TAU } from '../lib/atelier.js?v=49';
-import { disc, zones, timers, peg, lit, on, TOP } from '../lib/table.js?v=49';
-import { medallion } from '../lib/icons.js?v=49';
+import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, words, setSpr, picture, TAU } from '../lib/atelier.js?v=50';
+import { disc, zones, timers, peg, lit, on, TOP } from '../lib/table.js?v=50';
+import { medallion } from '../lib/icons.js?v=50';
 
 export const meta = { free: true, center: [0.5, 0.72], typeLabel: 'مجسّم تفاعلي' };
 

@@ -1,5 +1,5 @@
 // An idea leaves the designer's mind, passes through five meshing gears, and lights up in the learner's.
-import { THREE, scene, V, picture, font, stag, easeBack, clamp01, smooth, glow, toAr, contact, lay, sunlight, TAU, brass, wood, enamel, detail, box, mesh, words, setSpr } from '../lib/atelier.js?v=47';
+import { THREE, scene, V, picture, font, stag, easeBack, clamp01, smooth, glow, toAr, contact, lay, sunlight, TAU, brass, wood, enamel, detail, box, mesh, words, setSpr } from '../lib/atelier.js?v=48';
 
 export const meta = { free: true, center: [0.72, 0.22], typeLabel: 'أنيميشن' };
 const STEPS = [{ t: 'اختيار', full: 'اختيار المادة العلمية', c: 0x5f9e22 }, { t: 'تحليل', full: 'تحليلها', c: 0xe08a12 }, { t: 'تنظيم', full: 'تنظيمها', c: 0x1c97a6 }, { t: 'تطوير', full: 'تطويرها', c: 0xcf2f28 }, { t: 'تقويم', full: 'تقويمها', c: 0x3b4a63 }];

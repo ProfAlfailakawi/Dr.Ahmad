@@ -1,8 +1,8 @@
 // p142: the printed picture: a laptop with a library inside its screen. Four things changed the profession; each stands on
 // the keyboard, and each one that is touched sends its books up to fill a bay of the library.
-import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, words, setSpr, picture, many, toAr, TAU } from '../lib/atelier.js?v=47';
-import { props, prop } from '../lib/props.js?v=47';
-import { hexagon, plinth, peg, zones, timers, on, hoop, TOP } from '../lib/table.js?v=47';
+import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, words, setSpr, picture, many, toAr, TAU } from '../lib/atelier.js?v=48';
+import { props, prop } from '../lib/props.js?v=48';
+import { hexagon, plinth, peg, zones, timers, on, hoop, TOP } from '../lib/table.js?v=48';
 
 export const meta = { free: true, center: [0.5, 0.7], typeLabel: 'مجسّم تفاعلي' };
 const FOUR = [

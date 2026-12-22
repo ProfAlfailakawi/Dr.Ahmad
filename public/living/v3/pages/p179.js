@@ -1,9 +1,9 @@
 // p179: what does theory do. A great cut stone hangs in brass rings over four instruments. A situation is read out; the
 // instrument that serves it sends its own jewel up to the rings, and the stone grows brighter.
-import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, words, setSpr, picture, TAU } from '../lib/atelier.js?v=47';
-import { props, prop } from '../lib/props.js?v=47';
-import { round, plinth, lane, zones, timers, on, hoop, sandglass, lensGlass, TOP } from '../lib/table.js?v=47';
-import { shuffle } from '../lib/b7-kit.js?v=47';
+import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, words, setSpr, picture, TAU } from '../lib/atelier.js?v=48';
+import { props, prop } from '../lib/props.js?v=48';
+import { round, plinth, lane, zones, timers, on, hoop, sandglass, lensGlass, TOP } from '../lib/table.js?v=48';
+import { shuffle } from '../lib/b7-kit.js?v=48';
 
 export const meta = { free: true, center: [0.39, 0.66], typeLabel: 'أسئلة تطبيقية' };
 const F = [

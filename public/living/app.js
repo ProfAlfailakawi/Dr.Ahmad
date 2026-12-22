@@ -548,7 +548,7 @@ function applyLook(renderer) {
 let show = null;
 // Looks at the scene of the open page, close enough for the object to fill the screen.
 function frame(camera, controls, exp) {
-  const [u, v] = exp?.center || [0.5, 0.6], x = (u - 0.5) * 0.7, z = (v - 0.5) * PAGE_H * 0.8;
+  const [u, v] = exp?.center || [0.5, 0.6], x = u - 0.5, z = (v - 0.5) * PAGE_H * 0.8;
   const d = 1.28 * Math.max(1, 0.85 / camera.aspect);
   controls.target.set(x, 0.1, z); camera.position.set(x, 0.1 + d * 0.72, z + d * 0.74);
 }

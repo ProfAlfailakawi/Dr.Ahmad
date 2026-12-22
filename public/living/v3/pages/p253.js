@@ -1,11 +1,10 @@
-// p253: the journey of distance learning, as a bright packet that travels a spiral around an armillary globe, waking five beacons in time order.
-import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow } from '../../kit.js?v=47';
-import { rising, halos, liveTag, motes, canvasTex, beam, blob, TAU, css } from '../lib/a4-kit.js?v=47';
+// p253: the printed blue disc, a map with people on it. Here the map is inlaid in the table, a carved globe stands on it, and a
+// paper dart flies along a brass road through the five ages of learning from a distance.
+import { THREE, scene, V, brass, glow, clamp01, smooth, contact, lay, sunlight, mesh, picture, TAU } from '../lib/atelier.js?v=47';
+import { props, prop } from '../lib/props.js?v=47';
+import { round, lane, zones, timers, stations, bubble, dart, lit, TOP } from '../lib/table.js?v=47';
 
-export const meta = { free: true, center: [0.5, 0.66], typeLabel: 'خط زمني', title: 'رحلة التعلم عن بعد' };
-
+export const meta = { free: true, center: [0.35, 0.65], typeLabel: 'خط زمني', title: 'رحلة التعلم عن بعد' };
 const STEPS = [
   { s: 0.06, c: 0xef8f2a, tag: 'سبعينيات القرن الماضي', title: 'البدايات', body: 'بدأت الجامعات الغربية في أمريكا وأوروبا إرسال المواد التعليمية والخطة الدراسية والكتب والفيديوهات عبر البريد الإلكتروني.' },
   { s: 0.28, c: 0xd4ad55, tag: 'الامتحان حضورياً', title: 'الامتحان الرئيس حضورياً', body: 'ظل الامتحان النهائي الرئيس يشترط حضور الطالب إلى الجامعة لتقديمه.' },
@@ -13,135 +12,31 @@ const STEPS = [
   { s: 0.73, c: 0xe0453c, tag: 'محاضرة مباشرة', title: 'المحاضرة المباشرة', body: 'أصبح بإمكان الطالب أن يشاهد محاضرته مباشرة ويطرح الأسئلة التي يريدها في الوقت نفسه.' },
   { s: 0.95, c: 0x3a86d6, tag: 'وسائل متعددة', title: 'وسائل تقنية متعددة', body: 'تُستخدم وسائل تكنولوجية متعددة وأكثر شيوعاً؛ والتعلم عن بعد لا يقتصر على الإنترنت.' },
 ];
-const RG = 0.23;
-const surf = (s, r, out) => {
-  const lat = THREE.MathUtils.lerp(-0.55, 0.85, s), lon = THREE.MathUtils.lerp(-2.2, 2.4, s);
-  return out.set(Math.cos(lat) * Math.sin(lon), Math.sin(lat), Math.cos(lat) * Math.cos(lon)).multiplyScalar(r);
-};
-
-function beaconModel(i) {
-  const g = new THREE.Group(), st = STEPS[i];
-  if (i === 0) {
-    const e = new THREE.Mesh(new RoundedBoxGeometry(0.07, 0.044, 0.008, 2, 0.002), mat(0xf4efe3)); e.position.y = 0.04; g.add(e);
-    const fl = new THREE.Mesh(new THREE.ConeGeometry(0.0375, 0.026, 3), mat(st.c)); fl.rotation.set(Math.PI / 2, 0, Math.PI); fl.scale.set(1, 0.14, 1); fl.rotation.x = Math.PI / 2; fl.position.set(0, 0.052, 0.0055); fl.rotation.z = Math.PI; fl.scale.set(1, 1, 0.14); g.add(fl);
-  } else if (i === 1) {
-    const b = new THREE.Mesh(new RoundedBoxGeometry(0.07, 0.03, 0.04, 2, 0.003), mat(0xf4efe3)); b.position.y = 0.015; g.add(b);
-    [-0.024, -0.008, 0.008, 0.024].forEach((x) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.026, 8), mat(0xfff7e6)); c.position.set(x, 0.043, 0.014); g.add(c); });
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(0.044, 0.02, 4), mat(st.c, { metalness: 0.4 })); roof.rotation.y = Math.PI / 4; roof.scale.z = 0.62; roof.position.y = 0.066; g.add(roof);
-  } else if (i === 2) {
-    const m = glossy(st.c, { emissive: st.c, emissiveIntensity: 0.25 });
-    const a = new THREE.Mesh(new RoundedBoxGeometry(0.05, 0.034, 0.01, 3, 0.012), m); a.position.set(-0.012, 0.05, 0); g.add(a);
-    const b = new THREE.Mesh(new RoundedBoxGeometry(0.046, 0.03, 0.01, 3, 0.011), glossy(0xf4efe3)); b.position.set(0.016, 0.034, 0.012); g.add(b);
-    [-0.014, -0.004, 0.006].forEach((x) => { const d = new THREE.Mesh(new THREE.SphereGeometry(0.0034, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff })); d.position.set(x, 0.05, 0.0055); g.add(d); });
-  } else if (i === 3) {
-    const s = new THREE.Mesh(new RoundedBoxGeometry(0.072, 0.048, 0.008, 3, 0.004), mat(0x26303c)); s.position.y = 0.04; g.add(s);
-    const sc = new THREE.Mesh(new THREE.PlaneGeometry(0.064, 0.04), new THREE.MeshBasicMaterial({ color: 0xcfe9f5, toneMapped: false })); sc.position.set(0, 0.04, 0.0045); g.add(sc);
-    const p = new THREE.Mesh(new THREE.CircleGeometry(0.012, 20), new THREE.MeshBasicMaterial({ color: 0x3a86d6, toneMapped: false })); p.position.set(0, 0.043, 0.005); g.add(p);
-    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0055, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff3b30, toneMapped: false })); dot.position.set(-0.026, 0.056, 0.006); g.add(dot); g.userData.live = dot;
-  } else {
-    const t = new THREE.Mesh(new RoundedBoxGeometry(0.05, 0.036, 0.005, 2, 0.003), mat(0x26303c)); t.position.set(-0.014, 0.034, 0); g.add(t);
-    const ts = new THREE.Mesh(new THREE.PlaneGeometry(0.044, 0.03), new THREE.MeshBasicMaterial({ color: 0xa9d8ff, toneMapped: false })); ts.position.set(-0.014, 0.034, 0.003); g.add(ts);
-    const ph = new THREE.Mesh(new RoundedBoxGeometry(0.02, 0.036, 0.005, 2, 0.003), mat(0xf4f4f6)); ph.position.set(0.026, 0.03, 0.012); g.add(ph);
-    const ps = new THREE.Mesh(new THREE.PlaneGeometry(0.016, 0.03), new THREE.MeshBasicMaterial({ color: 0xffb36b, toneMapped: false })); ps.position.set(0.026, 0.03, 0.0153); g.add(ps);
-  }
-  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  return g;
-}
+const NAME = ['سبعينيات\nالقرن الماضي', 'الامتحان\nحضورياً', 'مواقع\nالتواصل', 'محاضرة\nمباشرة', 'وسائل\nمتعددة'], X = [0.232, 0.124, 0, -0.124, -0.232], Z = [0.026, 0.128, 0.162, 0.128, 0.026], AT = [0.17, 0.335, 0.5, 0.665, 0.83], GZ = -0.092, N5 = ['', '١', '٢', '٣', '٤', '٥'];
+const LAND = ['............######........#....###......', '.###########..####...###################', '.####.#####....#....####################', '.....########......#.#################.#', '......########......################.#..', '......#######......##.####.#########.#..', '.......######.....####.###.########.....', '........###.#....##########.##.####.....', '.........##......#######.#..#..#.##.....', '...........##.....#######...#...#.#.....', '...........#####....####.......####.#...', '...........#####....####........#..##...', '............####....###.#........####...', '............###.....###.........######..', '............##.......#..........##.##...', '............#......................#..#.', '............#...........................'];
 
 export default function build(ctx) {
-  const g = new THREE.Group(); g.position.copy(P(meta.center[0], meta.center[1])); ctx.stage.add(g);
-  const rise = rising(), hal = halos();
-  const sh = blob(0.32, 0.34); g.add(sh);
-  const mo = motes(g, 22, { r: 0.42, h: 0.6, color: 0xcfe6ff });
+  const S = scene(ctx, meta), g = S.g, T = timers(S), zone = zones(g), gold = brass();
+  lay(S, sunlight(1.05, 0.95, { turn: 0.4, tile: 0.9, k: 0.8 }), { delay: 0.2 }); lay(S, contact(0.86, 0.76, 0.62), { delay: 0.1 }); const tab = round(0.312, 0x2f7fd0, { sz: 0.88, z: 0.014 }), sea = mesh(new THREE.CircleGeometry(0.281, 90).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ roughness: 0.6, map: picture(1100, 1100, (c, w) => { const q = c.createRadialGradient(w / 2, w * 0.40, 30, w / 2, w / 2, w * 0.55); q.addColorStop(0, '#4ea3ea'); q.addColorStop(1, '#1d5fae'); c.fillStyle = q; c.fillRect(0, 0, w, w); c.strokeStyle = 'rgba(255,255,255,.14)'; c.lineWidth = 3; for (let i = 1; i < 6; i++) { c.beginPath(); c.arc(w / 2, w / 2, i * 100, 0, TAU); c.stroke(); } LAND.forEach((r, j) => [...r].forEach((k, i) => { if (k !== '#') return; const x = 70 + (i + (j % 2) * 0.5) * 24, y = 330 + j * 27; c.fillStyle = (i * 7 + j * 3) % 11 ? 'rgba(214,238,255,.80)' : '#ffd27a'; c.beginPath(); c.arc(x, y, 8.6, 0, TAU); c.fill(); })); }) }), 0, 0.0238, 0); sea.receiveShadow = true; tab.add(sea); S.part(tab, 0, { dur: 0.8, rise: 0.04 });
 
-  // ---- stand
-  const stand = new THREE.Group(); g.add(stand);
-  const col = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.03, 0.14, 18), goldMat()); col.position.y = 0.07; stand.add(col);
-  const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 0.026, 36), glossy(0x5b4636, { clearcoat: 0.4 })); foot.position.y = 0.013; stand.add(foot);
-  const footR = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.006, 8, 40), goldMat()); footR.rotation.x = Math.PI / 2; footR.position.y = 0.026; stand.add(footR);
-  shadowed(stand); rise.add(stand, 0.2, 0.15);
+  // ---------------- the globe and the road
+  const earth = new THREE.Group(), hal = glow(0x9fd6ff, 0.40, 0); earth.position.set(0, TOP, GZ); hal.position.set(0, 0.13, -0.05); hal.renderOrder = 1; S.part(earth, 0.35, { rise: 0.07 }); earth.add(hal);
+  const road = new THREE.CatmullRomCurve3([V(0.070, 0, GZ - 0.070), V(0.170, 0, GZ - 0.030), V(0.226, 0, -0.050), V(X[0], 0, Z[0]), V(0.196, 0, 0.088), V(X[1], 0, Z[1]), V(0.064, 0, 0.156), V(X[2], 0, Z[2]), V(-0.064, 0, 0.156), V(X[3], 0, Z[3]), V(-0.196, 0, 0.088), V(X[4], 0, Z[4]), V(-0.226, 0, -0.050), V(-0.170, 0, GZ - 0.030), V(-0.070, 0, GZ - 0.070)].map((p) => p.setY(TOP + 0.0012))), way = lane(road, 0xffd27a, { seg: 160 }); g.add(way);
+  for (let i = 0, best = X.map(() => 9); i <= 400; i++) { const p = road.getPointAt(i / 400); X.forEach((x, j) => { const d = Math.hypot(p.x - x, p.z - Z[j]); if (d < best[j]) { best[j] = d; AT[j] = i / 400; } }); }
 
-  const GY = 0.14 + RG - 0.02;
-  const cradle = new THREE.Group(); cradle.position.y = GY; g.add(cradle);
-  const tilt = new THREE.Group(); tilt.rotation.z = 0.4; cradle.add(tilt);
-  const spin = new THREE.Group(); tilt.add(spin);
-  const earth = new THREE.Mesh(new THREE.SphereGeometry(RG, 48, 32), new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0.05, map: canvasTex(512, 256, (c, w, h) => {
-    const grd = c.createLinearGradient(0, 0, 0, h); grd.addColorStop(0, '#3b8bd6'); grd.addColorStop(1, '#2a6db8'); c.fillStyle = grd; c.fillRect(0, 0, w, h);
-    c.fillStyle = 'rgba(255,255,255,.18)'; for (let x = 0; x < w; x += 32) c.fillRect(x, 0, 1.5, h); for (let y = 0; y < h; y += 32) c.fillRect(0, y, w, 1.5);
-    c.fillStyle = '#8fd0f4';
-    [[110, 90, 60, 36, 0.3], [150, 90, 30, 20, -0.4], [180, 170, 24, 46, 0.3], [270, 80, 30, 18, 0.1], [295, 150, 34, 50, 0.1], [370, 90, 70, 34, 0.1], [410, 70, 40, 24, 0.2], [440, 175, 28, 18, 0], [60, 200, 50, 12, 0]].forEach(([x, y, a, b, r]) => { c.beginPath(); c.ellipse(x, y, a, b, r, 0, TAU); c.fill(); });
-  }) })); spin.add(earth);
-  // gold armillary rings (fixed to the cradle, not spinning)
-  const rings = new THREE.Group(); cradle.add(rings);
-  [[0, 0, 0], [Math.PI / 2, 0, 0], [0, 0, Math.PI / 2]].forEach(([rx, ry, rz], i) => { const r = new THREE.Mesh(new THREE.TorusGeometry(RG + 0.02, 0.0028, 8, 72), goldMat()); r.rotation.set(rx, ry, rz); rings.add(r); });
-  const eq = new THREE.Mesh(new THREE.TorusGeometry(RG + 0.003, 0.002, 6, 72), new THREE.MeshBasicMaterial({ color: 0xfff0c0, transparent: true, opacity: 0.55 })); eq.rotation.x = Math.PI / 2; spin.add(eq);
-  shadowed(cradle); rise.add(cradle, 0.5, 0.25);
+  // ---------------- the five ages
+  const st = stations(S, g, STEPS.map((s, i) => ({ x: X[i], z: Z[i], c: s.c, n: NAME[i], r: 0.045, tw: 0.122 })), { t0: 0.6, size: 80 }); const live = mesh(new THREE.SphereGeometry(0.0046, 18, 12), new THREE.MeshBasicMaterial({ color: 0xff3b30, toneMapped: false }), 0.024, 0.064, -0.012); let ball = null;
+  props('abc').then((M) => { const P = (n, k, c = {}) => prop(M, n, c, { k }), H = st.map((s) => s.h), G = P('globe', 2.15); earth.add(G); ball = G; const m = P('mail', 0.72); m.rotation.x = -0.18; H[0].add(m); H[1].add(P('campus', 0.70)); const ph = P('phone', 0.62, { 3: 0x1b1e2a }); ph.rotation.set(-0.18, 0.2, 0); ph.position.set(-0.014, 0, -0.004); H[2].add(ph); const la = P('laptop', 0.74); H[3].add(la, live); const a = P('laptop', 0.46), b = P('phone', 0.46, { 3: 0x1b1e2a }), c = P('phones', 0.42); a.position.set(-0.014, 0, -0.010); a.rotation.y = 0.25; b.position.set(0.022, 0, -0.006); b.rotation.set(-0.15, -0.3, 0); c.position.set(0.004, 0, 0.022); H[4].add(a, b, c); }); const bb = bubble(0x35b5a8, 0.040, 0.025), bc = bubble(0xfff4e2, 0.032, 0.020, { flip: -1, dots: 0x35b5a8 }); bb.position.set(0.012, 0.030, 0.004); bc.position.set(0.018, 0.004, 0.014); st[2].h.add(bb, bc);
 
-  // ---- spiral path of time
-  const tmp = new THREE.Vector3();
-  const pts = Array.from({ length: 40 }, (_, i) => surf(i / 39, RG + 0.006, new THREE.Vector3()));
-  const curve = new THREE.CatmullRomCurve3(pts);
-  const path = beam(curve, { radius: 0.0055, color: 0xffd27a, segs: 140, speed: 0.3 }); spin.add(path);
-  const pkt = glow(0xfff3c4, 0.13, 0); pkt.renderOrder = 8; spin.add(pkt);
-  const pktCore = glow(0xffffff, 0.05, 0); pktCore.renderOrder = 9; spin.add(pktCore);
+  // ---------------- the dart, its trail, and the choice
+  const fly = dart(0xffffff, 0xf0902a), dg = glow(0xfff0c0, 0.10, 0), tail = Array.from({ length: 14 }, (_, i) => { const s = glow(0xffe2a0, 0.030 - i * 0.0016, 0); s.renderOrder = 7; g.add(s); return s; }), hist = []; fly.scale.setScalar(1.25); dg.renderOrder = 6; g.add(fly, dg); let p = 0, to = 0, n = 0, over = false, last = -1; const A = V(), B = V(), at = (u, o) => { road.getPointAt(clamp01(u), o); o.y = TOP + 0.108 + 0.050 * smooth(clamp01((u - AT[4] + 0.05) / 0.05)) + 0.022 * Math.cos((u - 0.5) * 12); return o; }; ctx.ui.hud('رحلة عبر الزمن حول الأرض'); T.at(4.9, () => { if (!n) ctx.ui.hud('المس محطة لتقف عندها'); });
+  st.forEach((s, i) => ctx.tap(zone(0.120, 0.100, 0.115, V(X[i], TOP + 0.042, Z[i] + 0.022)), () => { if (S.now < 4.9) return; const d = STEPS[i]; to = AT[i]; s.hop = 1; ctx.sfx.pop?.(); S.burst(V(X[i], TOP + 0.075, Z[i]), d.c, 18, 0.34, 0.024); if (!s.found) { s.found = true; s.on = true; n++; } ctx.ui.card({ tag: `المحطة ${N5[i + 1]} من ٥`, title: d.title, body: d.body, color: d.c }); ctx.ui.hud(n < 5 ? `اكتشفت ${N5[n]} من ٥ محطات` : 'من البريد إلى كل الوسائل'); if (n === 5 && !over) { over = true; T.at(1.4, () => { S.burst(V(0, TOP + 0.20, GZ), 0xffd27a, 56, 0.65, 0.034); ctx.sfx.good?.(); ctx.ui.done(); }); } }));
+  ctx.tap(zone(0.150, 0.200, 0.10, V(0, TOP + 0.110, GZ)), () => { if (S.now > 1.5) ctx.ui.card({ tag: 'التعلم عن بعد', title: 'ليس بالإنترنت وحدها', body: 'التعلم عن بعد عملية تعليمية لا تقتصر على التعلم من خلال شبكة الإنترنت.', color: 0x3a86d6 }); });
 
-  // ---- beacons
-  const beacons = STEPS.map((st, i) => {
-    const up = surf(st.s, 1, new THREE.Vector3()).normalize();
-    const grp = new THREE.Group(); grp.position.copy(up).multiplyScalar(RG - 0.002); grp.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), up); grp.userData.s = 1; spin.add(grp);
-    const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.0022, 0.0022, 0.03, 6), goldMat()); pin.position.y = 0.015; grp.add(pin);
-    const mdl = beaconModel(i); mdl.position.y = 0.006; grp.add(mdl);
-    const hl = hal.add(grp, st.c, 0.16, [0, 0.05, 0], 9999);
-    const o = { st, grp, mdl, hl, up, lit: 0, found: false, ph: i * 1.3 };
-    ctx.tap(grp, () => pick(o, i));
-    return o;
+  S.loop((t, dt, e) => {
+    T.run(t); st.tick(t, dt, e); hal.material.opacity = (0.16 + 0.05 * n) * e; if (ball) ball.rotation.y = 0.35 * Math.sin(t * 0.5); live.visible = Math.sin(t * 5) > -0.4; bb.rotation.z = 0.06 * Math.sin(t * 2.2); bc.position.y = 0.004 + 0.003 * Math.max(0, Math.sin(t * 2.2 + 1));
+    if (t < 4.8) { p = to = AT[4] * smooth(clamp01((t - 1.3) / 3.3)); st.forEach((s, i) => { if (last < i && p >= AT[i] - 0.004) { last = i; s.hop = 1; } }); } else p = THREE.MathUtils.damp(p, to, 2.4, dt);
+    way.userData.set((t < 4.8 ? p / AT[4] : 1) * e, t); at(p, A); A.y += Math.sin(t * 2.2) * 0.004; at(p + 0.012, B); const mv = A.distanceTo(fly.position); fly.position.copy(A); const dir = to < p - 0.002 ? -1 : 1, yaw = Math.atan2((B.x - A.x) * dir, (B.z - A.z) * dir); let q = (yaw - fly.rotation.y + Math.PI * 3) % TAU - Math.PI; fly.rotation.order = 'YXZ'; fly.rotation.y += q * Math.min(1, dt * 6); fly.rotation.z = THREE.MathUtils.clamp(-q * 0.8, -0.6, 0.6) + 0.10 * Math.sin(t * 1.7); fly.rotation.x = -0.10; const k = clamp01((t - 1.0) / 0.4) * e; fly.scale.setScalar(Math.max(0.0001, 1.25 * k)); dg.position.copy(A); dg.material.opacity = 0.35 * k; hist.unshift(A.clone()); if (hist.length > 44) hist.pop(); tail.forEach((s, i) => { const h = hist[Math.min(hist.length - 1, (i + 1) * 3)]; s.position.copy(h); s.material.opacity = h.distanceTo(A) > 0.012 ? Math.max(0, 0.6 - i * 0.042) * k : 0; });
   });
-  const tag = liveTag(0.25, 0xd4ad55, { size: 58 }); tag.set(STEPS[0].tag); g.add(tag.sp); tag.apply(0);
-  let tagK = 0, tagT = 0, now = 0, p = 0, pTarget = 0, journey = true, foundN = 0, focus = -1, autoSpin = 0, finished = false;
-  const wp = new THREE.Vector3(), tagPos = new THREE.Vector3(), cur = new THREE.Vector3();
-  ctx.ui.hud('رحلة عبر الزمن حول الأرض');
-
-  function pick(o, i) {
-    if (journey && now < 5.6) return;
-    focus = i; pTarget = o.st.s; ctx.sfx.pop?.(); ctx.fx.burst(g.position.clone().add(new THREE.Vector3(0, GY + 0.12, 0.1)), o.st.c, 14, 0.25, 0.028);
-    if (!o.found) { o.found = true; foundN++; }
-    tag.set(o.st.tag, o.st.c); tagK = 0; tagT = 1;
-    ctx.ui.card({ tag: `المحطة ${['', '١', '٢', '٣', '٤', '٥'][i + 1]} من ٥`, title: o.st.title, body: o.st.body, color: o.st.c });
-    ctx.ui.hud(foundN < 5 ? `اكتشفت ${['', '١', '٢', '٣', '٤'][foundN]} من ٥ محطات` : 'من البريد إلى كل الوسائل');
-    if (foundN === 5 && !finished) { finished = true; setTimeout(() => { ctx.fx.burst(g.position.clone().add(new THREE.Vector3(0, GY + 0.1, 0)), 0xffd27a, 50, 0.55, 0.04); ctx.sfx.good?.(); ctx.ui.done(); }, 900); }
-  }
-  ctx.tap(earth, () => ctx.ui.card({ tag: 'التعلم عن بعد', title: 'ليس بالإنترنت وحدها', body: 'التعلم عن بعد عملية تعليمية لا تقتصر على التعلم من خلال شبكة الإنترنت.', color: 0x3a86d6 }));
-
-  return {
-    update(t, dt, e) {
-      now = t; rise.update(t, e); hal.update(t, e); mo.update(t, dt, e);
-      path.userData.update(dt);
-      if (journey) { const jp = clamp01((t - 0.7) / 4.6); p = jp; pTarget = jp; if (t > 5.4) { journey = false; p = 1; pTarget = 1; ctx.ui.hud('المس محطة لتقف عندها'); } }
-      else p = THREE.MathUtils.damp(p, pTarget, 2.2, dt);
-      path.userData.grow(Math.max(p, 0.001) * stag(t, 0.5, 0.5)); path.visible = p > 0.01;
-      cur.copy(curve.getPointAt(clamp01(p)));
-      pkt.position.copy(cur); pktCore.position.copy(cur);
-      const pk = stag(t, 0.6, 0.5) * e; pkt.material.opacity = pk * (0.8 + 0.2 * Math.sin(t * 8)); pktCore.material.opacity = pk;
-      if (focus >= 0) { // turn the globe so the chosen beacon faces the viewer
-        const b = beacons[focus]; const target = -Math.atan2(b.up.x, b.up.z) - 0.0; let d = ((target - spin.rotation.y) % TAU + 3 * Math.PI) % TAU - Math.PI;
-        spin.rotation.y += d * Math.min(1, dt * 2.6);
-      } else spin.rotation.y += dt * 0.18 * stag(t, 0.4, 1);
-      beacons.forEach((b, i) => {
-        const reached = p + 0.002 >= b.st.s; b.lit = THREE.MathUtils.damp(b.lit, reached ? 1 : 0, 5, dt);
-        const k = stag(t, 0.5 + i * 0.3, 0.7, easeBack) * e;
-        b.grp.scale.setScalar(Math.max(0.0001, k * 1.9 * (1 + (focus === i ? 0.25 : 0) + 0.04 * Math.sin(t * 2 + b.ph))));
-        b.mdl.traverse((o) => { if (o.isMesh && o.material.emissive) o.material.emissiveIntensity = 0.15 + b.lit * 0.5; });
-        b.hl.on = b.lit * (focus === i ? 1 : 0.7);
-        if (b.mdl.userData.live) b.mdl.userData.live.visible = Math.sin(t * 5) > -0.3;
-      });
-      tagK = THREE.MathUtils.damp(tagK, tagT, 6, dt);
-      if (focus >= 0) { beacons[focus].grp.getWorldPosition(wp); g.worldToLocal(wp); tagPos.copy(wp); tagPos.y += 0.16; }
-      else if (journey && p > 0) { // during the journey the tag follows the packet and names each era
-        let k = 0; beacons.forEach((b, i) => { if (p >= b.st.s - 0.02) k = i; });
-        if (tag.text !== STEPS[k].tag) tag.set(STEPS[k].tag, STEPS[k].c); tagT = 1; beacons[k].grp.getWorldPosition(wp); g.worldToLocal(wp); tagPos.copy(wp); tagPos.y += 0.16;
-      }
-      if (!journey && focus < 0) tagT = 0;
-      tag.sp.position.copy(tagPos); tag.apply(easeBack(tagK) * e);
-    },
-  };
+  return { update: S.update };
 }

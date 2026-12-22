@@ -1,116 +1,45 @@
-import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow, lightTube } from '../../kit.js?v=47';
-import { Rig, V, TAU } from '../lib/b5-kit.js?v=47';
-import { lightPool } from '../../v2/common.js?v=47';
+// p309: the printed survey under a tablet. The paper is real, the tablet looks at it, and what it sees grows out of the paper:
+// a pie of four enamel wedges and a card of four faces.
+import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, box, words, setSpr, picture, font, spring, TAU } from '../lib/atelier.js?v=47';
+import { slab, zones, timers, lit, on, TOP } from '../lib/table.js?v=47';
 
-export const meta = { free: true, center: [0.5, 0.5], typeLabel: 'نوافذ منبثقة' };
+export const meta = { free: true, center: [0.5, 0.48], typeLabel: 'نوافذ منبثقة' };
 
 const SL = [ // pie slices
   { f: 0.38, c: 0x58b947, t: 'ممتاز' }, { f: 0.28, c: 0xc9dc3a, t: 'جيد' }, { f: 0.19, c: 0xf08a2c, t: 'متوسط' }, { f: 0.15, c: 0xe2453b, t: 'ضعيف' },
-];
-const hex = (c) => '#' + c.toString(16).padStart(6, '0');
-
-function woodTex() {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 384; const g = c.getContext('2d');
-  for (let i = 0; i < 8; i++) { g.fillStyle = ['#7a5638', '#6e4d32', '#82603f', '#744f34'][i % 4]; g.fillRect(0, i * 48, 512, 48); g.strokeStyle = 'rgba(255,220,170,.12)'; for (let k = 0; k < 7; k++) { g.beginPath(); g.moveTo(0, i * 48 + 6 + k * 6); g.bezierCurveTo(170, i * 48 + k * 6 - 4, 340, i * 48 + k * 6 + 10, 512, i * 48 + 6 + k * 6); g.stroke(); } g.fillStyle = 'rgba(30,18,8,.45)'; g.fillRect(0, i * 48, 512, 2); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-function paperTex() {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 400; const g = c.getContext('2d');
-  g.fillStyle = '#fbf9f3'; g.fillRect(0, 0, 512, 400);
-  g.fillStyle = '#2b2620'; g.font = '700 46px Cairo, Tahoma, sans-serif'; g.textAlign = 'left'; g.fillText('Survey', 40, 70);
-  ['Excellent', 'Good', 'Average', 'Poor'].forEach((s, i) => { g.strokeStyle = '#2b2620'; g.lineWidth = 3; g.strokeRect(40, 100 + i * 42, 22, 22); g.font = '500 28px Cairo, Tahoma, sans-serif'; g.fillText(s, 82, 120 + i * 42); });
-  let a = -Math.PI / 2; const cx = 370, cy = 265, r = 120;
-  SL.forEach((s) => { g.fillStyle = hex(s.c); g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, r, a, a + s.f * TAU); g.closePath(); g.fill(); a += s.f * TAU; });
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
-}
-function cardTex() {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 330; const g = c.getContext('2d');
-  g.fillStyle = 'rgba(255,255,255,0.92)'; g.beginPath(); g.roundRect(4, 4, 248, 322, 34); g.fill(); g.strokeStyle = '#8b6fd0'; g.lineWidth = 6; g.stroke();
-  g.fillStyle = '#2b2620'; g.font = '700 40px Cairo, Tahoma, sans-serif'; g.textAlign = 'center'; g.fillText('Survey', 128, 56);
-  SL.forEach((s, i) => { const y = 112 + i * 52; g.fillStyle = '#7b5fc7'; g.beginPath(); g.roundRect(26, y - 20, 44, 44, 22); g.fill(); g.fillStyle = hex(s.c); g.beginPath(); g.arc(48, y + 2, 14, 0, TAU); g.fill(); g.fillStyle = '#d9d4ca'; g.beginPath(); g.roundRect(88, y - 6, 136 - i * 16, 16, 8); g.fill(); });
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
-}
+], EN = ['Excellent', 'Good', 'Average', 'Poor'], hex = (n) => '#' + n.toString(16).padStart(6, '0'), PX = -0.098, PZ = 0.052, PR = 0.078, TZ = -0.128, TY = 0.166, TW = 0.300, TH = 0.196, LILAC = 0x8b6fd0;
+let a0 = -Math.PI / 2; const ARC = SL.map((s) => { const a = a0, b = a0 + s.f * TAU; a0 = b; return [a, b]; });
+const face = (c, x, y, r, col, m) => { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.lineWidth = r * 0.10; c.strokeStyle = 'rgba(0,0,0,.22)'; c.stroke(); c.fillStyle = '#26202c'; [-1, 1].forEach((k) => { c.beginPath(); c.ellipse(x + k * r * 0.34, y - r * 0.20, r * 0.10, r * 0.16, 0, 0, TAU); c.fill(); }); c.strokeStyle = '#26202c'; c.lineWidth = r * 0.13; c.lineCap = 'round'; c.beginPath(); if (m > 0.1) c.arc(x, y + r * (0.36 - 0.36 * m), r * 0.50, 0.5, Math.PI - 0.5); else if (m > -0.1) { c.moveTo(x - r * 0.36, y + r * 0.36); c.lineTo(x + r * 0.36, y + r * 0.36); } else c.arc(x, y + r * 0.74, r * 0.46, Math.PI + 0.6, TAU - 0.6); c.stroke(); };
+const pie2 = (c, x, y, r) => SL.forEach((s, i) => { c.fillStyle = hex(s.c); c.beginPath(); c.moveTo(x, y); c.arc(x, y, r, ARC[i][0], ARC[i][1]); c.closePath(); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = r * 0.03; c.stroke(); });
+const sheetDraw = (c, w, h) => { c.fillStyle = '#fffefa'; c.fillRect(0, 0, w, h); c.direction = 'ltr'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = '#2a2a33'; c.font = font(h * 0.135, 800); c.fillText('Survey', w * 0.565, h * 0.15); c.strokeStyle = '#d8d2c4'; c.lineWidth = 4; c.beginPath(); c.moveTo(w * 0.565, h * 0.25); c.lineTo(w * 0.95, h * 0.25); c.stroke(); EN.forEach((t, i) => { const y = h * (0.36 + i * 0.145); c.strokeStyle = '#6a6a78'; c.lineWidth = 6; c.strokeRect(w * 0.568, y - h * 0.042, h * 0.084, h * 0.084); if (!i) { c.strokeStyle = '#3a9a3a'; c.lineWidth = 12; c.beginPath(); c.moveTo(w * 0.572, y); c.lineTo(w * 0.587, y + h * 0.03); c.lineTo(w * 0.622, y - h * 0.055); c.stroke(); } c.fillStyle = '#44444f'; c.font = font(h * 0.098, 700); c.fillText(t, w * 0.645, y + 2); }); pie2(c, w * 0.272, h * 0.50, h * 0.385); };
 
 export default function build(ctx) {
-  const g = new THREE.Group(); g.position.copy(P(meta.center[0], meta.center[1])); g.scale.setScalar(1.06); ctx.stage.add(g);
-  const rig = new Rig(ctx);
-  const pool = lightPool(0x8b6fd0, 0.5, 0); pool.position.y = 0.002; pool.scale.set(1.3, 1.3, 1.0); g.add(pool); rig.fn((p) => { pool.material.opacity = 0.28 * p; }, 0.1, 1);
+  const S = scene(ctx, meta), g = S.g, T = timers(S), zone = zones(g), gold = brass();
+  lay(S, sunlight(1.05, 0.95, { turn: 0.4, tile: 0.9, k: 0.8 }), { delay: 0.2 }); lay(S, contact(0.86, 0.70, 0.62), { delay: 0.1 }); const desk = slab(0.630, 0.430, 0xd9b483, { z: 0.012 }), pl = box(0.602, 0.0036, 0.402, 0.0014, wood(0xc8935a, { scale: 3.0 })); pl.position.set(0, 0.0216, 0.012); desk.add(on(pl)); S.part(desk, 0, { dur: 0.8, rise: 0.04 });
 
-  // desk
-  const desk = new THREE.Mesh(new RoundedBoxGeometry(0.84, 0.04, 0.64, 4, 0.016), [mat(0x5d4029), mat(0x5d4029), new THREE.MeshStandardMaterial({ map: woodTex(), roughness: 0.5 }), mat(0x4a3220), mat(0x5d4029), mat(0x5d4029)]);
-  desk.position.y = 0.02; g.add(shadowed(desk)); rig.add(desk, 0.1, 0.9, 'pop');
-  // paper
-  const sheet = new THREE.Group(); sheet.position.set(-0.02, 0.043, 0.07); sheet.rotation.y = 0.12; g.add(sheet);
-  const paper = new THREE.Mesh(new RoundedBoxGeometry(0.6, 0.005, 0.48, 2, 0.002), [mat(0xfaf6ec), mat(0xfaf6ec), new THREE.MeshStandardMaterial({ map: paperTex(), roughness: 0.8 }), mat(0xfaf6ec), mat(0xfaf6ec), mat(0xfaf6ec)]);
-  paper.receiveShadow = true; sheet.add(paper); rig.add(sheet, 0.5, 0.8, 'pop');
-  // marker
-  const mk = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.1, 14), glossy(0xd8402f)); mk.rotation.z = Math.PI / 2; mk.rotation.y = 0.4; mk.position.set(0.3, 0.052, -0.02); g.add(shadowed(mk));
-  // scan line on paper
-  const scan = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.012), new THREE.MeshBasicMaterial({ color: 0x9a7be8, transparent: true, opacity: 0, toneMapped: false, depthWrite: false })); scan.rotation.x = -Math.PI / 2; scan.position.set(0, 0.0035, 0); sheet.add(scan);
+  // ---------------- the paper
+  const SW = 0.408, SH = 0.2040, sheet = new THREE.Group(), sm = new THREE.MeshStandardMaterial({ map: picture(1240, 620, sheetDraw), roughness: 0.85 }), sg = new THREE.PlaneGeometry(SW, SH, 24, 12).rotateX(-Math.PI / 2), sp = sg.attributes.position; for (let i = 0; i < sp.count; i++) { const x = sp.getX(i) / SW, z = sp.getZ(i) / SH; sp.setY(i, 0.016 * Math.pow(Math.max(0, x + z - 0.62), 1.6) + 0.0003); } sg.computeVertexNormals(); const pg = mesh(sg, sm, 0, 0, 0); pg.receiveShadow = pg.castShadow = true; sm.side = THREE.DoubleSide; sheet.add(pg); sheet.position.set(PX + SW * (0.5 - 0.272), TOP + 0.0026, PZ); S.part(sheet, 0.35, { rise: 0.03 }); const pen = new THREE.Group(), pb = mesh(new THREE.CylinderGeometry(0.0042, 0.0042, 0.0860, 24), enamel(0x26407a, { roughness: 0.25 })), pt = mesh(new THREE.ConeGeometry(0.0042, 0.0140, 24), gold, 0, -0.0500, 0), pc = mesh(new THREE.CylinderGeometry(0.0046, 0.0046, 0.0100, 24), gold, 0, 0.0440, 0); pen.add(on(pb), on(pt), on(pc)); pen.rotation.set(Math.PI / 2, 0, 0.62); pen.position.set(0.246, TOP + 0.0066, 0.060); S.part(pen, 0.5, { rise: 0.03 });
 
-  // 3D pie (sits on the printed pie)
-  const pie = new THREE.Group(); pie.position.set(0.08 * 1, 0.0, 0.0); sheet.add(pie);
-  const PCX = (370 - 256) / 512 * 0.6, PCZ = (265 - 200) / 400 * 0.48; pie.position.set(PCX, 0.0035, PCZ);
-  const PR = 120 / 512 * 0.6;
-  let a0 = 0; const wedges = SL.map((s, i) => {
-    const sh = new THREE.Shape(); sh.moveTo(0, 0); const n = 18; for (let k = 0; k <= n; k++) { const a = a0 + (s.f * TAU) * k / n; sh.lineTo(Math.sin(a) * PR, -Math.cos(a) * PR); } sh.lineTo(0, 0);
-    const geo = new THREE.ExtrudeGeometry(sh, { depth: 1, bevelEnabled: true, bevelSize: 0.003, bevelThickness: 0.003, bevelSegments: 2 });
-    const w = new THREE.Group(); const m = new THREE.Mesh(geo, glossy(s.c, { roughness: 0.15, transmission: 0.0, transparent: true, opacity: 0.93 })); m.rotation.x = Math.PI / 2; m.scale.z = -1; m.rotation.x = -Math.PI / 2; m.scale.set(1, 1, 0.001); w.add(shadowed(m));
-    const mid = a0 + s.f * TAU / 2; w.userData = { dir: V(Math.sin(mid), 0, -Math.cos(mid)), m, pop: -9, s }; pie.add(w); a0 += s.f * TAU; return w;
+  // ---------------- the tablet
+  let scan = 0; const live = (c, w, h) => { const q = c.createLinearGradient(0, 0, w, h); q.addColorStop(0, '#c89a66'); q.addColorStop(1, '#a87443'); c.fillStyle = q; c.fillRect(0, 0, w, h); c.save(); c.translate(w * 0.46, h * 0.50); c.scale(0.80, 0.80); c.shadowColor = 'rgba(0,0,0,.4)'; c.shadowBlur = 26; c.fillStyle = '#fff'; c.fillRect(-w * 0.5, -h * 0.385, w, h * 0.77); c.shadowBlur = 0; c.translate(-w * 0.5, -h * 0.385); sheetDraw(c, w, h * 0.77); c.restore(); if (scan) { c.fillStyle = 'rgba(110,80,220,.20)'; c.fillRect(0, 0, w, h); } c.strokeStyle = scan ? '#d8c8ff' : '#ffffff'; c.lineWidth = 12; c.lineCap = 'round'; const X = w * 0.245, Y = h * 0.50, R = h * 0.335; [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b]) => { c.beginPath(); c.moveTo(X + a * R, Y + b * (R - 50)); c.lineTo(X + a * R, Y + b * R); c.lineTo(X + a * (R - 50), Y + b * R); c.stroke(); }); c.fillStyle = '#ff4a4a'; c.beginPath(); c.arc(w - 44, 42, 13, 0, TAU); c.fill(); }, map = picture(900, 588, live), tab = new THREE.Group(), tl = new THREE.Group(), tm = lit(map, 0.66), tf = mesh(new THREE.PlaneGeometry(TW - 0.024, TH - 0.024), tm, 0, 0, 0.0056), bd = box(TW, TH, 0.0100, 0.0050, enamel(0x1a1c24, { roughness: 0.22 })), bk = box(TW + 0.003, TH + 0.003, 0.0050, 0.0024, gold), cam = mesh(new THREE.SphereGeometry(0.0022, 14, 10), enamel(0x57d8ff, { roughness: 0.1 }), 0, TH / 2 - 0.0060, 0.0052), tg = glow(0xa88cff, 0.50, 0); tg.position.z = -0.03; tg.renderOrder = 1; tl.add(on(bd), on(bk), tf, cam, tg); tl.position.y = TY; tl.rotation.x = -0.20; tab.position.set(-0.020, TOP, TZ); [-1, 1].forEach((k) => { const l = mesh(new THREE.CylinderGeometry(0.0034, 0.0046, 0.0820, 20), gold, k * 0.090, 0.0400, -0.004), f = mesh(new THREE.CylinderGeometry(0.0150, 0.0170, 0.0050, 36), gold, k * 0.090, 0.0025, -0.004); tab.add(on(l), on(f)); }); tab.add(tl); S.part(tab, 0.45, { rise: 0.07 });
+  const bm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false, uniforms: { uK: { value: 0 }, uT: { value: 0 } }, vertexShader: 'varying float vY; void main(){ vY = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying float vY; uniform float uK, uT; void main(){ float a = 0.26 * vY * (0.7 + 0.3 * sin(vY * 34.0 - uT * 5.0)); gl_FragColor = vec4(vec3(0.72, 0.60, 1.0) * a * uK, a * uK); }' }), CA = V(-0.020, TOP + TY + TH / 2 - 0.004, TZ + 0.022), beam = mesh(new THREE.CylinderGeometry(0.0030, PR * 0.96, 1, 48, 1, true).translate(0, -0.5, 0), bm); beam.position.copy(CA); { const d = V(PX, TOP, PZ).sub(CA); beam.scale.y = d.length(); beam.quaternion.setFromUnitVectors(V(0, -1, 0), d.normalize()); } beam.renderOrder = 5; g.add(beam);
+
+  // ---------------- what grows out of the paper
+  const HT = [0.052, 0.040, 0.029, 0.021], wd = SL.map((s, i) => { const [a, b] = ARC[i], q = new THREE.Shape(), r = PR - 0.003; q.moveTo(0, 0); q.absarc(0, 0, r, -a, -b, true); q.closePath(); const o = new THREE.Group(), geo = new THREE.ExtrudeGeometry(q, { depth: 1, bevelEnabled: false, curveSegments: 40 }).rotateX(-Math.PI / 2), m = new THREE.Mesh(geo, enamel(s.c, { roughness: 0.20 })), top = new THREE.Mesh(new THREE.ExtrudeGeometry(q, { depth: 0.0008, bevelEnabled: true, bevelSize: 0.0010, bevelThickness: 0.0010, bevelSegments: 3, curveSegments: 40 }).rotateX(-Math.PI / 2), enamel(new THREE.Color(s.c).lerp(new THREE.Color(0xffffff), 0.16), { roughness: 0.18 })), mid = (a + b) / 2; m.castShadow = top.castShadow = true; m.material.emissive.setHex(s.c); m.material.emissiveIntensity = 0.10; o.add(m, top); g.add(o); return { o, m, top, mid, h: HT[i], pop: 0, s }; });
+  const cw = 0.128, ch = 0.150, card = new THREE.Group(), cm = lit(picture(512, 600, (c, w, h) => { c.fillStyle = '#f4efff'; c.fillRect(0, 0, w, h); c.fillStyle = '#7a5cd0'; c.fillRect(0, 0, w, 112); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'ltr'; c.font = font(80, 800); c.fillText('Survey', w / 2, 60); c.direction = 'rtl'; SL.forEach((s, i) => { const y = 172 + i * 116; face(c, w - 78, y, 46, hex(s.c), [1, 0.6, 0, -1][i]); c.fillStyle = '#2b2440'; c.font = font(80, 800); c.textAlign = 'right'; c.fillText(s.t, w - 146, y + 4); }); }), 0.88), cb = box(cw + 0.008, ch + 0.008, 0.0060, 0.0028, enamel(LILAC, { roughness: 0.2 })), cf = mesh(new THREE.PlaneGeometry(cw, ch), cm, 0, 0, 0.0034), cgl = glow(0xb79aff, 0.30, 0); cgl.position.z = -0.02; cgl.renderOrder = 1; card.add(on(cb), cf, cgl); card.rotation.x = -0.30; g.add(card);
+  const tag = [['مخطط مجسّم', 0xf08a2c, 0.146, V(PX, TOP + 0.004, 0.186)], ['المشهد الحقيقي', 0x5a7a9a, 0.152, V(0.062, TOP + 0.004, 0.186)], ['طبقة رقمية', LILAC, 0.118, V(0.222, TOP + 0.004, 0.158)], ['الجهاز الوسيط', 0x2a2f45, 0.148, V(-0.020, TOP + TY + 0.128, TZ)]].map(([t, c, w, p]) => { const s = words(t, w, { border: c, size: 88, px: Math.round(w * 4143) }); s.position.copy(p); g.add(s); return { s, w }; });
+
+  const seen = new Set(), ar = spring(26, 5.2, 0); let want = 0, auto = true, fin = false, spin = 0; const see = (k) => { seen.add(k); if (seen.size >= 4 && !fin) { fin = true; T.at(2.2, () => { S.burst(V(PX, TOP + 0.09, PZ), 0xffd27a, 56, 0.6, 0.032); ctx.sfx.good?.(); ctx.ui.done(); }); } }, set = (k) => { want = k; ar.to = k; scan = k; map.userData.redraw?.(live); };
+  ctx.tap(zone(0.200, 0.020, 0.170, V(0.070, TOP + 0.010, 0.078)), () => { if (S.now < 2) return; auto = false; ctx.sfx.pop?.(); ctx.ui.card({ tag: 'المشهد الحقيقي', title: 'الواقع المطبوع', body: 'ورقة استبيان حقيقية عليها مخطط دائري؛ هذا هو المشهد الواقعي الذي تلتقطه الكاميرا وتتعرّف عليه.', color: 0xf08a2c }); see('p'); });
+  ctx.tap(zone(TW, TH, 0.03, V(-0.020, TOP + TY, TZ)), () => { if (S.now < 2) return; auto = false; ctx.sfx.whoosh?.(); set(want ? 0 : 1); ctx.ui.card({ tag: 'الجهاز الوسيط', title: 'نافذة الدمج', body: 'الشاشة هي النافذة التي يُدمج عليها الواقعي والرقمي. في طريقة العلامات تلتقط الكاميرا علامة وتميّزها لتعرض المعلومات المرتبطة بها.', color: LILAC }); see('l'); });
+  ctx.tap(zone(cw + 0.02, ch + 0.02, 0.05, V(0.214, TOP + 0.112, 0.020)), () => { if (S.now < 2) return; auto = false; if (!want) set(1); spin = 1; ctx.sfx.pop?.(); ctx.ui.card({ tag: 'طبقة رقمية', title: 'المعلومة المضافة', body: 'بطاقة التقييم الافتراضية تُعرض فوق المشهد الحقيقي نفسه؛ هكذا يضيف الواقع المعزز معلومات رقمية إلى الواقع بدل أن يستبدله.', color: 0x9a7be8 }); see('c'); });
+  wd.forEach((w, i) => ctx.tap(zone(0.066, 0.070, 0.066, V(PX + Math.cos(w.mid) * PR * 0.55, TOP + 0.036, PZ + Math.sin(w.mid) * PR * 0.55)), () => { if (S.now < 2) return; auto = false; if (!want) set(1); w.pop = 1; ctx.sfx.pop?.(); S.burst(V(PX + Math.cos(w.mid) * 0.045, TOP + 0.08, PZ + Math.sin(w.mid) * 0.045), w.s.c, 18, 0.34, 0.024); ctx.ui.card({ tag: 'مخطط مجسّم', title: 'المخطط يرتفع', body: 'المخطط الدائري يرتفع ثلاثي الأبعاد فوق الورقة، وهذا ما يفرّق الواقع المعزز عن الافتراضي الذي يحلّ محلّ المشهد كله.', color: w.s.c }); see('w'); }));
+
+  S.loop((t, dt, e) => {
+    T.run(t); if (auto && t > 1.9 && !want) set(1); const k = Math.max(0, ar.step(dt)), q = clamp01(k); tm.emissiveIntensity = 0.66 + 0.05 * Math.sin(t * 2.2); tl.rotation.x = -0.20 + 0.010 * Math.sin(t * 0.9); tg.material.opacity = (0.12 + 0.20 * q) * e; bm.uniforms.uK.value = q * e; bm.uniforms.uT.value = t;
+    wd.forEach((w, i) => { w.pop = Math.max(0, w.pop - dt * 0.8); const s = Math.sin(w.pop * Math.PI), kk = clamp01(k * 1.5 - i * 0.16), h = Math.max(0.0004, w.h * easeBack(kk) * (1 + 0.45 * s) + 0.0012 * Math.sin(t * 1.8 + i) * q), out = 0.0030 * q + 0.024 * s; w.o.visible = q > 0.01 && e > 0.02; w.m.scale.y = h; w.top.position.y = h; w.o.position.set(PX + Math.cos(w.mid) * out, TOP + 0.0034, PZ + Math.sin(w.mid) * out); w.o.scale.setScalar(Math.max(0.0001, e)); w.m.material.emissiveIntensity = 0.10 + 0.4 * s; });
+    spin = Math.max(0, spin - dt * 0.8); const c = easeBack(clamp01(k * 1.6 - 0.6)) * e; card.visible = c > 0.01; card.scale.setScalar(Math.max(0.0001, c)); card.position.set(0.214 - 0.09 * (1 - q), TOP + 0.112 + 0.004 * Math.sin(t * 1.5) - 0.06 * (1 - q), 0.020); card.rotation.y = -0.10 + 0.05 * Math.sin(t * 0.9) + smooth(1 - spin) * TAU * (spin > 0 ? 1 : 0); cgl.material.opacity = (0.26 + 0.05 * Math.sin(t * 2.4)) * q * e;
+    tag.forEach(({ s, w }, i) => { const v = easeBack(clamp01((t - 1.6 - i * 0.12) / 0.45)) * e * (i === 2 || i === 0 ? clamp01(k * 2 - 1) : 1); s.visible = v > 0.02; setSpr(s, w, Math.max(0.001, v)); });
   });
-  // pie base ring
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(PR * 1.05, 0.003, 8, 56), new THREE.MeshStandardMaterial({ color: 0x9a7be8, emissive: 0x9a7be8, emissiveIntensity: 0.9 })); ring.rotation.x = Math.PI / 2; pie.add(ring);
-
-  // floating card
-  const card = new THREE.Mesh(new THREE.PlaneGeometry(0.23, 0.296), new THREE.MeshBasicMaterial({ map: cardTex(), transparent: true, side: THREE.DoubleSide, toneMapped: false }));
-  card.position.set(0.12, 0.44, 0.0); g.add(card);
-  const cglow = glow(0x9a7be8, 0.4, 0); cglow.position.set(0.12, 0.44, 0.0); g.add(cglow);
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.0015, 0.0015, 0.3, 6), new THREE.MeshBasicMaterial({ color: 0x9a7be8, transparent: true, opacity: 0.6, toneMapped: false })); stem.position.set(0.12, 0.2, 0.0); g.add(stem);
-
-  // lens (tablet)
-  const lens = new THREE.Group(); g.add(lens);
-  const bzM = glossy(0x4b3f86, { roughness: 0.2 }); const LW = 0.6, LH = 0.42, BW = 0.04;
-  [[0, LH / 2 - BW / 2, LW, BW], [0, -LH / 2 + BW / 2, LW, BW], [-LW / 2 + BW / 2, 0, BW, LH - 2 * BW], [LW / 2 - BW / 2, 0, BW, LH - 2 * BW]].forEach(([x, y, w, h]) => { const b = new THREE.Mesh(new RoundedBoxGeometry(w, h, 0.03, 3, 0.014), bzM); b.position.set(x, y, 0); lens.add(shadowed(b)); });
-  const gl = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.34), new THREE.MeshPhysicalMaterial({ color: 0xb9a6ff, transparent: true, opacity: 0.2, roughness: 0.03, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false })); gl.position.z = 0.0125; lens.add(gl);
-  const lrim = new THREE.Mesh(new THREE.TorusGeometry(0.0, 0.0, 3, 3), goldMat());
-  const frameLine = new THREE.Mesh(new RoundedBoxGeometry(0.515, 0.355, 0.004, 3, 0.012), new THREE.MeshStandardMaterial({ color: 0x9a7be8, emissive: 0x9a7be8, emissiveIntensity: 0.8 })); frameLine.position.z = 0.0118; lens.add(frameLine);
-  // make frame line a ring: cut by inner glass above (opaque inner plane trick): draw glass above it slightly
-  const inner = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.34), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.0, depthWrite: false })); inner.position.z = 0.014; lens.add(inner);
-  frameLine.visible = false;
-  const lensGlow = glow(0x9a7be8, 0.7, 0); lens.add(lensGlow); lensGlow.position.z = 0.03;
-  rig.add(lens, 0.9, 0.9, 'pop');
-  const AWAY = { p: V(0.0, 0.2, -0.3), r: -0.2 }, ARP = { p: V(0.0, 0.3, 0.2), r: -0.8 };
-  let ar = 0, arTarget = 0, now = 0, seen = new Set(), doneF = false; const pieK = { v: 0 };
-  const see = (k) => { seen.add(k); if (seen.size >= 4 && !doneF) { doneF = true; setTimeout(() => ctx.ui.done(), 2400); } };
-
-  rig.touch(sheet, () => { ctx.sfx.pop?.(); ctx.ui.card({ tag: 'المشهد الحقيقي', title: 'الواقع المطبوع', body: 'ورقة استبيان حقيقية عليها مخطط دائري؛ هذا هو المشهد الواقعي الذي تلتقطه الكاميرا وتتعرّف عليه.', color: 0xf08a2c }); see('p'); }, { color: 0xf08a2c, size: 0.2, at: V(-0.15, 0.03, 0.1), show: 3 });
-  rig.touch(lens, (h) => { ctx.sfx.whoosh?.(); arTarget = arTarget ? 0 : 1; ctx.ui.card({ tag: 'الجهاز الوسيط', title: 'نافذة الدمج', body: 'الشاشة هي النافذة التي يُدمج عليها الواقعي والرقمي. في طريقة العلامات تلتقط الكاميرا علامة وتميّزها لتعرض المعلومات المرتبطة بها.', color: 0x8b6fd0 }); see('l'); }, { color: 0x9a7be8, size: 0.28, at: V(0, 0, 0.03), show: 3 });
-  rig.touch(card, () => { ctx.sfx.pop?.(); card.userData.spin = now; ctx.ui.card({ tag: 'طبقة رقمية', title: 'المعلومة المضافة', body: 'بطاقة التقييم الافتراضية تُعرض فوق المشهد الحقيقي نفسه؛ هكذا يضيف الواقع المعزز معلومات رقمية إلى الواقع بدل أن يستبدله.', color: 0x9a7be8 }); see('c'); }, { color: 0x9a7be8, size: 0.2, show: 3.4 });
-  wedges.forEach((w) => ctx.tap(w, () => { w.userData.pop = now; ctx.sfx.pop?.(); ctx.fx.burst(w.getWorldPosition(new THREE.Vector3()).add(V(0, 0.08, 0)), w.userData.s.c, 16, 0.3, 0.025); ctx.ui.card({ tag: 'مخطط مجسّم', title: 'المخطط يرتفع', body: 'المخطط الدائري يرتفع ثلاثي الأبعاد فوق الورقة، وهذا ما يفرّق الواقع المعزز عن الافتراضي الذي يحلّ محلّ المشهد كله.', color: w.userData.s.c }); see('w'); }));
-
-  return {
-    update(t, dt, e) {
-      now = t; rig.update(t, dt, e);
-      if (t > 3.2 && !update.started) { update.started = true; arTarget = 1; }
-      ar += (arTarget - ar) * Math.min(1, dt * 2.4); const k = ease(ar);
-      lens.position.lerpVectors(AWAY.p, ARP.p, k); lens.position.y += Math.sin(k * Math.PI) * 0.06; lens.rotation.x = AWAY.r + (ARP.r - AWAY.r) * k;
-      lensGlow.material.opacity = (0.12 + 0.1 * Math.sin(t * 2.4)) * (0.4 + k) * e;
-      const pk = clamp01((k - 0.45) / 0.55); pieK.v += (pk - pieK.v) * Math.min(1, dt * 4);
-      wedges.forEach((w, i) => {
-        const u = w.userData; const lift = clamp01(pieK.v * 1.4 - i * 0.12); const pp = clamp01(1 - (now - u.pop) / 1.0);
-        u.m.scale.z = Math.max(0.001, ease(lift) * 0.11 + Math.sin(pp * Math.PI) * 0.03);
-        const out = Math.sin(pp * Math.PI) * 0.035; w.position.set(u.dir.x * out, Math.sin(pp * Math.PI) * 0.015, u.dir.z * out);
-      });
-      ring.material.emissiveIntensity = 0.3 + 0.7 * (1 - pieK.v) * (0.6 + 0.4 * Math.sin(t * 3)); ring.visible = true;
-      const ck = clamp01((k - 0.6) / 0.4);
-      const cs = clamp01(1 - (now - (card.userData.spin ?? -9)) / 0.9);
-      card.visible = ck > 0.02; card.scale.setScalar(Math.max(ck, 0.001)); card.position.y = 0.44 + Math.sin(t * 1.8) * 0.01; card.rotation.y = Math.sin(t * 0.8) * 0.15 + cs * Math.PI * 2 * ease(1 - cs) * 0;
-      card.rotation.y += (1 - cs) * 0 + (cs > 0 ? (1 - cs) * Math.PI * 2 : 0);
-      cglow.position.y = card.position.y; cglow.material.opacity = 0.35 * ck; stem.scale.y = Math.max(ck, 0.001); stem.material.opacity = 0.6 * ck; stem.position.y = 0.2;
-      scan.material.opacity = (0.4 * Math.max(0, Math.sin(t * 1.1))) * (1 - k) * e; scan.position.z = Math.sin(t * 1.1) * 0.2;
-    },
-  };
-  function update() {}
+  return { update: S.update };
 }

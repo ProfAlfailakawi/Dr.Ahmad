@@ -1,5 +1,5 @@
 // Hand-built scenes for the pages (one file per page in ./pages), loaded only when that page is recognised.
-// ready.js is written by tools/gen-v3.mjs: the pages that exist and each page's `meta`.
+// ready.js is written by scripts/gen-living-pages.mjs: the pages that exist and each page's `meta`.
 import { READY, META } from './ready.js?v=47';
 export { READY, META };
 export const BUILDERS = new Map();

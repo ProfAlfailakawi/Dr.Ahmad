@@ -21,6 +21,11 @@ export function draw(c, k, color = '#fff') {
   else if (k === 'cube') { line([128, 44], [204, 86], [204, 172], [128, 214], [52, 172], [52, 86], [128, 44]); line([52, 86], [128, 128], [204, 86]); line([128, 128], [128, 214]); }
   else if (k === 'gear') { c.beginPath(); for (let i = 0; i < 32; i++) { const a = i / 32 * TAU, r = i % 4 < 2 ? 88 : 66; c[i ? 'lineTo' : 'moveTo'](128 + Math.cos(a) * r, 128 + Math.sin(a) * r); } c.closePath(); c.fill(); c.globalCompositeOperation = 'destination-out'; dot(128, 128, 30); c.globalCompositeOperation = 'source-over'; }
   else if (k === 'coin') { ring(128, 128, 78); text('$', 112, 132); }
+  else if (k === 'clock') { ring(128, 128, 82); line([128, 78], [128, 130], [164, 152]); dot(128, 128, 9); }
+  else if (k === 'lens') { c.lineWidth = 19; ring(112, 112, 62); c.lineWidth = 27; line([160, 160], [206, 206]); c.lineWidth = 11; c.beginPath(); c.arc(112, 112, 36, 3.3, 4.5); c.stroke(); }
+  else if (k === 'eye') { c.beginPath(); c.moveTo(34, 128); c.quadraticCurveTo(128, 34, 222, 128); c.quadraticCurveTo(128, 222, 34, 128); c.closePath(); c.stroke(); dot(128, 128, 32); }
+  else if (k === 'star') { c.beginPath(); for (let i = 0; i < 10; i++) { const q = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 40 : 92; c[i ? 'lineTo' : 'moveTo'](128 + Math.cos(q) * r, 134 + Math.sin(q) * r); } c.closePath(); c.fill(); c.stroke(); }
+  else if (k === 'user') { dot(128, 88, 40); c.beginPath(); c.moveTo(48, 208); c.bezierCurveTo(48, 128, 208, 128, 208, 208); c.closePath(); c.fill(); }
   else if (k === 'heart') { c.beginPath(); c.moveTo(128, 208); c.bezierCurveTo(28, 140, 38, 58, 92, 58); c.bezierCurveTo(114, 58, 128, 76, 128, 88); c.bezierCurveTo(128, 76, 142, 58, 164, 58); c.bezierCurveTo(218, 58, 228, 140, 128, 208); c.fill(); }
   else if (k === 'plug') { c.fillRect(88, 44, 20, 46); c.fillRect(148, 44, 20, 46); c.beginPath(); c.roundRect(68, 86, 120, 74, [10, 10, 40, 40]); c.fill(); c.lineWidth = 18; c.beginPath(); c.moveTo(128, 158); c.bezierCurveTo(128, 214, 186, 176, 200, 216); c.stroke(); }
   else if (k === 'plus') { c.fillRect(104, 52, 48, 152); c.fillRect(52, 104, 152, 48); }

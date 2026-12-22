@@ -1,10 +1,10 @@
-import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow } from '../../kit.js?v=49';
-import { inked } from '../../pencil.js?v=49';
-import { Rig, iconTexture, badge, V, TAU, css } from '../lib/a5-kit.js?v=49';
+// p282: the printed laptop whose screen is a bookshelf. Six books stand in the light of the screen; a touched one slides out, grows its
+// full thickness, turns its cover to the reader and tells one advantage of the electronic book.
+import { THREE, scene, V, brass, enamel, glow, easeBack, clamp01, smooth, spring, contact, lay, sunlight, mesh, lathe, box, picture, many, setSpr, TAU } from '../lib/atelier.js?v=49';
+import { hexagon, zones, timers, notebook, lit, on, para, TOP } from '../lib/table.js?v=49';
+import { draw as ink } from '../lib/icons.js?v=49';
 
-export const meta = { free: true, center: [0.65, 0.74], typeLabel: 'رفّ تفاعلي' };
+export const meta = { free: true, center: [0.62, 0.74], typeLabel: 'رفّ تفاعلي' };
 
 const BOOKS = [
   { k: 'clock', c: 0x2a6fd0, t: 'في أي وقت ومكان', n: 'يستخدمه الطالب متى شاء، فلا يعيقه زمان أو مكان.' },
@@ -15,102 +15,38 @@ const BOOKS = [
   { k: 'check', c: 0xe0452c, t: 'تقييم إلكتروني', n: 'يتم التقييم بالاتصال المباشر بين الطلاب والمادة، بحلقة أو رابط بموقع المؤلف.' },
 ];
 
-function screenTex() {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 340; const g = c.getContext('2d');
-  const gr = g.createRadialGradient(256, 340, 20, 256, 200, 380); gr.addColorStop(0, '#3d6fc4'); gr.addColorStop(0.5, '#1f3f7a'); gr.addColorStop(1, '#0f2147');
-  g.fillStyle = gr; g.fillRect(0, 0, 512, 340);
-  g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 2;
-  for (let i = 1; i < 12; i++) { g.beginPath(); g.moveTo(i * 43, 0); g.lineTo(i * 43, 340); g.stroke(); }
-  for (let j = 1; j < 8; j++) { g.beginPath(); g.moveTo(0, j * 43); g.lineTo(512, j * 43); g.stroke(); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
+const BW = 0.0370, BH = 0.1180, BD = 0.0860, hx = (c) => '#' + new THREE.Color(c).getHexString(), sign = (c, k, x, y, s, col) => { const o = document.createElement('canvas'); o.width = o.height = 256; ink(o.getContext('2d'), k, col); c.drawImage(o, x - s / 2, y - s / 2, s, s); };
 
-// The icon stands on the full colour of the cover, corner to corner.
-function coverTex(b) {
-  const t = iconTexture(b.k, { bg: css(b.c), size: 256, color: '#f7e7b5' }), c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.fillStyle = css(b.c); x.fillRect(0, 0, 256, 256); x.drawImage(t.image, 0, 0, 256, 256); t.image = c; return t;
-}
 export default function build(ctx) {
-  const g = new THREE.Group(); g.position.copy(P(meta.center[0], meta.center[1])); g.scale.setScalar(1.22); g.position.x -= 0.06; ctx.stage.add(g);
-  const rig = new Rig(ctx);
+  const S = scene(ctx, meta), g = S.g, T = timers(S), gold = brass(), pages = new THREE.MeshStandardMaterial({ color: 0xfbf3df, roughness: 0.85 });
+  lay(S, sunlight(1.05, 0.95, { turn: 0.4, tile: 0.9, k: 0.8 }), { delay: 0.2 }); lay(S, contact(0.86, 0.76, 0.62), { delay: 0.1 }); S.part(hexagon(0.318, 0x3f86d6, 0x173a72, { sz: 0.94, z: 0.014 }), 0, { dur: 0.8, rise: 0.04 });
 
-  // laptop ------------------------------------------------------------
-  const lap = new THREE.Group(); g.add(lap);
-  const base = inked(new RoundedBoxGeometry(0.46, 0.02, 0.3, 3, 0.008), { color: 0xdfe4ea }); base.position.y = 0.01; lap.add(base); rig.ink(base, 0.1, 1.1);
-  const keys = new THREE.InstancedMesh(new RoundedBoxGeometry(0.026, 0.008, 0.022, 1, 0.003), mat(0x4b5563, { roughness: 0.5 }), 60);
-  const dm = new THREE.Object3D(); let ki = 0;
-  for (let r = 0; r < 5; r++) for (let c = 0; c < 12; c++) { dm.position.set(-0.165 + c * 0.03, 0.023, -0.08 + r * 0.027); dm.updateMatrix(); keys.setMatrixAt(ki++, dm.matrix); }
-  lap.add(keys);
-  const pad = new THREE.Mesh(new RoundedBoxGeometry(0.1, 0.004, 0.05, 1, 0.002), mat(0xc4cbd4)); pad.position.set(0, 0.021, 0.115); lap.add(pad);
-  const hinge = new THREE.Group(); hinge.position.set(0, 0.02, -0.14); hinge.rotation.x = -0.28; lap.add(hinge);
-  const scr = inked(new RoundedBoxGeometry(0.46, 0.31, 0.012, 3, 0.008), { color: 0xdfe4ea }); scr.position.y = 0.155; hinge.add(scr); rig.ink(scr, 0.3, 1.1);
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.275), new THREE.MeshBasicMaterial({ map: screenTex(), toneMapped: false, transparent: true, opacity: 0 }));
-  face.position.set(0, 0.155, 0.0068); hinge.add(face);
-  const halo = glow(0x6fb0ff, 0.5, 0); halo.position.set(0, 0.17, 0.02); hinge.add(halo);
+  // ---------------- the notebook; its screen is a lit niche with one long shelf
+  const niche = picture(1200, 720, (c, w, h) => { const q = c.createRadialGradient(w / 2, h * 0.62, 40, w / 2, h * 0.55, w * 0.62); q.addColorStop(0, '#fff2c9'); q.addColorStop(0.34, '#8fc6f2'); q.addColorStop(1, '#1d4c94'); c.fillStyle = q; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(255,255,255,.13)'; for (let i = 0; i < 7; i++) { c.beginPath(); c.moveTo(w / 2, h * 0.7); c.arc(w / 2, h * 0.7, w, Math.PI * (1.08 + i * 0.125), Math.PI * (1.13 + i * 0.125)); c.closePath(); c.fill(); } const s = c.createLinearGradient(0, h * 0.86, 0, h); s.addColorStop(0, '#b77742'); s.addColorStop(0.12, '#8a5430'); s.addColorStop(1, '#5c341b'); c.fillStyle = s; c.fillRect(0, h * 0.87, w, h * 0.13); c.fillStyle = '#f0c877'; c.fillRect(0, h * 0.865, w, 9); });
+  const nb = notebook(0.344, 0.196, niche, { k: 0.78 }), U = nb.userData, lid = spring(46, 6.5, 1.50); lid.to = -0.26; nb.position.set(0, TOP, 0.024); S.part(nb, 0.35, { rise: 0.06 }); const shine = glow(0x9fd4ff, 0.62, 0); shine.position.set(0, U.mid, 0.02); shine.renderOrder = 1; U.lid.add(shine);
 
-  // books rising from the screen ----------------------------------------
-  const books = [];
-  const bz = -0.045;
-  BOOKS.forEach((b, i) => {
-    const w = 0.056, h = 0.17 + (i % 3) * 0.012, d = 0.115;
-    const cover = new THREE.MeshStandardMaterial({ map: coverTex(b), roughness: 0.45 });
-    const plain = mat(b.c, { roughness: 0.45 }), pages = mat(0xf6efdc, { roughness: 0.8 });
-    const body = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, 0.004), [cover, cover, pages, pages, plain, pages]);
-    body.position.y = h / 2 + 0.02;
-    const band1 = new THREE.Mesh(new THREE.BoxGeometry(w * 1.02, 0.006, 0.004), goldMat()); band1.position.set(0, h * 0.8 + 0.02, d / 2); 
-    const band2 = band1.clone(); band2.position.y = h * 0.25 + 0.02;
-    const grp = new THREE.Group(); grp.add(body, band1, band2); shadowed(grp);
-    const x = (i - 2.5) * 0.075;
-    grp.position.set(x, 0, bz); lap.add(grp);
-    const badgeS = badge(b.k, b.c, 0.06); badgeS.position.set(0, h + 0.1, 0); badgeS.visible = false; grp.add(badgeS);
-    books.push({ grp, b, i, h, x, open: 0, tgt: 0, seen: false, badge: badgeS, phase: i * 0.8 });
+  // ---------------- the books
+  const cover = (b) => picture(516, 708, (c, w, h) => { const q = c.createLinearGradient(0, 0, w, h); q.addColorStop(0, hx(new THREE.Color(b.c).lerp(new THREE.Color(0xffffff), 0.16))); q.addColorStop(1, hx(new THREE.Color(b.c).multiplyScalar(0.72))); c.fillStyle = q; c.fillRect(0, 0, w, h); c.strokeStyle = '#f3d58c'; c.lineWidth = 7; c.beginPath(); c.roundRect(30, 30, w - 60, h - 60, 24); c.stroke(); c.lineWidth = 3; c.beginPath(); c.roundRect(44, 44, w - 88, h - 88, 16); c.stroke(); c.fillStyle = 'rgba(255,255,255,.15)'; c.beginPath(); c.arc(w / 2, h * 0.36, 138, 0, TAU); c.fill(); sign(c, b.k, w / 2, h * 0.36, 236, '#fff6d8'); para(c, b.t, w / 2, h * 0.745, w - 116, h * 0.30, 96, { color: '#fff', gap: 1.16 }); });
+  const spine = (b) => picture(170, 540, (c, w, h) => { const q = c.createLinearGradient(0, 0, w, 0), k = new THREE.Color(b.c); q.addColorStop(0, hx(k.clone().multiplyScalar(0.66))); q.addColorStop(0.45, hx(k.clone().lerp(new THREE.Color(0xffffff), 0.18))); q.addColorStop(1, hx(k.clone().multiplyScalar(0.66))); c.fillStyle = q; c.fillRect(0, 0, w, h); c.fillStyle = '#f3d58c'; [44, 58, h - 64, h - 50].forEach((y) => c.fillRect(0, y, w, 7)); sign(c, b.k, w / 2, h * 0.30, 138, '#fff6d8'); c.fillStyle = 'rgba(255,246,216,.88)'; [0, 1, 2].forEach((i) => { c.beginPath(); c.roundRect(w / 2 - 34 + i * 4, h * 0.54 + i * 34, 68 - i * 8, 13, 6); c.fill(); }); });
+  const books = BOOKS.map((b, i) => {
+    const o = new THREE.Group(), en = enamel(b.c, { roughness: 0.34 }), cv = lit(cover(b), 0.62), sp = new THREE.MeshPhysicalMaterial({ map: spine(b), roughness: 0.38, clearcoat: 0.5 }), hz = -BD / 2, bd = (s) => { const q = box(0.0030, BH, BD, 0.0010, en); q.position.set(s * (BW / 2 - 0.0015), 0, hz); return on(q); }, sb = box(BW, BH, 0.0050, 0.0022, en), pg = box(BW - 0.0060, BH - 0.0070, BD - 0.0060, 0.0006, pages), sf = mesh(new THREE.PlaneGeometry(BW - 0.0034, BH - 0.0030), sp, 0, 0, 0.0007), cf = mesh(new THREE.PlaneGeometry(BD - 0.0040, BH - 0.0030).rotateY(-Math.PI / 2), cv, -BW / 2 - 0.0004, 0, hz), gw = glow(b.c, 0.20, 0); sb.position.z = -0.0022; pg.position.z = hz - 0.0004; gw.position.z = 0.012; o.add(bd(1), bd(-1), on(sb), on(pg), sf, cf, gw);
+    const x = (2.5 - i) * 0.0470, h = new THREE.Group(); h.add(o); g.add(h); const z = mesh(new THREE.BoxGeometry(0.046, BH + 0.01, 0.050), new THREE.MeshBasicMaterial({ visible: false }), 0, 0, -0.012); h.add(z); const r = { i, b, x, h, o, z, gw, cv, u: spring(34, 8.4), seen: false, ph: i * 0.9 }; ctx.tap(h, () => press(r)); return r;
   });
+  const slips = many(new THREE.PlaneGeometry(0.012, 0.016), new THREE.MeshBasicMaterial({ color: 0xfff6dc, side: THREE.DoubleSide, transparent: true, opacity: 0.85, toneMapped: false, depthWrite: false }), 12); U.lid.add(slips);
 
-  // sheets of paper drifting out of the screen
-  const sheets = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.03, 0.04), new THREE.MeshBasicMaterial({ color: 0xfff6dc, side: THREE.DoubleSide, transparent: true, opacity: 0.9, toneMapped: false }), 16);
-  g.add(sheets);
-  const sd = Array.from({ length: 16 }, (_, i) => ({ x: (Math.random() - 0.5) * 0.36, ph: Math.random(), sp: 0.05 + Math.random() * 0.06, r: Math.random() * TAU }));
+  let open = null, found = 0; function press(r) {
+    if (S.now < 1.7) return; ctx.sfx.pop?.(); if (open === r) { r.u.to = 0; open = null; ctx.ui.hideCard(); return; } if (open) open.u.to = 0; open = r; r.u.to = 1; ctx.sfx.whoosh?.(); T.at(0.30, () => S.burst(V(0, 0.13, 0.12), r.b.c, 26, 0.42, 0.028)); ctx.ui.card({ tag: 'ميزة', title: r.b.t, body: r.b.n, color: r.b.c });
+    if (!r.seen) { r.seen = true; found++; ctx.ui.hud(`فتحتَ ${found} من ${BOOKS.length} كتب`); if (found === BOOKS.length) T.at(1.2, () => { ctx.sfx.good?.(); S.burst(V(0, 0.24, -0.02), 0xffd27a, 54, 0.62, 0.036); ctx.ui.done(); }); }
+  }
+  ctx.ui.hud('المس كتاباً ليخرج من الشاشة'); const A = V(), B = V(), Q = new THREE.Quaternion(), R = new THREE.Quaternion(), E = new THREE.Euler();
 
-  let openIdx = -1, found = 0, finished = false, now = 0;
-  books.forEach((bk) => {
-    rig.touch(bk.grp, (hh) => {
-      ctx.sfx.pop?.();
-      if (openIdx === bk.i) { bk.tgt = 0; openIdx = -1; ctx.ui.hideCard(); return; }
-      if (openIdx >= 0) books[openIdx].tgt = 0;
-      openIdx = bk.i; bk.tgt = 1;
-      ctx.fx.burst(V(bk.x, 0.25, bz + 0.1).multiplyScalar(1.0).add(g.position).sub(g.position), bk.b.c, 24, 0.35, 0.03);
-      ctx.ui.card({ tag: 'ميزة', title: bk.b.t, body: bk.b.n, color: bk.b.c });
-      if (!bk.seen) { bk.seen = true; found++; ctx.ui.hud(`فتحتَ ${found} من ${BOOKS.length} كتب`); if (found === BOOKS.length && !finished) { finished = true; setTimeout(() => ctx.ui.done(), 1200); } }
-      hh.on = false;
-    }, { color: bk.b.c, size: 0.16, at: V(0, bk.h * 0.55 + 0.02, 0.06), show: 3.2 + bk.i * 0.2 });
+  S.loop((t, dt, e) => {
+    T.run(t); const h = Math.min(dt, 0.033); if (t > 0.75) lid.step(h); U.lid.rotation.x = Math.min(1.5, lid.x); U.m.emissiveIntensity = 0.78 * clamp01((t - 0.9) * 1.6) + 0.04 * Math.sin(t * 1.8); shine.material.opacity = (0.30 + 0.05 * Math.sin(t * 1.6)) * clamp01((t - 1.1) * 1.4) * e; nb.updateMatrixWorld(true); S.g.updateMatrixWorld(true);
+    books.forEach((r) => {
+      r.u.step(h); const u = clamp01(r.u.x), v = smooth(u), k = easeBack(clamp01((t - 1.25 - r.i * 0.09) / 0.55)) * e, y = -U.sh / 2 + 0.0232 + BH / 2; A.set(r.x, U.mid + y + 0.0025 * Math.sin(t * 1.4 + r.ph) * (1 - v), 0.0170); U.lid.localToWorld(A); g.worldToLocal(A); B.set(0, 0.150 + 0.004 * Math.sin(t * 1.6), 0.104); r.h.position.copy(A).lerp(B, v); r.h.position.y += 0.050 * Math.sin(v * Math.PI); r.h.position.z += 0.030 * Math.sin(v * Math.PI);
+      Q.setFromEuler(E.set(U.lid.rotation.x, 0, 0)); R.setFromEuler(E.set(-0.40, Math.PI / 2 + 0.16 * Math.sin(t * 0.9) - 0.10, 0, 'XYZ')); r.h.quaternion.copy(Q).slerp(R, smooth((u - 0.18) / 0.82)); r.h.scale.setScalar(Math.max(0.0001, k * (1 + 0.34 * v))); r.o.scale.z = 0.16 + 0.84 * smooth(u * 2.6); r.o.position.set(0, 0, v * (BD / 2)); r.gw.material.opacity = ((r.seen ? 0.05 : 0.17 + 0.12 * Math.sin(t * 2.6 - r.i * 0.8)) * (1 - v)) * k; r.z.position.z = v * (BD / 2) - 0.012;
+    });
+    for (let i = 0; i < 12; i++) { const p = (t * (0.07 + 0.012 * (i % 4)) + i / 12) % 1, s = Math.sin(p * Math.PI) * clamp01((t - 1.6) * 0.8) * e; slips.userData.put(i, (i * 0.618 % 1 - 0.5) * 0.30 + 0.02 * Math.sin(t + i), U.mid - 0.02 + p * 0.20, 0.022 + p * 0.03, p * 5 + i, t * 0.8 + i, 0.3, Math.max(0.0001, s)); } slips.instanceMatrix.needsUpdate = true;
   });
-  ctx.ui.hud('المس كتاباً ليخرج من الشاشة');
-
-  return {
-    update(t, dt, e) {
-      now = t; rig.update(t, dt, e);
-      const fo = stag(t, 0.4, 0.8) * e; face.material.opacity = fo;
-      halo.material.opacity = 0.35 * fo * (0.8 + 0.2 * Math.sin(t * 1.4));
-      keys.scale.setScalar(Math.max(stag(t, 0.6, 0.8) * e, 0.001));
-      books.forEach((bk) => {
-        bk.open += (bk.tgt - bk.open) * Math.min(1, dt * 5);
-        const p = stag(t, 0.9 + bk.i * 0.22, 0.9, easeBack) * e;
-        const o = ease(bk.open);
-        bk.grp.visible = p > 0.01;
-        bk.grp.scale.set(1, Math.max(p, 0.001), 1);
-        const wave = Math.sin(t * 1.3 + bk.phase) * 0.005 * (1 - o);
-        bk.grp.position.set(bk.x + (0 - bk.x) * 0 , wave + o * 0.045, bz + (1 - Math.min(p, 1)) * -0.09 + o * 0.115);
-        bk.grp.rotation.y = -o * Math.PI / 2;
-        bk.grp.rotation.x = -o * 0.18;
-        bk.badge.visible = o > 0.05; bk.badge.scale.setScalar(0.06 * o);
-        bk.badge.position.set(0, bk.h + 0.07 + Math.sin(t * 2) * 0.006, 0);
-      });
-      for (let i = 0; i < sd.length; i++) {
-        const s = sd[i]; const k = (t * s.sp + s.ph) % 1;
-        dm.position.set(s.x + Math.sin(t + i) * 0.03, 0.12 + k * 0.32, -0.15 + k * 0.05);
-        dm.rotation.set(k * 5 + s.r, t * 0.8 + s.r, 0.3); dm.scale.setScalar(Math.max(Math.sin(k * Math.PI) * stag(t, 1.2 + i * 0.1, 1) * e, 0.0001)); dm.updateMatrix(); sheets.setMatrixAt(i, dm.matrix);
-      }
-      sheets.instanceMatrix.needsUpdate = true;
-      lap.rotation.y = Math.sin(t * 0.3) * 0.05;
-    },
-  };
+  return { update: S.update };
 }

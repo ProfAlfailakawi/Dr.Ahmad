@@ -1,9 +1,9 @@
 // p339: the printed talk on a screen, as a revolving stage. On one side a speaker talks and everyone listens; touch the wall and
 // the stage turns: the same video becomes a lesson, with questions, activities and a pencil to change it.
-import { THREE, scene, V, brass, enamel, glow, easeBack, clamp01, contact, lay, sunlight, mesh, lathe, box, words, setSpr, picture, font, toAr, TAU } from '../lib/atelier.js?v=49';
-import { people, student, teacher, pose } from '../lib/people.js?v=49';
-import { round, zones, timers, plinth, bubble, hoop, lit, on, TOP } from '../lib/table.js?v=49';
-import { medallion } from '../lib/icons.js?v=49';
+import { THREE, scene, V, brass, enamel, glow, easeBack, clamp01, contact, lay, sunlight, mesh, lathe, box, words, setSpr, picture, font, toAr, TAU } from '../lib/atelier.js?v=50';
+import { people, student, teacher, pose } from '../lib/people.js?v=50';
+import { round, zones, timers, plinth, bubble, hoop, lit, on, TOP } from '../lib/table.js?v=50';
+import { medallion } from '../lib/icons.js?v=50';
 
 export const meta = { free: true, center: [0.38, 0.62], typeLabel: 'مقارنة بمجسّم يدور' };
 

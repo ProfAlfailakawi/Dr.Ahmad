@@ -1,7 +1,7 @@
 // p331: mind, machine and web grow into one body. A brain on brass, the tablet of the printed page with the world coming
 // out of its glass, and a web of living nodes; light runs in the inlaid channels between them until a spark is born.
-import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, words, setSpr, picture, band, TAU } from '../lib/atelier.js?v=49';
-import { props, prop } from '../lib/props.js?v=49';
+import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, words, setSpr, picture, band, TAU } from '../lib/atelier.js?v=50';
+import { props, prop } from '../lib/props.js?v=50';
 
 export const meta = { free: true, center: [0.46, 0.66], typeLabel: 'مجسّم تفاعلي' };
 const GOLD = 0xd4ad55, TOP = 0.024, SPOT = [V(0.186, TOP, 0.034), V(0, TOP, -0.074), V(-0.186, TOP, 0.034)], CORE = V(0, TOP, 0.112);

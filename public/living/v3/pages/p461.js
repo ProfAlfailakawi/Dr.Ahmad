@@ -1,13 +1,10 @@
-// p461 — design a BYOD policy: four decisions, each a choice of three gems; the right one becomes a glowing layer of protection over the phone, then a lock closes.
-import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow } from '../../kit.js?v=46';
-import { inked } from '../../pencil.js?v=46';
-import { lightPool } from '../../v2/common.js?v=46';
-import { Seq, Hints, Tag, TAU, V, wpos, softShadow } from '../lib/a9-kit.js?v=46';
+// p461: bring your own device, safely. The hand and phone of the printed page stand in the middle; four right decisions
+// build the policy round them: a drawn plan, a rail of rules, a shield over the network, and lessons that come out of the screen.
+import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, words, setSpr, picture, TAU, toAr } from '../lib/atelier.js?v=46';
+import { props, prop } from '../lib/props.js?v=46';
+import { round, plinth, zones, timers, on, hoop, hand, TOP } from '../lib/table.js?v=46';
 
 export const meta = { free: true, center: [0.5, 0.271], typeLabel: 'لعبة تصميم', title: 'صمّم سياسة BYOD' };
-
 const ROUNDS = [
   { hud: 'ماذا يسبق السماح بالأجهزة؟', col: 0xef8f2a, name: 'التخطيط', opts: [
     { l: 'تخطيط مسبق', ok: 1, fb: 'الصفحة تجعل التخطيط أولى الإجراءات التي تكفل الاستخدام الآمن.' },
@@ -26,94 +23,39 @@ const ROUNDS = [
     { l: 'أنشطة التعلم', ok: 1, fb: 'من مميزاته تعدد أشكال التعلم وتحسين التعاون بين الطلبة والمعلمين.' },
     { l: 'تصوير بلا تنسيق', fb: 'نشاط غير منظم لا تدعمه السياسة.' }] },
 ];
-const SLOTS = [V(-0.17, 0.02, 0.33), V(0, 0.02, 0.37), V(0.17, 0.02, 0.33)];
-const LAYER_Y = [0.08, 0.14, 0.2, 0.26];
-
-function gemGeo(i) { return i === 0 ? new THREE.IcosahedronGeometry(0.034, 0) : i === 1 ? new THREE.BoxGeometry(0.052, 0.052, 0.052) : new THREE.OctahedronGeometry(0.04); }
+const CZ = -0.058, SX = [0.200, 0, -0.200], SZ = [0.122, 0.158, 0.122], TW = 0.188, HK = 1.78;
 
 export default function build(ctx) {
-  const g = new THREE.Group(); g.position.copy(P(meta.center[0], meta.center[1])); ctx.stage.add(g); g.scale.setScalar(1.1);
-  const seq = new Seq(), hints = new Hints(g, 4.2);
-  let round = 0, locked = 0, now = 0, finished = false, wait = 0;
+  const S = scene(ctx, meta), g = S.g, T = timers(S), zone = zones(g), gold = brass(), oak = wood(0x9a6136, { scale: 2.6 });
+  lay(S, sunlight(1.05, 0.95, { turn: 0.4, tile: 0.9, k: 0.8 }), { delay: 0.2 }); lay(S, contact(0.86, 0.72, 0.62), { delay: 0.1 }); S.part(round(0.312, 0x2f9fdc, { sz: 0.84, z: 0.018 }), 0, { dur: 0.8, rise: 0.04 }); [[0.270, 0.012, enamel(0xf08a2c, { roughness: 0.4 })], [0.2625, 0.0020, gold], [0.2775, 0.0020, gold]].forEach(([r, w, m]) => { const q = hoop(r, w, 0.0016, m); q.scale.z = 0.84; q.position.set(0, TOP - 0.0002, 0.018); S.part(q, 0.2, { rise: 0 }); });
 
-  const shadow = softShadow(0.34, 0.52, 0.3); g.add(shadow);
-  // the phone, lying under the layers
-  const phone = new THREE.Group(); phone.position.set(0, 0.012, -0.02); phone.rotation.y = -0.32; g.add(phone);
-  const pb = new THREE.Mesh(new RoundedBoxGeometry(0.24, 0.016, 0.42, 4, 0.014), glossy(0xf1f1f1)); phone.add(shadowed(pb));
-  const ps = new THREE.Mesh(new THREE.PlaneGeometry(0.21, 0.37), new THREE.MeshBasicMaterial({ color: 0x2c3a96, toneMapped: false })); ps.rotation.x = -Math.PI / 2; ps.position.y = 0.0085; phone.add(ps);
-  [[-0.048, -0.1, 0xf2b632], [0.048, -0.1, 0xe5258f], [-0.048, 0.0, 0x4cc3d8], [0.048, 0.0, 0xf2b632], [-0.048, 0.1, 0xf8f8f8], [0.048, 0.1, 0x4cc38f]].forEach(([x, z, c]) => { const t = new THREE.Mesh(new RoundedBoxGeometry(0.08, 0.003, 0.08, 2, 0.004), new THREE.MeshBasicMaterial({ color: c, toneMapped: false })); t.position.set(x, 0.0095, z); phone.add(t); });
-    const pool = lightPool(0xbfe6ff, 0.3, 0.5); pool.position.y = 0.004; g.add(pool);
+  // ---------------- the hand and the phone
+  const mid = new THREE.Group(); mid.position.set(0, TOP, CZ); g.add(mid); const ped = on(lathe([[0, 0], [0.062, 0], [0.065, 0.003], [0.063, 0.010], [0.052, 0.014], [0.048, 0.022], [0, 0.022]], oak, 72)), pr = hoop(0.0640, 0.003, 0.003, gold), arm = new THREE.Group(); pr.position.y = 0.006; S.part(ped, 0.3, { rise: 0.04 }); mid.add(ped, pr, arm); arm.position.y = 0.020; arm.scale.setScalar(HK); const slv = lathe([[0, 0], [0.0215, 0], [0.0225, 0.0014], [0.0205, 0.0160], [0.0195, 0.0170], [0, 0.0170]], enamel(0xf7f4ec, { roughness: 0.6, clearcoat: 0 }), 48), wb = hoop(0.0150, 0.0034, 0.0066, enamel(0xf2a51e, { roughness: 0.3 })), hd = hand(enamel(0xeab58d, { roughness: 0.5, clearcoat: 0.15 })); wb.scale.z = 0.86; wb.position.y = 0.0225; hd.position.y = 0.0160; arm.add(on(slv), on(wb), on(hd));
+  const ph = new THREE.Group(); ph.position.set(0, 0.0880, 0.0068); arm.add(ph); const PW = 0.054, PH = 0.100, bd = box(PW, PH, 0.0076, 0.0078, enamel(0xfbfbfd, { roughness: 0.16 })), ed = box(PW + 0.0012, PH + 0.0012, 0.0026, 0.0024, gold), AC = ['#f6c62c', '#ec4f8b', '#38c0e8', '#ffffff', '#7bd05a', '#ff8a3c'], draw = (n) => (c, w, h) => { const q = c.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#2b3fae'); q.addColorStop(1, '#1b2670'); c.fillStyle = q; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(255,255,255,.95)'; c.font = '900 70px Tajawal, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('BYOD', w / 2, 74); for (let i = 0; i < 6; i++) { c.globalAlpha = n > 3 ? 0.28 : 1; c.fillStyle = AC[i]; c.beginPath(); c.roundRect(28 + (i % 2) * 118, 134 + Math.floor(i / 2) * 118, 98, 98, 20); c.fill(); } c.globalAlpha = 1; }, map = picture(272, 520, draw(0)), sm = new THREE.MeshStandardMaterial({ map, roughness: 0.18, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.32 }), sc = mesh(new THREE.PlaneGeometry(PW - 0.0080, PH - 0.0140), sm, 0, 0, 0.0041), halo = glow(0x8fd6ff, 0.24, 0); halo.position.z = -0.014; halo.renderOrder = 1; ph.add(on(bd), ed, sc, halo);
 
-  // four layers of protection, hovering above the phone
-  const layers = ROUNDS.map((r, i) => {
-    const grp = new THREE.Group(); grp.position.set(0, LAYER_Y[i], -0.02); g.add(grp);
-    const m = new THREE.MeshPhysicalMaterial({ color: r.col, transparent: true, opacity: 0.12, roughness: 0.15, clearcoat: 1, depthWrite: false, side: THREE.DoubleSide });
-    const pg = new RoundedBoxGeometry(0.23 - i * 0.012, 0.005, 0.4 - i * 0.02, 2, 0.006); const disc = new THREE.Mesh(pg, m); grp.add(disc);
-    const edge = new THREE.LineSegments(new THREE.EdgesGeometry(pg), new THREE.LineBasicMaterial({ color: r.col, transparent: true, opacity: 0.35 })); grp.add(edge);
-    const core = glow(r.col, 0.36, 0); core.position.y = 0.0; grp.add(core);
-    seq.add(grp, 1.2 + i * 0.2, 0.9, 0.04);
-    return { grp, m, edge, core, on: 0, t0: 0, r };
+  // ---------------- 1 the plan: a drawn sheet let into brass
+  const L1 = new THREE.Group(); mid.add(L1); const plan = picture(1024, 1024, (c, w) => { c.fillStyle = '#1f5fa8'; c.fillRect(0, 0, w, w); c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = 2; for (let i = 0; i <= w; i += 42) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i, w); c.moveTo(0, i); c.lineTo(w, i); c.stroke(); } c.strokeStyle = 'rgba(255,255,255,.88)'; c.lineWidth = 7; [[150, 610, 230, 200], [400, 700, 230, 190], [650, 610, 220, 200]].forEach(([x, y, a, b]) => { c.strokeRect(x, y, a, b); c.beginPath(); c.arc(x + a * 0.3, y + b, a * 0.22, Math.PI, Math.PI * 1.5); c.stroke(); }); c.setLineDash([20, 14]); c.beginPath(); c.arc(w / 2, w / 2, 420, 0, TAU); c.stroke(); c.setLineDash([]); }), pd = mesh(new THREE.CircleGeometry(0.130, 96).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: plan, roughness: 0.6 }), 0, 0.0086, 0), pe = lathe([[0, 0], [0.134, 0], [0.138, 0.002], [0.138, 0.0068], [0.134, 0.0086], [0.130, 0.0086], [0.130, 0.0080], [0, 0.0080]], enamel(ROUNDS[0].col, { roughness: 0.3 }), 110), pq = hoop(0.1318, 0.0024, 0.0020, gold); pd.receiveShadow = true; pq.position.y = 0.0090; L1.add(on(pe), pd, pq);
+  // 2 the rules: a rail of brass posts
+  const L2 = new THREE.Group(); L2.position.y = 0.0086; mid.add(L2); const PO = Array.from({ length: 12 }, (_, i) => { const a = (i + 0.5) / 12 * TAU, o = new THREE.Group(), p = lathe([[0, 0], [0.0056, 0], [0.0060, 0.0014], [0.0026, 0.0040], [0.0022, 0.0300], [0.0040, 0.0320], [0, 0.0330]], gold, 20), b = mesh(new THREE.SphereGeometry(0.0056, 20, 14), enamel(ROUNDS[1].col, { roughness: 0.2 }), 0, 0.0368, 0); o.add(on(p), on(b)); o.position.set(Math.cos(a) * 0.121, 0, Math.sin(a) * 0.121); L2.add(o); return o; }), RL = [0.013, 0.026].map((y) => { const q = hoop(0.121, 0.0022, 0.0022, enamel(ROUNDS[1].col, { roughness: 0.3 })); q.position.y = y; L2.add(q); return q; });
+  // 3 the shield: a bell of light, hexagon by hexagon
+  const DM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, uniforms: { uT: { value: 0 }, uK: { value: 0 }, uP: { value: 0 } }, vertexShader: 'varying vec2 vU; varying float vF; varying float vY; void main(){ vU = uv; vY = position.y; vec3 n = normalize(normalMatrix * normal); vec4 m = modelViewMatrix * vec4(position, 1.0); vF = 1.0 - abs(dot(n, normalize(-m.xyz))); gl_Position = projectionMatrix * m; }', fragmentShader: 'varying vec2 vU; varying float vF; varying float vY; uniform float uT, uK, uP; float hexd(vec2 p){ p = abs(p); return max(dot(p, normalize(vec2(1.0, 1.7320508))), p.x); } void main(){ vec2 q = vec2(vU.x * 30.0, vU.y * 16.0), r = vec2(1.0, 1.7320508), h = r * 0.5; vec2 a = mod(q, r) - h, b = mod(q - h, r) - h; vec2 gv = dot(a, a) < dot(b, b) ? a : b; float line = smoothstep(0.40, 0.49, hexd(gv)); float up = step(vU.y, uK * 1.05); float edge = exp(-pow((vU.y - uK * 1.05) / 0.035, 2.0)) * step(uK, 0.98); float wave = exp(-pow((fract(vU.y - uT * 0.22) - 0.5) / 0.07, 2.0)); float al = up * (0.05 + 0.45 * line * (0.35 + 0.65 * wave) + 0.65 * pow(vF, 3.0) + 0.5 * uP * line) + edge; gl_FragColor = vec4(mix(vec3(0.16, 0.56, 0.96), vec3(0.86, 0.97, 1.0), clamp(0.35 * wave * line + 0.6 * edge, 0.0, 1.0)), clamp(al * 0.75, 0.0, 0.9)); }' }), dome = new THREE.Mesh(new THREE.LatheGeometry(new THREE.SplineCurve([[0.108, 0.010], [0.112, 0.090], [0.110, 0.180], [0.098, 0.245], [0.070, 0.290], [0.034, 0.311], [0.0005, 0.317]].map(([a, b]) => new THREE.Vector2(a, b))).getPoints(48), 90), DM); dome.renderOrder = 6; mid.add(dome);
+  // 4 the use: lessons leave the screen
+  const AP = [0xf6c62c, 0xec4f8b, 0x38c0e8, 0xffffff, 0x7bd05a, 0xff8a3c].map((c, i) => { const o = new THREE.Group(), b = box(0.034, 0.034, 0.0070, 0.0070, enamel(c, { roughness: 0.18 })), s = mesh(new THREE.PlaneGeometry(0.026, 0.026), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, map: picture(128, 128, (x, w) => { x.clearRect(0, 0, w, w); x.strokeStyle = x.fillStyle = i === 3 ? '#2b3fae' : '#fff'; x.lineWidth = 11; x.lineCap = x.lineJoin = 'round'; const P = (f) => { x.beginPath(); f(); x.stroke(); }; if (i === 0) { P(() => { x.moveTo(64, 34); x.quadraticCurveTo(40, 22, 20, 32); x.lineTo(20, 94); x.quadraticCurveTo(42, 84, 64, 98); x.quadraticCurveTo(86, 84, 108, 94); x.lineTo(108, 32); x.quadraticCurveTo(88, 22, 64, 34); x.lineTo(64, 96); }); } if (i === 1) { x.beginPath(); x.moveTo(42, 28); x.lineTo(42, 100); x.lineTo(100, 64); x.closePath(); x.fill(); } if (i === 2) { P(() => x.roundRect(18, 26, 92, 60, 18)); P(() => { x.moveTo(42, 88); x.lineTo(36, 108); x.lineTo(62, 88); }); } if (i === 3) { [[30, 70, 30], [58, 44, 56], [86, 22, 78]].forEach(([a, b, h]) => x.fillRect(a - 9, b + 4, 20, h)); } if (i === 4) { P(() => { x.moveTo(26, 68); x.lineTo(54, 94); x.lineTo(104, 36); }); } if (i === 5) { [[40, 48], [88, 48]].forEach(([a, b]) => { x.beginPath(); x.arc(a, b, 15, 0, TAU); x.fill(); }); P(() => { x.moveTo(18, 98); x.quadraticCurveTo(40, 66, 62, 98); x.moveTo(66, 98); x.quadraticCurveTo(88, 66, 110, 98); }); } }) }), 0, 0, 0.0042); s.renderOrder = 7; o.add(on(b), s); o.visible = false; mid.add(o); return o; });
+  const key = new THREE.Group(); key.position.set(0, TOP + 0.0090, CZ + 0.128); key.visible = false; g.add(key); const kg = glow(0xffd27a, 0.24, 0); kg.position.y = 0.03; key.add(kg); props('c').then((M) => key.add(prop(M, 'lock', { 0: 0xe2ab35 }, { k: 0.66, roughness: 0.25 })));
+
+  // ---------------- three choices
+  const opt = SX.map((x, i) => { const o = plinth(0xf6d489, 0.047, 0.022, { glowSize: 0.24 }); o.position.set(x, TOP, SZ[i]); S.part(o, 0.7 + i * 0.1, { rise: 0.05 }); const c = new THREE.Group(), m = enamel(0xe8b445, { roughness: 0.2 }), b = lathe([[0, 0], [0.0290, 0], [0.0310, 0.0020], [0.0310, 0.0070], [0.0290, 0.0090], [0, 0.0090]], m, 60), r = hoop(0.0290, 0.0022, 0.0020, gold), n = mesh(new THREE.CircleGeometry(0.0262, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ roughness: 0.35, map: picture(160, 160, (q, w) => { q.fillStyle = '#fff8e6'; q.fillRect(0, 0, w, w); q.fillStyle = '#8a5a10'; q.font = '900 118px Tajawal, sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(toAr(i + 1), w / 2, w * 0.54); }) }), 0, 0.0093, 0); r.position.y = 0.0090; c.add(on(b), r, n); g.add(c); const s = { i, o, c, m, x, z: SZ[i], y: TOP + o.userData.top, st: 'off', t0: 0, tags: ROUNDS.map((R) => { const w = words(R.opts[i].l, TW, { border: R.col, size: 84, px: 700 }); w.position.set(x, TOP + 0.004, SZ[i] + 0.066); w.visible = false; g.add(w); return w; }) }; ctx.tap(zone(0.186, 0.075, 0.125, V(x, TOP + 0.030, SZ[i] + 0.024)), () => pick(s)); return s; });
+  const on4 = [0, 0, 0, 0], kk = [0, 0, 0, 0]; let rd = -1, over = 0, pulse = 0; const end = V(0, TOP + 0.10, CZ + 0.05);
+  function start() { rd++; ctx.ui.hud(ROUNDS[rd].hud); opt.forEach((s, i) => { s.st = 'in'; s.t0 = S.now + i * 0.09; s.m.color.setHex(0xe8b445); s.o.userData.pad.material.color.setHex(ROUNDS[rd].col); s.o.userData.glow.material.color.setHex(ROUNDS[rd].col); }); }
+  function pick(s) { if (rd < 0 || over || s.st !== 'in' || S.now - s.t0 < 0.3) return; const R = ROUNDS[rd], o = R.opts[s.i]; if (o.ok) { ctx.sfx.good?.(); ctx.ui.card({ tag: 'قرار سليم', title: o.l, body: o.fb, color: R.col }); opt.forEach((q) => { q.st = q === s ? 'fly' : 'out'; q.t0 = S.now; }); } else { s.st = 'bad'; s.t0 = S.now; ctx.sfx.bad?.(); s.m.color.setHex(0xb3aca0); ctx.ui.card({ tag: 'ليس هذا', title: o.l, body: o.fb, color: 0xc0504a }); } }
+  const landed = () => { const k = rd; on4[k] = 1; ctx.sfx.pop?.(); S.burst(V(0, TOP + [0.03, 0.05, 0.16, 0.18][k], CZ + 0.10), ROUNDS[k].col, 30, 0.45, 0.028); if (k === 3) map.userData.redraw(draw(4)); if (k < 3) T.at(0.7, start); else T.at(1.3, () => { over = S.now; pulse = 1; key.visible = true; ctx.ui.hud('سياسة آمنة'); ctx.sfx.good?.(); S.burst(V(0, TOP + 0.2, CZ + 0.05), 0xffd27a, 60, 0.6, 0.036); ctx.ui.done(); }); };
+  T.at(2.4, start);
+
+  S.loop((t, dt, e) => {
+    T.run(t); kk.forEach((_, i) => { kk[i] = THREE.MathUtils.clamp(kk[i] + on4[i] * dt / [0.8, 1.1, 1.5, 1.2][i], 0, 1); }); const k0 = easeBack(kk[0]) * e; L1.visible = k0 > 0.002; L1.scale.set(Math.max(0.0001, k0), Math.max(0.0001, k0), Math.max(0.0001, k0)); L1.rotation.y = (1 - smooth(kk[0])) * 1.6; ped.position.y = 0; L2.visible = kk[1] > 0; PO.forEach((p, i) => { const q = easeBack(clamp01(kk[1] * 2.4 - i * 0.10)) * e; p.scale.setScalar(Math.max(0.0001, q)); }); RL.forEach((r, i) => { const q = smooth(clamp01(kk[1] * 2.2 - 1.0 - i * 0.15)) * e; r.visible = q > 0.01; r.scale.setScalar(0.7 + 0.3 * q); });
+    pulse = Math.max(0, pulse - dt * 0.7); DM.uniforms.uT.value = t; DM.uniforms.uK.value = smooth(kk[2]) * e; DM.uniforms.uP.value = pulse + (over ? 0.12 : 0); dome.visible = kk[2] > 0; const ap = easeBack(clamp01((t - 0.5) / 0.8)) * e; arm.scale.setScalar(Math.max(0.0001, HK * ap)); arm.rotation.y = Math.sin(t * 0.7) * 0.12; arm.position.y = 0.020 + Math.sin(t * 1.4) * 0.002; sm.emissiveIntensity = 0.30 + 0.06 * Math.sin(t * 2.4); halo.material.opacity = (0.22 + 0.10 * kk[3]) * e;
+    AP.forEach((o, i) => { const q = easeBack(clamp01(kk[3] * 1.7 - i * 0.13)) * e; o.visible = q > 0.01; if (!o.visible) return; const a = t * 0.42 + i / 6 * TAU, r = 0.092 * q; o.position.set(Math.cos(a) * r, 0.186 + (i % 2) * 0.052 - 0.026 + Math.sin(t * 1.6 + i) * 0.005, Math.sin(a) * r * 0.9 + 0.012); o.scale.setScalar(Math.max(0.0001, q * (0.92 + 0.14 * Math.sin(a)))); o.rotation.y = Math.sin(t * 0.9 + i) * 0.25; }); if (over) { const q = easeBack(clamp01((t - over) / 0.6)) * e; key.scale.setScalar(Math.max(0.0001, q)); key.rotation.y = Math.sin(t * 0.9) * 0.25; kg.material.opacity = (0.30 + 0.08 * Math.sin(t * 3)) * q; }
+    opt.forEach((s, i) => { const q = clamp01((t - s.t0) / 0.5), tg = rd >= 0 ? s.tags[rd] : null; s.tags.forEach((w, j) => { if (j !== rd) w.visible = false; }); let ck = 0, tk = 0, gl = 0.07; s.c.position.set(s.x, s.y + 0.004 + Math.sin(t * 2 + i) * 0.0016, s.z); s.c.rotation.set(0, 0, 0); if (s.st === 'in') { ck = easeBack(q); tk = easeBack(clamp01(q * 1.3 - 0.2)); gl = 0.16 + 0.07 * Math.sin(t * 2.6 + i); } if (s.st === 'bad') { const d = t - s.t0; ck = 1; tk = 1 - smooth(clamp01(d / 0.4)); s.c.position.x += Math.sin(d * 40) * 0.008 * Math.max(0, 1 - d / 0.5); gl = 0.03; } if (s.st === 'out') { ck = tk = 1 - smooth(q); } if (s.st === 'fly') { const u = (t - s.t0) / 0.95, f = smooth(u); s.c.position.lerpVectors(V(s.x, s.y, s.z), end, f); s.c.position.y += Math.sin(Math.PI * f) * 0.09; s.c.rotation.x = f * TAU; ck = 1 - 0.7 * f; tk = 1 - smooth(q); gl = 0.35 * (1 - f); if (u >= 1) { s.st = 'off'; landed(); } } s.c.visible = ck > 0.01; s.c.scale.setScalar(Math.max(0.0001, ck * e)); if (tg) { tg.visible = tk * e > 0.02; setSpr(tg, TW, Math.max(0.001, tk * e)); } s.o.userData.glow.material.opacity = gl * e; });
   });
-  // the padlock that closes at the end
-  const lock = new THREE.Group(); lock.position.set(0, 0.36, -0.02); g.add(lock);
-  const lb = new THREE.Mesh(new RoundedBoxGeometry(0.07, 0.056, 0.03, 3, 0.01), goldMat()); lock.add(shadowed(lb));
-  const sh = new THREE.Group(); sh.position.set(0.0, 0.026, 0); lock.add(sh);
-  const sk = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.005, 8, 24, Math.PI), goldMat()); sk.position.set(0.0, 0.0, 0); sh.add(sk);
-  lock.visible = false;
-
-  // three choice gems (reused each round) with their own tag
-  const gems = [0, 1, 2].map((i) => {
-    const grp = new THREE.Group(); grp.position.copy(SLOTS[i]); g.add(grp);
-    const m = new THREE.MeshStandardMaterial({ color: 0xf0cf7a, emissive: 0xd4ad55, emissiveIntensity: 0.4, roughness: 0.25, metalness: 0.2 });
-    const body = new THREE.Mesh(gemGeo(i), m); body.scale.setScalar(1.3); body.position.y = 0.05; grp.add(shadowed(body));
-    const halo = glow(0xffd27a, 0.14, 0.4); halo.position.y = 0.04; grp.add(halo);
-    const tg = new Tag(g, 0.2, 0xc08a2b);
-    seq.add(grp, 2.4 + i * 0.2, 0.7, 0.05);
-    return { i, grp, body, m, halo, tg, state: 0, t0: 0, ph: i * 2 };
-  });
-  gems.forEach((q) => hints.add(SLOTS[q.i].clone().setY(0.1), 0xffd27a, 0.1).on = false);
-
-  function startRound() {
-    const r = ROUNDS[round];
-    ctx.ui.hud(r.hud);
-    gems.forEach((q, i) => { q.state = 0; q.grp.visible = true; q.grp.position.copy(SLOTS[i]); q.grp.scale.setScalar(1); q.m.color.set(0xf0cf7a); q.m.emissive.set(0xd4ad55); q.halo.material.opacity = 0.4; q.tg.show(r.opts[i].l, SLOTS[i].clone().add(V(0, 0.13, 0)), 0xc08a2b); hints.list[i].on = true; });
-  }
-  function pick(q) {
-    if (finished || q.state !== 0 || wait > now) return;
-    const r = ROUNDS[round], o = r.opts[q.i]; q.t0 = now; hints.list[q.i].on = false;
-    if (o.ok) {
-      q.state = 2; ctx.sfx.good?.();
-      ctx.ui.card({ tag: 'قرار سليم', title: o.l, body: o.fb, color: r.col });
-      wait = now + 1.7; gems.forEach((z) => { if (z !== q) { z.state = 3; z.t0 = now; z.tg.hide(); } });
-    } else { q.state = 1; ctx.sfx.bad?.(); ctx.ui.card({ tag: 'ليس هذا', title: o.l, body: o.fb, color: 0xc0504a }); q.m.color.set(0xb9b2a2); q.m.emissive.set(0x444038); q.halo.material.opacity = 0.05; q.tg.hide(); }
-  }
-  gems.forEach((q) => ctx.tap(q.grp, () => pick(q)));
-  const tmp = V();
-
-  return {
-    update(t, dt, e) {
-      now = t; seq.update(t, e); hints.update(t, e); gems.forEach((q) => q.tg.update(dt, e));
-      if (t > 2.4 && round === 0 && !gems[0].started) { gems[0].started = true; startRound(); }
-      gems.forEach((q) => {
-        const bob = Math.sin(t * 2 + q.ph) * 0.006; q.body.rotation.y += dt * 1.2; q.body.rotation.x += dt * 0.4;
-        if (q.state === 0) q.grp.position.y = SLOTS[q.i].y + bob;
-        if (q.state === 1) { q.grp.position.x = SLOTS[q.i].x + Math.sin((t - q.t0) * 40) * 0.012 * Math.max(0, 1 - (t - q.t0) / 0.5); q.grp.position.y = SLOTS[q.i].y + bob - 0.015; }
-        if (q.state === 2) {
-          const k = ease((t - q.t0) / 1.0), L = layers[round]; tmp.set(0, LAYER_Y[round], -0.02);
-          q.grp.position.lerpVectors(SLOTS[q.i], tmp, k); q.grp.position.y += Math.sin(k * Math.PI) * 0.1; q.grp.scale.setScalar(1 - 0.65 * k);
-          if (k >= 1) { q.state = 4; L.on = 1; L.t0 = t; q.grp.visible = false; ctx.fx.burst(wpos(g, V(0, LAYER_Y[round], -0.02)), ROUNDS[round].col, 24, 0.35, 0.03); ctx.sfx.pop?.(); locked++; round++;
-            if (round < ROUNDS.length) setTimeout(startRound, 500);
-            else { finished = true; setTimeout(() => { lock.visible = true; lock.userData.t0 = performance.now(); ctx.ui.hud('سياسة آمنة'); ctx.sfx.good?.(); ctx.ui.done(); ctx.fx.burst(wpos(g, V(0, 0.36, -0.02)), 0xffd27a, 50, 0.5, 0.04); }, 700); } }
-        }
-        if (q.state === 3) { const k = ease((t - q.t0) / 0.6); q.grp.scale.setScalar(Math.max(1 - k, 0.0001)); if (k >= 1) q.grp.visible = false; }
-      });
-      layers.forEach((L, i) => {
-        const on = L.on ? ease((t - L.t0) / 0.8) : 0;
-        L.m.opacity = 0.12 + 0.5 * on; L.edge.material.opacity = 0.35 + 0.65 * on; L.core.material.opacity = 0.35 * on * e; L.core.scale.setScalar(0.3 + 0.1 * Math.sin(t * 3 + i));
-        L.grp.position.y = LAYER_Y[i] + Math.sin(t * 1.4 + i) * 0.003 * on;
-      });
-      if (lock.visible) { const k = clamp01((performance.now() - lock.userData.t0) / 1000); lock.scale.setScalar(Math.max(easeBack(k), 0.001)); sh.position.y = 0.026 - 0.016 * ease((k - 0.3) / 0.5); lock.rotation.y = Math.sin(t * 0.8) * 0.4; }
-      pool.material.opacity = 0.2 + 0.1 * locked;
-    },
-  };
+  return { update: S.update };
 }

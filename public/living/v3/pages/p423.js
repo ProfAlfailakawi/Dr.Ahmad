@@ -1,9 +1,11 @@
-import * as THREE from 'three';
-import { scene, contactShadow, sign, paintTex, drawText, rr, RB, GL, TAU, sm, mat, glossy, goldMat, shadowed, glow, ease, easeBack, clamp01, burstAt, lightPool, shuffle, faceYaw } from '../lib/b7-kit.js?v=46';
-export const meta = { free: true, center: [0.46, 0.62], typeLabel: 'لعبة تصنيف' };
+// p423: the digital divide, as the page draws it. One table cracked in two: a ruled notebook on this side, a lit screen on
+// the other. Every situation given to its right cause lays a plank and pulls the shores together, until the learners cross.
+import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, words, setSpr, picture, TAU } from '../lib/atelier.js?v=47';
+import { props, prop } from '../lib/props.js?v=47';
+import { shuffle } from '../lib/b7-kit.js?v=47';
+import { plinth, zones, timers, on, peg, TOP } from '../lib/table.js?v=47';
 
-// A stone platform torn in two by a glowing rift. A situation hovers on the near half: tap the tablet (on the far half) that names
-// its cause and the situation flies across. Every right answer lays a plank; when the six planks are down the halves close.
+export const meta = { free: true, center: [0.46, 0.62], typeLabel: 'لعبة تصنيف' };
 const BINS = [
   { t: 'قلة الدخول', c: 0x3b8fe0, ic: 'tower', why: 'قلة الدخول إلى التقنية من حيث توفرها: شبكة غائبة، أو جهاز لا يُشترى، أو ميزانية غير مخصصة.' },
   { t: 'قلة معرفة الاستخدام', c: 0xf29a2e, ic: 'gear', why: 'قلة المعرفة في كيفية استخدام التكنولوجيا: الجهاز موجود لكن مهارة تشغيله ناقصة.' },
@@ -14,144 +16,49 @@ const ITEMS = [
   { t: 'طالب يملك جهازاً ولا يعرف استخدامه', b: 1 }, { t: 'معلّمون لم يتدربوا على تشغيل البرمجيات', b: 1 },
   { t: 'جهاز في خزانة لأن القرار لا يرى أثره', b: 2 }, { t: 'ولي أمر يرى الحاسوب ترفاً', b: 2 },
 ];
-const R = 0.3, G0 = 0.16, TH = 0.03, hx = (c) => '#' + c.toString(16).padStart(6, '0');
-
-function icon(x, k, cx, cy, s) {
-  x.save(); x.translate(cx, cy); x.scale(s / 100, s / 100); x.strokeStyle = '#fff'; x.fillStyle = '#fff'; x.lineWidth = 8; x.lineCap = 'round'; x.lineJoin = 'round';
-  if (k === 'tower') {
-    x.beginPath(); x.moveTo(-26, 44); x.lineTo(0, -20); x.lineTo(26, 44); x.moveTo(-14, 16); x.lineTo(14, 16); x.stroke();
-    x.beginPath(); x.arc(0, -26, 7, 0, TAU); x.fill();
-    [20, 38].forEach((r) => { x.beginPath(); x.arc(0, -26, r, -2.4, -0.74); x.stroke(); x.beginPath(); x.arc(0, -26, r, Math.PI + 0.74, Math.PI + 2.4 - Math.PI * 0, false); });
-    [20, 38].forEach((r) => { x.beginPath(); x.arc(0, -26, r, Math.PI * 1.17, Math.PI * 1.83); x.stroke(); });
-  } else if (k === 'gear') {
-    for (let i = 0; i < 8; i++) { x.save(); x.rotate((i / 8) * TAU); rr(x, -7, -42, 14, 18, 3); x.fill(); x.restore(); }
-    x.beginPath(); x.arc(0, 0, 28, 0, TAU); x.stroke(); x.beginPath(); x.arc(0, 0, 11, 0, TAU); x.stroke();
-  } else {
-    x.beginPath(); x.arc(0, -10, 28, Math.PI * 0.78, Math.PI * 2.22); x.lineTo(14, 34); x.lineTo(-14, 34); x.closePath(); x.stroke();
-    x.beginPath(); x.moveTo(-12, 46); x.lineTo(12, 46); x.moveTo(-8, 22); x.lineTo(-8, 4); x.lineTo(0, 12); x.lineTo(8, 4); x.lineTo(8, 22); x.stroke();
-  }
-  x.restore();
-}
-function tabletTex(b) {
-  return paintTex(320, 380, (x) => {
-    rr(x, 0, 0, 320, 380, 44); x.fillStyle = '#fbf6ea'; x.fill(); x.lineWidth = 9; x.strokeStyle = hx(b.c); x.stroke();
-    x.beginPath(); x.arc(160, 120, 84, 0, TAU); const g = x.createLinearGradient(80, 40, 240, 200); g.addColorStop(0, hx(new THREE.Color(b.c).lerp(new THREE.Color(0xffffff), 0.25).getHex())); g.addColorStop(1, hx(b.c)); x.fillStyle = g; x.fill();
-    icon(x, b.ic, 160, 122, 88);
-    drawText(x, b.t, 160, 292, 270, 120, { size: 58, color: '#2b2620' });
-  });
-}
-function halfShape(far) {
-  const s = new THREE.Shape(); const n = 12, a = 0.018; // same zigzag on both halves
-  const zz = (i) => (i === 0 || i === n ? 0 : (i % 2 ? 1 : -1) * a);
-  s.moveTo(-R, 0);
-  for (let i = 1; i <= n; i++) s.lineTo(-R + (i / n) * 2 * R, zz(i));
-  if (far) s.absarc(0, 0, R, 0, Math.PI, false); else s.absarc(0, 0, R, 0, -Math.PI, true);
-  return s;
-}
-function half(far) {
-  const m = new THREE.Mesh(new THREE.ExtrudeGeometry(halfShape(far), { depth: TH, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 2, curveSegments: 64 }), glossy(0x7d6b55, { roughness: 0.5, clearcoat: 0.3 }));
-  m.rotation.x = -Math.PI / 2; m.position.y = 0.0;
-  const g = new THREE.Group(); g.add(m);
-  // underside plate (dark) so it reads finished from below
-  const rim = new THREE.Mesh(new THREE.ExtrudeGeometry(halfShape(far), { depth: 0.006, bevelEnabled: false, curveSegments: 64 }), goldMat()); rim.rotation.x = -Math.PI / 2; rim.position.y = TH * 0.55; rim.scale.set(1.012, 1.012, 1); g.add(rim);
-  const base = new THREE.Mesh(new THREE.ExtrudeGeometry(halfShape(far), { depth: 0.01, bevelEnabled: false, curveSegments: 64 }), mat(0x3a332b)); base.rotation.x = -Math.PI / 2; base.position.y = -0.006; base.scale.set(0.97, 0.97, 1); g.add(base);
-  [0.2, 0.245].forEach((r, i) => { const ri = new THREE.Mesh(new THREE.RingGeometry(r - 0.0025, r + 0.0025, 64, 1, far ? 0.12 : Math.PI + 0.12, Math.PI - 0.24), new THREE.MeshStandardMaterial({ color: 0xe0b85e, metalness: 0.8, roughness: 0.3, side: THREE.DoubleSide })); ri.rotation.x = -Math.PI / 2; ri.position.y = TH + 0.0048; g.add(ri); });
-  return shadowed(g);
-}
+const two = (s) => { const a = s.split(' '); let b = 1, d = 1e9; for (let i = 1; i < a.length; i++) { const q = Math.abs(a.slice(0, i).join(' ').length - a.slice(i).join(' ').length); if (q < d) { d = q; b = i; } } return a.slice(0, b).join(' ') + '\n' + a.slice(b).join(' '); };
+const R = 0.312, SZ = 0.80, G0 = 0.120, Z0 = 0.026, NT = 13, BX = [0.190, 0, -0.190], BZ = -0.136, QW = 0.430, LAB = ['قلة الدخول', 'قلة معرفة\nالاستخدام', 'قلة معرفة\nالفوائد'], TOOL = [['lock', 0.80], ['laptop', 0.78], ['bulb', 0.84]];
+const edge = (x) => { const u = (x + R) / (2 * R) * NT, f = u - Math.floor(u); return 0.013 * (f < 0.5 ? 1 - 4 * f : 4 * f - 3) * (0.7 + 0.3 * Math.sin(Math.floor(u) * 2.4)); };
+// one shore: side 1 is the far one; cut is how far the outline draws in from the edge
+function shore(side, cut) { const s = new THREE.Shape(), r = R - cut, N = 70, x1 = r * 0.999; for (let i = 0; i <= N; i++) { const a = i / N * Math.PI, x = Math.cos(a) * r, y = Math.max(Math.sin(a) * r * SZ, 0); s[i ? 'lineTo' : 'moveTo'](x, side * Math.max(y, side * edge(x) + cut)); } for (let i = 1; i < NT * 8; i++) { const x = -x1 + 2 * x1 * i / (NT * 8); s.lineTo(x, side * (side * edge(x) + cut)); } s.closePath(); return s; }
 
 export default function build(ctx) {
-  const S = scene(ctx, meta, 1.04), g = S.g;
-  const cam = ctx.camera;
-  g.add(contactShadow(0.95, 1.0, 0.38));
-  // the rift: a deep blue glow under the gap
-  const abyssT = paintTex(128, 128, (x) => { const gr = x.createLinearGradient(0, 0, 128, 0); gr.addColorStop(0, 'rgba(60,140,255,0)'); gr.addColorStop(0.5, 'rgba(120,190,255,1)'); gr.addColorStop(1, 'rgba(60,140,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); });
-  const abyss = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: abyssT, transparent: true, opacity: 0.95, toneMapped: false, depthWrite: false })); abyss.rotation.x = -Math.PI / 2; abyss.rotation.z = Math.PI / 2; abyss.position.y = 0.003; abyss.renderOrder = 2; g.add(abyss);
-  const seam = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0, toneMapped: false, depthWrite: false })); seam.rotation.x = -Math.PI / 2; seam.position.y = TH + 0.009; seam.scale.set(R * 2, 0.012, 1); seam.renderOrder = 3; g.add(seam);
-  const farH = half(true), nearH = half(false); g.add(farH, nearH);
+  const S = scene(ctx, meta), g = S.g, T = timers(S), zone = zones(g), gold = brass(), walnut = wood(0x6b3f24, { scale: 2.2 });
+  lay(S, sunlight(1.05, 0.95, { turn: 0.4, tile: 0.9, k: 0.8 }), { delay: 0.2 }); lay(S, contact(0.86, 0.78, 0.60), { delay: 0.1 });
 
-  // three tablets on the far half
-  const tab = BINS.map((b, i) => {
-    const o = new THREE.Group(); o.position.set((i - 1) * 0.225, TH, -0.17); g.add(o);
-    const body = new THREE.Mesh(RB(0.2, 0.235, 0.016, 0.022), glossy(0xf6efdf, { roughness: 0.4 })); body.position.y = 0.138; o.add(body);
-    const mk = (z, ry) => { const f = new THREE.Mesh(new THREE.PlaneGeometry(0.19, 0.225), new THREE.MeshBasicMaterial({ map: tabletTex(b), transparent: true, toneMapped: false })); f.position.set(0, 0.138, z); f.rotation.y = ry; return f; };
-    o.add(mk(0.0085, 0)); o.add(mk(-0.0085, Math.PI));
-    const foot = new THREE.Mesh(RB(0.14, 0.02, 0.05, 0.008), goldMat()); foot.position.y = 0.01; o.add(foot);
-    shadowed(o);
-    const rec = { o, b, i, k: 0, bad: -9, ok: -9 };
-    S.part(o, 1.3 + i * 0.25, { rise: 0.1, dur: 0.9 });
-    rec.pr = S.touch(o, () => pick(rec), { color: b.c, size: 0.2, at: new THREE.Vector3(0, 0.14, 0.02), wake: 3.8 });
-    return rec;
-  });
-  // planks
-  const planks = Array.from({ length: 6 }, (_, i) => {
-    const o = new THREE.Group(); o.position.set(-0.25 + i * 0.1, TH + 0.007, 0); g.add(o);
-    const m = new THREE.Mesh(RB(0.07, 0.012, 1, 0.005), glossy(0xe0b85e, { roughness: 0.3 })); o.add(m);
-    const stripe = new THREE.Mesh(RB(0.02, 0.0135, 0.5, 0.003), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 })); o.add(stripe);
-    shadowed(o); o.visible = false; o.userData = { m, stripe, born: -9, c: 0xffffff };
-    return o;
-  });
+  // ---------------- the two shores: walnut, a brass vein along the crack, and what is written on each
+  const paper = picture(1024, 820, (c, w, h) => { c.fillStyle = '#fbf6e8'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(74,132,196,.42)'; c.lineWidth = 3; for (let y = 24; y < h; y += 27) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); } c.strokeStyle = 'rgba(214,72,62,.60)'; c.lineWidth = 4; [w * 0.80, w * 0.807].forEach((x) => { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); }); }), scr = picture(1024, 820, (c, w, h) => { const q = c.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#0f2f52'); q.addColorStop(1, '#1b5f8f'); c.fillStyle = q; c.fillRect(0, 0, w, h); c.lineCap = 'round'; for (let i = 0; i < 46; i++) { const x = (i * 137) % w, y = (i * 211) % h, l = 50 + (i * 53) % 130, d = i % 2 ? 1 : -1; c.strokeStyle = `rgba(126,214,255,${0.22 + (i % 4) * 0.10})`; c.lineWidth = 3; c.beginPath(); c.moveTo(x, y); c.lineTo(x + l, y); c.lineTo(x + l + 34, y + 34 * d); c.stroke(); c.fillStyle = 'rgba(170,232,255,.75)'; c.beginPath(); c.arc(x, y, 6, 0, TAU); c.fill(); } });
+  const mk = (side) => { const o = new THREE.Group(), b = new THREE.Mesh(new THREE.ExtrudeGeometry(shore(side, 0.004), { depth: TOP - 0.008, bevelEnabled: true, bevelSize: 0.003, bevelThickness: 0.003, bevelSegments: 3 }).rotateX(-Math.PI / 2), walnut), v = new THREE.Mesh(new THREE.ExtrudeGeometry(shore(side, 0.0125), { depth: 0.003, bevelEnabled: false }).rotateX(-Math.PI / 2), gold), tg = new THREE.ShapeGeometry(shore(side, 0.0155)).rotateX(-Math.PI / 2), p = tg.attributes.position, uv = tg.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / (2 * R) + 0.5, 0.5 - p.getZ(i) / (2 * R * SZ)); const m = side > 0 ? new THREE.MeshPhysicalMaterial({ map: scr, roughness: 0.18, clearcoat: 0.8, emissive: 0xffffff, emissiveMap: scr, emissiveIntensity: 0.30 }) : new THREE.MeshStandardMaterial({ map: paper, roughness: 0.75 }), f = new THREE.Mesh(tg, m); b.position.y = 0.003; v.position.y = TOP - 0.0026; f.position.y = TOP + 0.0009; f.receiveShadow = true; o.add(on(b), v, f); o.userData.m = m; S.part(o, side > 0 ? 0 : 0.12, { dur: 0.8, rise: 0.04 }); return o; }, far = mk(1), near = mk(-1);
+  const flow = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, uniforms: { uT: { value: 0 }, uK: { value: 0 } }, vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec2 vU; uniform float uT, uK; void main(){ float a = 0.0; for (int i = 0; i < 5; i++) { float f = float(i); float y = 0.5 + 0.30 * sin(vU.x * (7.0 + f * 2.3) + uT * (0.8 + f * 0.25) + f * 1.9); a += 0.05 / (0.05 + 9.0 * abs(vU.y - y)); } a *= smoothstep(0.0, 0.10, vU.x) * smoothstep(1.0, 0.90, vU.x) * smoothstep(0.0, 0.18, vU.y) * smoothstep(1.0, 0.82, vU.y); gl_FragColor = vec4(mix(vec3(0.16, 0.58, 1.0), vec3(1.0), a * 0.35) * 1.1, clamp(a * 0.75 * uK, 0.0, 1.0)); }' }), river = new THREE.Mesh(new THREE.PlaneGeometry(2 * R - 0.03, 1).rotateX(-Math.PI / 2), flow), deep = mesh(new THREE.PlaneGeometry(2 * R - 0.03, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x0c2340, transparent: true, opacity: 0, depthWrite: false }), 0, 0.0016, Z0); river.position.set(0, 0.0040, Z0); river.renderOrder = 2; g.add(deep, river);
 
-  // hovering situation
-  const card = new THREE.Group(); g.add(card);
-  const cs = sign(0.5, 0.115, '', { color: '#fff7e6', border: '#d4ad55', fs: 62 }); card.add(cs);
-  const cg = glow(0xffd27a, 0.5, 0.3); cs.add(cg);
-  card.visible = false;
+  // ---------------- the three causes on the lit shore
+  const bins = BINS.map((b, i) => { const o = plinth(b.c, 0.052, 0.026, { glowSize: 0.26 }); o.position.set(BX[i], TOP, BZ); far.add(o); const h = new THREE.Group(); h.position.y = o.userData.top; o.add(h); const w = i ? 0.150 : 0.158, tag = words(LAB[i], w, { border: b.c, size: 88, px: 520 }); tag.position.set(BX[i], TOP + 0.004, BZ + (i ? 0.082 : 0.074)); far.add(tag); const r = { i, b, o, h, tag, w, hop: 0, bad: 0, n: 0 }; r.z = zone(0.164, 0.13, 0.15, V(BX[i], TOP + 0.055, BZ + 0.030)); far.add(r.z); ctx.tap(r.z, () => pick(r)); return r; });
+  props('abc').then((M) => { bins.forEach((r) => r.h.add(prop(M, TOOL[r.i][0], r.i === 2 ? { 1: 0xffe7a6 } : {}, { k: TOOL[r.i][1], ...(r.i === 2 ? { roughness: 0.14 } : {}) }))); });
+
+  // ---------------- the ruled shore: a pencil, and learners who wait for the way across
+  const pen = new THREE.Group(), pr = 0.0078, pb = mesh(new THREE.CylinderGeometry(pr, pr, 0.118, 6), enamel(0xe9a92f, { roughness: 0.3 })), pc = mesh(new THREE.CylinderGeometry(0.0022, pr, 0.020, 24), wood(0xe0b27c, { scale: 6 }), 0, 0.069, 0), pt = mesh(new THREE.ConeGeometry(0.0022, 0.006, 18), enamel(0x2a2c33), 0, 0.082, 0), pf = mesh(new THREE.CylinderGeometry(pr * 1.04, pr * 1.04, 0.012, 24), gold, 0, -0.064, 0), pe = mesh(new THREE.CylinderGeometry(pr * 0.98, pr * 0.94, 0.012, 24), enamel(0xe0707e, { roughness: 0.6 }), 0, -0.075, 0); pen.add(pb, pc, pt, pf, pe); pen.rotation.set(Math.PI / 2, 0, 1.28, 'YXZ'); pen.rotation.order = 'YXZ'; pen.rotation.set(-Math.PI / 2, 1.18, 0); pen.position.set(-0.062, TOP + 0.0085, 0.176); near.add(on(pen));
+  const kids = [[0.146, 0.062, 0x3b8fe0, 0xf0c49c], [0.074, 0.074, 0xf29a2e, 0xc98a60], [-0.134, 0.066, 0x7ab648, 0xe2ab82], [0.008, 0.060, 0xd8506a, 0xf3cfae]].map(([x, z, c, sk], q) => { const o = peg(c, sk, 2.1); o.position.set(x, TOP + 0.001, z); near.add(o); return { g: o, x, z, q, tx: (q - 1.5) * -0.056 }; });
+
+  // ---------------- the planks
+  const planks = ITEMS.map((_, i) => { const o = new THREE.Group(), w = 0.050, m = enamel(0xffffff, { roughness: 0.32 }), b = box(w, 0.0060, 1, 0.0018, walnut), c = box(w - 0.010, 0.0024, 1, 0.0010, m), n = [-1, 1].map((s) => mesh(new THREE.SphereGeometry(0.0030, 14, 10), gold, 0, 0.0052, s)); c.position.y = 0.0036; o.add(on(b), on(c), ...n); o.position.set((2.5 - i) * 0.056, TOP + 0.0040, Z0); o.visible = false; g.add(o); return { o, b, c, n, m, t0: 0 }; });
+
+  const cards = ITEMS.map((q) => { const s = words(two(q.t), QW, { border: 0xd4ad55, size: 88, px: 960 }); s.visible = false; g.add(s); return s; });
   const order = (() => { const o = shuffle([0, 1, 2, 3, 4, 5], 9); // never two of the same cause back to back
     for (let k = 1; k < 6; k++) if (ITEMS[o[k]].b === ITEMS[o[k - 1]].b) { for (let j = k + 1; j < 6; j++) if (ITEMS[o[j]].b !== ITEMS[o[k - 1]].b && (j + 1 >= 6 || ITEMS[o[j]].b !== ITEMS[o[k + 1 < 6 ? k + 1 : k]].b || true)) { [o[k], o[j]] = [o[j], o[k]]; break; } }
     return o; })();
-  const spawn = new THREE.Vector3(0, TH + 0.23, 0.15);
-  let round = -1, solved = 0, tries = 0, fl = null, fall = null, nextAt = 3.6, pend = 0, t0c = 0, gap = 0.7, fin = false, finT = -1;
-  function next() { round++; if (round >= 6) { finT = S.now; return; } cs.userData.set(ITEMS[order[round]].t); card.visible = true; card.scale.setScalar(0.0001); card.position.copy(spawn); t0c = S.now; fall = null; ctx.ui.hud('ما السبب الأقوى للفجوة؟'); }
-  function pick(r) {
-    if (round < 0) return;
-    if (!card.visible || fl || fall) { ctx.ui.card({ tag: 'سبب', title: r.b.t, body: r.b.why, color: r.b.c }); return; }
-    const it = ITEMS[order[round]];
-    if (it.b === r.i) {
-      solved++; ctx.sfx.good?.(); fl = { t0: S.now, from: card.position.clone(), r };
-      const p = planks[solved - 1]; p.userData.born = S.now; p.userData.m.material.color.setHex(r.b.c); p.userData.stripe.material.color.setHex(r.b.c); p.visible = true;
-      ctx.ui.card({ tag: 'سبب', title: r.b.t, body: r.b.why, color: r.b.c });
-      ctx.ui.hud(`${['', 'لوح', 'لوحان', 'ثلاثة ألواح', 'أربعة ألواح', 'خمسة ألواح'][solved] || 'اكتمل الجسر'}`);
-    } else {
-      tries++; ctx.sfx.bad?.(); fall = { t0: S.now, from: card.position.clone() }; r.bad = S.now; ctx.ui.toast('ليس هذا السبب، سقط الموقف في الهوّة');
-    }
-  }
-  const crown = new THREE.Mesh(new THREE.TorusGeometry(R + 0.03, 0.003, 8, 120), new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0, toneMapped: false })); crown.rotation.x = Math.PI / 2; crown.position.y = TH + 0.012; g.add(crown);
-  ctx.ui.hud('الفجوة الرقمية');
-  const gapTarget = () => G0 * (1 - solved / 6) + 0.0;
+  let rd = -1, solved = 0, fly = null, fall = null, t0c = 0, gap = G0, over = 0, act = null; const QP = V(0, TOP + 0.250, -0.215), to = V();
+  function next() { rd++; if (rd >= 6) { over = S.now; T.at(1.9, () => { S.burst(V(0, TOP + 0.10, -0.02), 0xffd27a, 60, 0.6, 0.036); ctx.sfx.good?.(); ctx.ui.card({ tag: 'الفجوة الرقمية', title: 'ثلاثة أسباب', body: 'قلة الدخول إلى التكنولوجيا، وقلة المعرفة في كيفية استخدامها، وقلة المعرفة في فوائدها (موليناري، ٢٠١٢).', color: 0x3b8fe0 }); ctx.ui.done(); }); return; } act = cards[order[rd]]; act.position.copy(QP); act.visible = true; t0c = S.now; ctx.ui.hud('ما السبب الأقوى للفجوة؟'); }
+  function pick(r) { if (rd < 0) return; const info = () => ctx.ui.card({ tag: 'سبب', title: r.b.t, body: r.b.why, color: r.b.c }); if (rd >= 6 || !act || fly || fall || S.now - t0c < 0.3) { r.hop = 1; info(); return; } if (ITEMS[order[rd]].b === r.i) { const p = planks[solved]; solved++; r.n++; r.hop = 1; ctx.sfx.good?.(); fly = { t0: S.now, r }; p.t0 = S.now + 0.35; p.m.color.setHex(r.b.c); info(); ctx.ui.hud(`${['', 'لوح', 'لوحان', 'ثلاثة ألواح', 'أربعة ألواح', 'خمسة ألواح'][solved] || 'اكتمل الجسر'}`); } else { ctx.sfx.bad?.(); fall = { t0: S.now }; r.bad = 1; ctx.ui.toast('ليس هذا السبب، سقط الموقف في الهوّة'); } }
+  T.at(3.0, next); ctx.ui.hud('الفجوة الرقمية');
 
   S.loop((t, dt, e) => {
-    const bt = ease(t / 1.6);
-    const tg = t < 1.8 ? THREE.MathUtils.lerp(0.9, G0, bt) : gapTarget();
-    gap = t < 1.8 ? tg : THREE.MathUtils.damp(gap, tg, 2.6, dt);
-    farH.position.z = -gap / 2; nearH.position.z = gap / 2;
-    abyss.scale.set(Math.max(0.0001, gap + 0.14), R * 2.04, 1); abyss.material.opacity = 0.95 * clamp01(gap / 0.06);
-    seam.material.opacity = (1 - clamp01(gap / 0.05)) * (0.5 + 0.2 * Math.sin(t * 3)) * (solved ? 1 : 0);
-    planks.forEach((p, i) => { const u = p.userData; if (!p.visible) return; const k = easeBack((t - u.born) / 0.7); p.scale.set(Math.max(0.0001, k), Math.max(0.0001, k), 1); u.m.scale.z = gap + 0.09; u.stripe.scale.z = Math.max(0.2, gap + 0.07); p.position.y = TH + 0.007 + 0.01 * (1 - clamp01(k)); p.scale.z = 1; if (gap < 0.012) p.visible = (solved < 6) ? true : t - finT < 0.8; });
-    const yaw = faceYaw(g, cam);
-    tab.forEach((r) => { const bd = clamp01(1 - (t - r.bad) / 0.5); r.o.position.x = (r.i - 1) * 0.225 + Math.sin((t - r.bad) * 55) * 0.008 * bd; });
-    if (round < 0 && t > nextAt) { next(); nextAt = 1e9; }
-    if (card.visible) {
-      card.rotation.y = yaw;
-      if (fl) {
-        const u = sm((t - fl.t0) / 0.9); const tp = fl.r.o.position;
-        card.position.set(THREE.MathUtils.lerp(fl.from.x, tp.x, u), THREE.MathUtils.lerp(fl.from.y, TH + 0.16, u) + Math.sin(u * Math.PI) * 0.1, THREE.MathUtils.lerp(fl.from.z, tp.z, u));
-        card.scale.setScalar(Math.max(0.05, 1 - u * 0.9));
-        if (u >= 1) { card.visible = false; burstAt(S, fl.r.o, fl.r.b.c, 28, 0.5, 0.03); fl = null; pend = t + 0.7; }
-      } else if (fall) {
-        const u = clamp01((t - fall.t0) / 0.9);
-        card.position.set(fall.from.x * (1 - sm(u * 2)), THREE.MathUtils.lerp(fall.from.y, -0.1, u * u) + Math.sin(Math.min(1, u * 2) * Math.PI) * 0.04, THREE.MathUtils.lerp(fall.from.z, 0, sm(u * 2)));
-        card.scale.setScalar(Math.max(0.05, 1 - u * 0.7)); card.rotation.z = u * 1.6;
-        if (u >= 1) { card.rotation.z = 0; card.visible = true; card.position.copy(spawn); t0c = t; fall = null; }
-      } else {
-        card.rotation.z = 0; card.position.set(0, spawn.y + 0.01 * Math.sin(t * 2), spawn.z); card.scale.setScalar(Math.max(0.0001, easeBack((t - t0c) / 0.7)));
-        cg.material.opacity = 0.3 + 0.12 * Math.sin(t * 3);
-      }
-    }
-    if (pend && t > pend) { pend = 0; next(); }
-    if (finT > 0) {
-      const u = clamp01((t - finT) / 1.2); crown.material.opacity = 0.9 * u; crown.rotation.z = t * 0.4;
-      if (!fin && t - finT > 0.5) { fin = true; burstAt(S, farH, 0xffd27a, 60, 0.7, 0.045); ctx.sfx.good?.(); ctx.ui.card({ tag: 'الفجوة الرقمية', title: 'ثلاثة أسباب', body: 'قلة الدخول إلى التكنولوجيا، وقلة المعرفة في كيفية استخدامها، وقلة المعرفة في فوائدها (موليناري، ٢٠١٢).', color: 0x3b8fe0 }); ctx.ui.done(); }
-    }
+    T.run(t); const want = G0 * (1 - solved / 6), open = smooth(clamp01((t - 1.0) / 1.0)); gap = THREE.MathUtils.damp(gap, want, 2.6, dt); const G = gap * open; if (t > 0.9) { far.position.z = Z0 - G / 2; near.position.z = Z0 + G / 2; } else { far.position.z = near.position.z = Z0; } river.scale.z = deep.scale.z = Math.max(0.001, G + 0.02); flow.uniforms.uT.value = t; flow.uniforms.uK.value = open * clamp01(G / 0.02) * e; deep.material.opacity = 0.72 * open * clamp01(G / 0.01) * e; far.userData.m.emissiveIntensity = 0.28 + 0.05 * Math.sin(t * 2) + 0.05 * solved;
+    if (act && !fly && !fall) { const k = easeBack(clamp01((t - t0c) / 0.5)) * e; setSpr(act, QW, Math.max(0.001, k)); act.position.set(QP.x, QP.y + Math.sin(t * 1.5) * 0.004, QP.z); }
+    if (fly) { const u = (t - fly.t0) / 0.85, k = smooth(u); to.set(BX[fly.r.i], TOP + 0.09, BZ + far.position.z); act.position.lerpVectors(QP, to, k); act.position.y += Math.sin(Math.PI * k) * 0.04; setSpr(act, QW, Math.max(0.001, (1 - 0.92 * k) * e)); if (u >= 1) { act.visible = false; act = null; S.burst(to, fly.r.b.c, 26, 0.42, 0.026); fly = null; T.at(0.8, next); } }
+    if (fall) { const u = (t - fall.t0) / 1.0, k = clamp01(u); act.position.set(QP.x + Math.sin(k * 14) * 0.012, QP.y - (QP.y - 0.01) * k * k, QP.z + (Z0 - QP.z) * smooth(k)); setSpr(act, QW, Math.max(0.001, (1 - 0.85 * smooth((k - 0.35) / 0.65)) * e)); act.material.rotation = Math.sin(k * 9) * 0.12; if (u >= 1) { act.material.rotation = 0; S.burst(V(0, 0.02, Z0), 0x7fd6ff, 22, 0.35, 0.024); fall = null; t0c = t; } }
+    planks.forEach((p, i) => { if (!p.t0 || t < p.t0) return; const k = easeBack(clamp01((t - p.t0) / 0.6)), L = G + 0.052; p.o.visible = true; p.o.position.y = TOP + 0.0040 + 0.060 * (1 - clamp01(k)); p.o.scale.setScalar(Math.max(0.0001, k * e)); p.b.scale.z = L; p.c.scale.z = L - 0.006; p.n.forEach((n, q) => { n.position.z = (q ? 1 : -1) * (L / 2 - 0.008); }); });
+    bins.forEach((r, i) => { r.hop = Math.max(0, r.hop - dt * 1.1); r.bad = Math.max(0, r.bad - dt * 1.8); const h = Math.sin(r.hop * Math.PI); r.h.position.y = r.o.userData.top + 0.016 * h; r.h.rotation.y = Math.sin(t * 0.7 + i * 1.7) * 0.30; r.h.rotation.z = Math.sin(r.bad * 30) * 0.08 * r.bad; r.o.userData.glow.material.opacity = (0.08 + 0.05 * Math.sin(t * 2.3 + i) + 0.10 * r.n + 0.3 * h) * e; r.o.userData.pad.material.emissiveIntensity = 0.08 + 0.22 * r.n; const q = easeBack(clamp01((t - 1.7 - i * 0.12) / 0.5)) * e; r.tag.visible = q > 0.02; setSpr(r.tag, r.w, Math.max(0.001, q)); });
+    kids.forEach((k) => { const q = easeBack(clamp01((t - 1.2 - k.q * 0.12) / 0.6)) * e, w = over ? clamp01((t - over - 0.2 - k.q * 0.18) / 1.5) : 0, sw = smooth(w), hop = Math.abs(Math.sin(w * Math.PI * 4)), idle = Math.max(0, Math.sin(t * 1.9 - k.q * 1.5) - 0.7) * (w > 0 ? 0 : 1), joy = w >= 1 ? Math.abs(Math.sin(t * 4.4 + k.q * 0.8)) : 0; k.g.scale.set(2.1 * Math.max(0.0001, q), 2.1 * Math.max(0.0001, q * (1 + 0.05 * hop)), 2.1 * Math.max(0.0001, q)); k.g.position.set(k.x + (k.tx - k.x) * sw, TOP + 0.001 + 0.026 * hop * (w < 1 ? 1 : 0) + 0.020 * idle + 0.012 * joy + 0.004 * Math.sin(Math.PI * sw), k.z + (-0.030 - k.z) * sw); k.g.rotation.z = Math.sin(w * Math.PI * 4) * 0.12 * (w < 1 ? 1 : 0); });
   });
   return { update: S.update };
 }

@@ -8,6 +8,7 @@ import { PAGE_H, FX, sweepBand, ease, easeBack, fontsReady, syncLines } from './
 import { sfx, unlockAudio, isMuted, setMuted } from './sound.js?v=43';
 import { bumpVisit, memory, bridge, isFacing, paperVideo, roomLight, liftOff } from './extras.js?v=43';
 import { captureWorkers, installFast, stopPack } from './fast.js?v=43';
+import { isCode, makeCode, peerName, readCommand, readState } from './remote-link.js?v=43';
 
 const $ = (id) => document.getElementById(id);
 const asset = (path) => new URL(path, import.meta.url).href;
@@ -602,11 +603,25 @@ function packFailed() {
   $('loading').classList.remove('hidden');
   $('loadingText').textContent = 'تعذّر تحميل صفحات الكتاب. تأكد من الاتصال ثم افتح الصفحة من جديد.';
 }
+// The camera may wait for the visitor's permission, so a slow start is explained, never cut off:
+// if it begins after all, the message goes away by itself.
+const SLOW_START_MS = 15000;
+let slowStart = null;
+function cameraIsSlow() {
+  const retry = document.createElement('button');
+  retry.className = 'btn btn-gold'; retry.textContent = 'أعد المحاولة';
+  retry.onclick = () => location.reload();
+  const note = document.createElement('small');
+  note.style.cssText = 'opacity:.8;display:block;margin:.5em 0 1em';
+  note.textContent = 'إن سألك المتصفح عن الكاميرا فاسمح له. وإن لم يسألك فأعد المحاولة.';
+  $('loadingText').replaceChildren('تأخّر تجهيز الكاميرا.', note, retry);
+}
 async function startAR(id = packId) {
   packId = id;
   const pack = PACKS.find((p) => p.id === id);
   await enterExp('ar');
   $('loading').classList.remove('hidden'); $('loadingText').textContent = 'نجهّز الكاميرا… (أول مرة تحتاج لحظات فقط)';
+  clearTimeout(slowStart); slowStart = setTimeout(cameraIsSlow, SLOW_START_MS);
   try {
     const { MindARThree } = await import('mindar-image-three');
     const cores = navigator.hardwareConcurrency || 4;
@@ -713,6 +728,7 @@ async function startAR(id = packId) {
     vid.addEventListener('resize', onVideoShape);
     ar.cleanup = () => { vid.removeEventListener('resize', onVideoShape); refitTimers.forEach(clearTimeout); ro?.disconnect(); vv?.removeEventListener('resize', refit); removeEventListener('orientationchange', refit); screen.orientation?.removeEventListener?.('change', refit); };
     refit();
+    clearTimeout(slowStart);
     $('loading').classList.add('hidden');
     $('scan').classList.remove('hidden');
     // the book-map star was removed from the camera view
@@ -720,6 +736,7 @@ async function startAR(id = packId) {
     if (test) { test.since = performance.now(); renderTest(); }
   } catch (err) {
     console.error(err);
+    clearTimeout(slowStart);
     $('loading').classList.remove('hidden');
     $('loadingText').innerHTML = 'الموسوعة الحيّة تعمل بالكاميرا فقط.<br><small style="opacity:.8;display:block;margin:.5em 0 1em">اسمح للمتصفح باستخدام الكاميرا ثم اضغط «أعد المحاولة». وإن رفضتها سابقاً ففعّلها من إعدادات الموقع في المتصفح.</small><button class="btn btn-gold" id="retryCam">أعد المحاولة</button>';
     $('retryCam').onclick = () => { stopAR(); startAR(); };
@@ -727,6 +744,7 @@ async function startAR(id = packId) {
   }
 }
 function stopAR() {
+  clearTimeout(slowStart);
   clearInterval(rotor); rotor = null;
   fastWorkers.forEach((w) => w.terminate()); stopPack(); fastWorkers = [];
   if (!ar) return;
@@ -895,23 +913,26 @@ const lecture = {
     const box = $('lecture'); box.classList.remove('hidden');
     box.innerHTML = '<small>نجهّز وضع المحاضرة…</small>';
     try {
-      const code = String(Math.floor(1000 + Math.random() * 9000));
+      const code = makeCode();
       const Peer = (await import(PEERJS)).Peer;
       const QR = await import(QRCODE); const toDataURL = (QR.default || QR).toDataURL;
       const remoteUrl = `${location.origin}${location.pathname}?remote=${code}`;
-      const peer = new Peer(`dr-living-${code}`);
+      const peer = new Peer(peerName(code));
       const qr = await toDataURL(remoteUrl, { margin: 1, width: 300 });
-      box.innerHTML = `<b>وضع المحاضرة</b><img src="${qr}" alt=""><div class="code">${code}</div><small>امسح الرمز بجوالك لتتحكم في العرض</small>`;
+      box.innerHTML = `<b>وضع المحاضرة</b><img src="${qr}" alt=""><small>امسح الرمز بجوالك لتتحكم في العرض</small>`;
       peer.on('connection', (conn) => {
+        // One phone drives the page. Another that scans the code meanwhile is turned away.
+        if (this.conn?.open) { conn.on('open', () => conn.close()); return; }
         this.conn = conn;
         conn.on('open', () => { box.innerHTML = '<b>✦ جوال المحاضر متصل</b>'; setTimeout(() => box.classList.add('hidden'), 2500); this.sendState(); });
-        conn.on('data', (m) => this.onRemote(m));
-        conn.on('close', () => { box.classList.remove('hidden'); box.innerHTML = `<b>انقطع الاتصال</b><img src="${qr}" alt=""><div class="code">${code}</div>`; });
+        conn.on('data', (m) => { if (this.conn === conn) this.onRemote(readCommand(m)); });
+        conn.on('close', () => { if (this.conn !== conn) return; this.conn = null; box.classList.remove('hidden'); box.innerHTML = `<b>انقطع الاتصال</b><img src="${qr}" alt=""><small>امسح الرمز من جديد للمتابعة</small>`; });
       });
       peer.on('error', () => { box.innerHTML = '<small>تعذّر وضع المحاضرة الآن؛ استخدم الأسهم في الأسفل.</small>'; });
     } catch { box.innerHTML = '<small>تعذّر وضع المحاضرة الآن؛ استخدم الأسهم في الأسفل.</small>'; }
   },
   onRemote(m) {
+    if (!m) return;
     if (m.type === 'next') step(1);
     if (m.type === 'prev') step(-1);
     if (!current) return;
@@ -927,11 +948,12 @@ async function startRemote(code) {
   $('home').classList.add('hidden'); $('exp').classList.add('hidden');
   const r = $('remote'); r.classList.remove('hidden');
   r.innerHTML = '<h2>جهاز التحكّم</h2><div class="now" id="rNow">نتصل بالعرض…</div>';
+  if (!isCode(code)) { $('rNow').textContent = 'هذا الرمز لم يعد صالحاً؛ امسح الرمز الظاهر على الشاشة.'; return; }
   try {
     const Peer = (await import(PEERJS)).Peer;
     const peer = new Peer();
     peer.on('open', () => {
-      const conn = peer.connect(`dr-living-${code}`, { reliable: true });
+      const conn = peer.connect(peerName(code), { reliable: true });
       const send = (m) => conn.open && conn.send(m);
       conn.on('open', () => {
         r.innerHTML = `<h2>جهاز التحكّم</h2><div class="now" id="rNow">متصل ✦</div>
@@ -946,15 +968,21 @@ async function startRemote(code) {
         $('rBehind').onclick = () => send({ type: 'behind' });
         $('rReset').onclick = () => { $('rYaw').value = 0; $('rZoom').value = 100; send({ type: 'reset' }); };
       });
-      conn.on('data', (m) => {
-        if (m.type !== 'state' || !$('remoteChoices')) return;
-        $('rNow').innerHTML = `${m.label}${m.chapter ? ` · ${m.chapter}` : ''}<br>${m.title}`;
+      conn.on('data', (message) => {
+        const m = readState(message);
+        if (!m || !$('remoteChoices')) return;
+        const where = m.chapter ? `${m.label} · ${m.chapter}` : m.label;
+        $('rNow').replaceChildren(where, document.createElement('br'), m.title);
         $('rYaw').value = 0; $('rZoom').value = 100;
         // Pages printed flat stay flat on the projector too, so their sliders rest.
         $('rYaw').disabled = $('rZoom').disabled = !m.free;
         $('rYawRow').classList.toggle('off', !m.free); $('rZoomRow').classList.toggle('off', !m.free);
-        $('remoteChoices').innerHTML = m.choices.map((c, k) => `<button data-k="${k}">${c}</button>`).join('');
-        $('remoteChoices').querySelectorAll('button').forEach((b) => (b.onclick = () => send({ type: 'choice', k: +b.dataset.k })));
+        $('remoteChoices').replaceChildren(...m.choices.map((label, k) => {
+          const b = document.createElement('button');
+          b.textContent = label;
+          b.onclick = () => send({ type: 'choice', k });
+          return b;
+        }));
       });
       conn.on('close', () => ($('rNow').textContent = 'انقطع الاتصال؛ امسح الرمز من جديد.'));
     });
@@ -1042,7 +1070,7 @@ if ('serviceWorker' in navigator && !params.has('nosw')) {
 }
 
 // Opening the link goes straight to the camera. `?home` opens the gallery; `?lecture` the projector view;
-// `?remote=1234` the lecturer's phone remote; `#show=3` or `#show=<id>` a page without camera.
+// `?remote=…` the lecturer's phone remote; `#show=3` or `#show=<id>` a page without camera.
 const m = location.hash.match(/show=([\w-]+)/);
 if (params.get('remote')) startRemote(params.get('remote'));
 else if (params.has('lecture')) lecture.start();

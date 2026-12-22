@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { scene, plinth, contactShadow, sign, paintTex, drawText, RB, GL, TAU, sm, mat, glossy, goldMat, shadowed, glow, ease, easeBack, clamp01, burstAt, lightPool, faceYaw, toAr } from '../lib/b7-kit.js?v=41';
+import { scene, plinth, contactShadow, sign, paintTex, drawText, RB, GL, TAU, sm, mat, glossy, goldMat, shadowed, glow, ease, easeBack, clamp01, burstAt, lightPool, faceYaw, toAr } from '../lib/b7-kit.js?v=43';
 export const meta = { free: true, center: [0.48, 0.6], typeLabel: 'لعبة رهان' };
 
 // A tower of light rises from a city. Before each question you stake 1-3 gold coins on your confidence; a right answer lights that many
@@ -15,7 +15,7 @@ const NT = 15, TT = 0.024, hx = (c) => '#' + c.toString(16).padStart(6, '0');
 const BLUE = 0x3b8fe0, ORG = 0xf29a2e, GRN = '#4a9a3a', RED = '#d9344b';
 
 export default function build(ctx) {
-  const S = scene(ctx, meta, 1.0), g = S.g, cam = ctx.camera;
+  const S = scene(ctx, meta, 0.86), g = S.g, cam = ctx.camera;
   const pad = plinth(0.37, { color: 0x23375a }); g.add(pad); S.part(pad, 0.1, { dur: 0.8, rise: 0 });
   g.add(contactShadow(1.0, 1.0, 0.4));
   const wash = lightPool(BLUE, 0.4, 0.0); wash.position.y = 0.027; g.add(wash);
@@ -81,7 +81,7 @@ export default function build(ctx) {
   });
 
   // question plate above the tower
-  const qp = new THREE.Group(); qp.position.set(0, top + 0.78, 0); g.add(qp);
+  const qp = new THREE.Group(); qp.position.set(0, top + 0.70, 0); g.add(qp);
   const qs = sign(0.52, 0.11, '', { color: '#fff7e6', border: '#d4ad55', fs: 60 }); qp.add(qs); qp.visible = false;
 
   let phase = 'wait', round = -1, st = 0, score = 0, shown = 0, fin = false, finT = -1, tNext = 3.4, tAns = 0, qT0 = 0, tries = 0;

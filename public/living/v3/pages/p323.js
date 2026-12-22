@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow, sprite } from '../../kit.js?v=41';
-import { inked } from '../../pencil.js?v=41';
-import { TAU, revealer, bumper, canvasTex, faceMat, fillText, hintGlow, pulseHint, setSpr, retext, burstAt } from '../lib/a6-kit.js?v=41';
+import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow, sprite } from '../../kit.js?v=43';
+import { inked } from '../../pencil.js?v=43';
+import { contact } from '../../look.js?v=43';
+import { TAU, revealer, bumper, canvasTex, faceMat, fillText, hintGlow, pulseHint, setSpr, retext, burstAt } from '../lib/a6-kit.js?v=43';
 
 export const meta = { free: true, center: [0.46, 0.37], typeLabel: 'أدلة تدور' };
 
@@ -34,7 +35,7 @@ export default function build(ctx) {
   const g = new THREE.Group(); g.position.copy(P(meta.center[0], meta.center[1])); g.scale.setScalar(1.3); ctx.stage.add(g);
   const R = revealer(), B = bumper();
 
-  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.16, 32), new THREE.MeshBasicMaterial({ color: 0x1b2540, transparent: true, opacity: 0.16, depthWrite: false })); shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.002; shadow.scale.set(1.2, 1, 0.7); g.add(shadow);
+  const shadow = contact(0.36, 0.22, 0.7); shadow.userData.set(1, 0); g.add(shadow);
   const under = shadow, rimR = shadow, disc = { userData: { reveal() {} } };
 
   // the phone

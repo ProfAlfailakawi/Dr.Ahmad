@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { mat, glossy, goldMat, shadowed, glow, stag, ease, easeBack, clamp01, label } from '../../kit.js?v=41';
-import { scene, RoundedBox, TAU, person2, contactShadow } from '../lib/a8-kit.js?v=41';
+import { mat, glossy, goldMat, shadowed, glow, stag, ease, easeBack, clamp01, label } from '../../kit.js?v=43';
+import { scene, RoundedBox, TAU, person2, contactShadow } from '../lib/a8-kit.js?v=43';
 export const meta = { free: true, center: [0.6, 0.444], typeLabel: 'لعبة قرارات' };
 const GL = (c, i = 1) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: i, roughness: 0.3 });
 const hex = (c) => '#' + c.toString(16).padStart(6, '0');
@@ -66,7 +66,7 @@ export default function build(ctx) {
   const stool = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.042, 0.05, 24), glossy(0x8a5a38)); stool.position.set(0.0, 0.055, -0.14); g.add(shadowed(stool));
   const teacher = person2({ body: 0xe0527f, trousers: 0x3a4a8a, hair: 0xb8462a, long: true, s: 1.35, seated: true }); teacher.position.set(0, 0.08, -0.16); teacher.rotation.y = 0; g.add(teacher); S.part(teacher, 0.5, { rise: 0.1 });
   const tu = teacher.userData; tu.armL.rotation.set(-0.95, 0, -0.35); tu.armR.rotation.set(-0.95, 0, 0.35); tu.armL.userData.elbow.rotation.x = -0.9; tu.armR.userData.elbow.rotation.x = -0.9;
-  const book = new THREE.Mesh(new RoundedBox(0.075, 0.008, 0.055, 0.003), glossy(0xf6efdf)); book.position.set(0, 0.18, -0.085); book.rotation.x = -0.9; g.add(book);
+  const book = new THREE.Mesh(new RoundedBox(0.075, 0.012, 0.055, 0.003), glossy(0x2f8f8c)); book.position.set(0, 0.185, -0.08); book.rotation.x = 0.5; g.add(book);
   const apple = new THREE.Mesh(new THREE.SphereGeometry(0.013, 12, 10), glossy(0xd9344b)); apple.position.set(0.075, 0.085, -0.14); g.add(apple);
   const KC = [[-0.17, 0xf0a32e, 0xe3b894, 0x2a211c], [0.0, 0x35b97a, 0x8a5a3a, 0x1c1713], [0.17, 0x4a9fe0, 0xc78d63, 0x6b3a1c]];
   const kids = KC.map(([x, c, sk, hr], i) => {
@@ -117,7 +117,7 @@ export default function build(ctx) {
 
   S.loop((t, dt, e) => {
     hand.rotation.z = -t * 0.5;
-    tu.head.rotation.y = Math.sin(t * 0.6) * 0.3; book.rotation.x = -0.9 + Math.sin(t * 1.4) * 0.03;
+    tu.head.rotation.y = Math.sin(t * 0.6) * 0.3; book.rotation.x = 0.5 + Math.sin(t * 1.4) * 0.03;
     ku.armR.rotation.x = -2.75 + Math.sin(t * 3) * 0.14;
     kids.forEach((k, i) => { k.p.userData.head.rotation.y = Math.sin(t * 0.8 + i * 2) * 0.3; });
     globe.rotation.y = t * 0.6;

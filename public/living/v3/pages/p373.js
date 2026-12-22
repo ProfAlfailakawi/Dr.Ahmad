@@ -1,9 +1,9 @@
 // p373: a four-ring cryptex crowned by a tablet. Touch a ring to turn it to its next option; the right choice locks in gold and lights its quarter of the tablet.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow } from '../../kit.js?v=41';
-import { inked } from '../../pencil.js?v=41';
-import { TAU, css, rising, halos, motes, blob, dais, canvasTex, glyph, paintWrap, roundRect, faceMat, shakeX } from '../lib/b6-kit.js?v=41';
+import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow } from '../../kit.js?v=43';
+import { inked } from '../../pencil.js?v=43';
+import { TAU, css, rising, halos, motes, blob, dais, canvasTex, glyph, paintWrap, roundRect, faceMat, shakeX } from '../lib/b6-kit.js?v=43';
 
 export const meta = { free: true, center: [0.5, 0.5], typeLabel: 'لعبة تصميم', title: 'صمّم حصة الآيباد' };
 
@@ -29,7 +29,7 @@ const A = 0.145, PW = 0.46, PH = 0.098, RH = 0.1, GAP = 0.15, Y0 = 0.075;
 const QX = [0.5, 0.25], QUAD = [[1, 0], [0, 0], [1, 1], [0, 1]]; // [col from right, row]
 
 export default function build(ctx) {
-  const g = new THREE.Group(); g.position.copy(P(meta.center[0], meta.center[1])); g.scale.setScalar(0.86); ctx.stage.add(g);
+  const g = new THREE.Group(); g.position.copy(P(meta.center[0], meta.center[1])); g.scale.setScalar(0.72); ctx.stage.add(g);
   const rise = rising(), hal = halos();
   g.add(blob(0.5, 0.3));
   const mo = motes(g, 16, { r: 0.42, h: 0.8, color: 0xcfe0ff });
@@ -83,11 +83,11 @@ export default function build(ctx) {
     });
     const draw = (p, state) => { // 0 normal, 1 wrong, 2 right
       const gg = p.gg, W = p.cv.width, H = p.cv.height; gg.clearRect(0, 0, W, H);
-      const c = css(s.c); gg.fillStyle = state === 2 ? c : state === 1 ? '#f9e3df' : '#fbf8ef'; roundRect(gg, 0, 0, W, H, 40); gg.fill();
+      const c = css(s.c); gg.fillStyle = state === 2 ? c : state === 1 ? '#f9e3df' : '#fbf8ef'; gg.fillRect(0, 0, W, H);
       if (state !== 2) { gg.fillStyle = c; gg.fillRect(0, 0, 22, H); }
       gg.fillStyle = state === 2 ? 'rgba(255,255,255,.96)' : state === 1 ? '#e0603f' : c; gg.beginPath(); gg.arc(W - 96, H / 2, 66, 0, TAU); gg.fill();
       glyph(gg, state === 2 ? 'check' : state === 1 ? 'cross' : s.gl, W - 96, H / 2, 82, state === 2 ? c : '#ffffff', state === 1 ? '#e0603f' : c);
-      paintWrap(gg, s.opts[p.j][0], (W - 190) / 2 + 20, H / 2, W - 290, 84, state === 2 ? '#ffffff' : state === 1 ? '#a8402b' : '#1f2b3a', 900, 1.2, 2);
+      paintWrap(gg, s.opts[p.j][0], (W - 190) / 2 + 20, H / 2, W - 290, 68, state === 2 ? '#ffffff' : state === 1 ? '#a8402b' : '#1f2b3a', 900, 1.2, 2);
       p.tex.needsUpdate = true;
     };
     panels.forEach((p) => draw(p, 0));

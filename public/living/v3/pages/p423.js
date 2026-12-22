@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { scene, contactShadow, sign, paintTex, drawText, rr, RB, GL, TAU, sm, mat, glossy, goldMat, shadowed, glow, ease, easeBack, clamp01, burstAt, lightPool, shuffle, faceYaw } from '../lib/b7-kit.js?v=41';
+import { scene, contactShadow, sign, paintTex, drawText, rr, RB, GL, TAU, sm, mat, glossy, goldMat, shadowed, glow, ease, easeBack, clamp01, burstAt, lightPool, shuffle, faceYaw } from '../lib/b7-kit.js?v=43';
 export const meta = { free: true, center: [0.46, 0.62], typeLabel: 'لعبة تصنيف' };
 
 // A stone platform torn in two by a glowing rift. A situation hovers on the near half: tap the tablet (on the far half) that names
@@ -60,7 +60,7 @@ function half(far) {
 }
 
 export default function build(ctx) {
-  const S = scene(ctx, meta, 1.25), g = S.g;
+  const S = scene(ctx, meta, 1.04), g = S.g;
   const cam = ctx.camera;
   g.add(contactShadow(0.95, 1.0, 0.38));
   // the rift: a deep blue glow under the gap

@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow, sprite, lightTube } from '../../kit.js?v=41';
-import { inked } from '../../pencil.js?v=41';
-import { TAU, revealer, bumper, canvasTex, faceMat, fillText, hintGlow, pulseHint, setSpr, burstAt } from '../lib/a6-kit.js?v=41';
+import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow, sprite, lightTube } from '../../kit.js?v=43';
+import { inked } from '../../pencil.js?v=43';
+import { contact } from '../../look.js?v=43';
+import { TAU, revealer, bumper, canvasTex, faceMat, fillText, hintGlow, pulseHint, setSpr, burstAt } from '../lib/a6-kit.js?v=43';
 
 export const meta = { free: true, center: [0.47, 0.7], typeLabel: 'مجسّم يتفكك' };
 
@@ -21,8 +22,8 @@ export default function build(ctx) {
   const g = new THREE.Group(); g.position.copy(P(meta.center[0], meta.center[1])); g.scale.setScalar(1.25); ctx.stage.add(g);
   const R = revealer(), B = bumper();
 
-  const sh1 = new THREE.Mesh(new THREE.CircleGeometry(0.3, 40), new THREE.MeshBasicMaterial({ color: 0x1b2540, transparent: true, opacity: 0.13, depthWrite: false })); sh1.rotation.x = -Math.PI / 2; sh1.scale.set(1.25, 1, 0.5); sh1.position.set(BX, 0.002, 0.02); g.add(sh1);
-  const sh2 = sh1.clone(); sh2.scale.set(0.45, 1, 0.3); sh2.position.set(0.3, 0.002, 0.1); g.add(sh2);
+  const sh1 = contact(0.80, 0.42, 0.26); sh1.position.x = BX; sh1.position.z = 0.02; sh1.userData.set(1, 0); g.add(sh1);
+  const sh2 = contact(0.26, 0.18, 0.5); sh2.position.x = 0.3; sh2.position.z = 0.1; sh2.userData.set(1, 0); g.add(sh2);
   const under = { scale: { setScalar() {} } }, edge = under;
 
   // stand

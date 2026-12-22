@@ -1,7 +1,7 @@
 // Shared helpers for the a5 batch of hand-built pages (icons, touch halos, build-in rig, plinths).
 import * as THREE from 'three';
-import { ease, easeBack, clamp01, stag, glow, textCanvas, mat, glossy, goldMat, shadowed } from '../../kit.js?v=41';
-import { inked } from '../../pencil.js?v=41';
+import { ease, easeBack, clamp01, stag, glow, textCanvas, mat, glossy, goldMat, shadowed } from '../../kit.js?v=43';
+import { inked } from '../../pencil.js?v=43';
 
 export const css = (c) => '#' + c.toString(16).padStart(6, '0');
 export const TAU = Math.PI * 2;
@@ -50,7 +50,7 @@ export function iconTexture(kind, o) { const t = new THREE.CanvasTexture(iconCan
 // Round coloured medallion that always faces the camera (no aspect => not counted as a text label).
 export function badge(kind, color, size = 0.05) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTexture(kind, { bg: css(color), size: 128 }), transparent: true, depthWrite: false, toneMapped: false }));
-  s.scale.setScalar(size); s.renderOrder = 7; return s;
+  s.scale.setScalar(size); s.renderOrder = 7; s.userData.plate = true; return s;
 }
 // Hex prism coin whose top face carries an icon (axis = local Y).
 export function hexCoin(kind, color, r = 0.04, h = 0.014) {

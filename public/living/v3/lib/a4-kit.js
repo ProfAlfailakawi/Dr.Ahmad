@@ -1,7 +1,7 @@
 // Shared helpers of the builder "a4" (pages 237-275): rise-in sequencer, touch halos, ring dais, tags, motes.
 import * as THREE from 'three';
-import { ease, easeBack, clamp01, stag, mat, goldMat, glow } from '../../kit.js?v=41';
-import { tagSprite, solidTag, setSpr } from '../../v2/common.js?v=41';
+import { ease, easeBack, clamp01, stag, mat, goldMat, glow } from '../../kit.js?v=43';
+import { tagSprite, solidTag, setSpr } from '../../v2/common.js?v=43';
 
 export { tagSprite, solidTag, setSpr };
 export const TAU = Math.PI * 2;
@@ -84,7 +84,7 @@ export function haloText(text, { size = 56, color = '#1f2b36', halo = '#ffffff',
   lines.forEach((l, k) => { const y = size * 0.15 + lh * (k + 0.5); g.globalAlpha = 0.96; g.strokeText(l, w / 2, y); g.globalAlpha = 1; g.fillStyle = col; g.fillText(l, w / 2, y); });
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false }));
-  const wu = w / 1900; sp.scale.set(wu, wu * h / w, 1); sp.userData.aspect = h / w; sp.userData.w = wu; sp.renderOrder = 6;
+  const wu = w / 1900; sp.scale.set(wu, wu * h / w, 1); sp.userData.aspect = h / w; sp.userData.w = wu; sp.userData.plate = true; sp.renderOrder = 6;
   return sp;
 }
 
@@ -95,7 +95,7 @@ export function liveTag(w0, color, o = {}) {
     if (holder.text === text && col === holder.color && holder.sp) return;
     holder.text = text; holder.color = col;
     const fresh = o.style === 'halo' ? haloText(text, { size: o.size || 56, color: o.ink || '#1f2b36' }) : fitTag(text, col, { ...o, fixed: o.fixed ? w0 : 0 });
-    holder.w = fresh.userData.w;
+    holder.w = fresh.userData.w; fresh.material.depthTest = false; fresh.renderOrder = 20;   // the current label is read even when the object turns in front of it
     if (!holder.sp) { holder.sp = fresh; holder.sp.visible = false; return; }
     holder.sp.material.map.dispose(); holder.sp.material.map = fresh.material.map; holder.sp.userData.aspect = fresh.userData.aspect; holder.sp.material.needsUpdate = true;
   };

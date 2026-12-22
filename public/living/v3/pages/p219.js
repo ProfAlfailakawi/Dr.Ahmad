@@ -1,7 +1,9 @@
 // p219 — «احترموا عقولنا»: grey "minds" hover over an open bin; tap one to catch it before it falls, it turns gold on its own pedestal; the bin lid closes when none is left.
 import * as THREE from 'three';
-import { P, ease, easeBack, clamp01, stag, glow } from '../../kit.js?v=41';
-import { rb, lathe, std, gloss, brass, add, grp, hit, Seq, Pulse, touch, chip, blob, at, TAU, INK, GOLD } from '../lib/a2.js?v=41';
+import { P, ease, easeBack, clamp01, stag, glow } from '../../kit.js?v=43';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { clay } from '../../look.js?v=43';
+import { rb, lathe, std, gloss, brass, add, grp, hit, Seq, Pulse, touch, chip, blob, at, TAU, INK, GOLD } from '../lib/a2.js?v=43';
 
 export const meta = { free: true, center: [0.5, 0.62], typeLabel: 'مجسّم تفاعلي' };
 
@@ -21,7 +23,7 @@ export default function build(ctx) {
 
   // yellow plate echoing the printed shape
   const plate = grp(g, 0, 0, 0);
-  add(plate, lathe([[0, 0], [0.31, 0], [0.322, 0.008], [0.31, 0.02], [0, 0.02]], 64), std(0xf0b814, { roughness: 0.6 }), 0, 0, 0, true);
+  add(plate, lathe([[0, 0], [0.31, 0], [0.322, 0.008], [0.31, 0.02], [0, 0.02]], 64), clay(0xf0b01c), 0, 0, 0, true);
   const rim = add(plate, new THREE.TorusGeometry(0.318, 0.004, 8, 80), brass(), 0, 0.012, 0); rim.rotation.x = Math.PI / 2;
   seq.add(plate, 0.1, 0.8, { rise: 0.05 });
 
@@ -54,14 +56,23 @@ export default function build(ctx) {
     peds.push({ x, z });
   }
 
-  // the minds: faceted grey stones
-  const geo = new THREE.IcosahedronGeometry(0.046, 0);
+  // the minds: small folded brains, grey while nobody cares for them
+  const geo = mergeVertices((() => { const q = new THREE.IcosahedronGeometry(1, 24); q.deleteAttribute('uv'); q.deleteAttribute('normal'); return q; })(), 1e-4); {
+    const p = geo.attributes.position, w = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) {
+      w.fromBufferAttribute(p, i); const { x, y, z } = w, s = Math.sign(x) || 1;
+      const a = Math.sin(y * 7 + Math.sin(z * 6 + s) * 1.9 + x * 3 * s) + 0.8 * Math.sin(z * 8.5 + Math.sin(y * 5.5 - s * 2) * 2.1), fold = 1 - Math.exp(-a * a * 5), cleft = Math.exp(-(x * x) / 0.006) * Math.max(0, 0.35 + y);
+      const under = y < -0.35 ? 0.5 + 0.5 * ((y + 1) / 0.65) : 1, r = 0.90 + fold * 0.11 - cleft * 0.26;
+      p.setXYZ(i, x * r * 0.88 * 0.05, y * r * 0.82 * under * 0.05, z * r * 1.12 * 0.05);
+    }
+    geo.computeVertexNormals();
+  }
   const stones = [];
   for (let i = 0; i < N; i++) {
     const a = (i / N) * TAU + Math.PI / N;
     const sg = grp(g, 0, 0, 0);
-    const m = new THREE.MeshStandardMaterial({ color: 0x7c8186, roughness: 0.55, metalness: 0.15, flatShading: true, emissive: 0xffc94a, emissiveIntensity: 0 });
-    const body = add(sg, geo, m, 0, 0, 0, true); body.scale.set(1, 0.85 + (i % 3) * 0.1, 0.95); body.rotation.set(i, i * 2, 0);
+    const m = new THREE.MeshStandardMaterial({ color: 0xa39ca6, roughness: 0.5, metalness: 0.05, emissive: 0xffc94a, emissiveIntensity: 0 });
+    const body = add(sg, geo, m, 0, 0, 0, true); body.rotation.set(0.12, i * 2, 0.08 * (i - 2));
     const halo = glow(0xffd27a, 0.15, 0); sg.add(halo);
     const soft = pulse.add(sg, 0xffe9a0, 0.13, 0, 0, 0, { op: 0.3, amp: 0.2 });
     hit(sg, 0.065, 0, 0, 0);
@@ -72,7 +83,7 @@ export default function build(ctx) {
   }
 
   // a decorative stone keeps falling into the bin until all are saved
-  const fall = add(g, geo, std(0x555a5f, { roughness: 0.55, flatShading: true }), 0, 0.5, 0.0);
+  const fall = add(g, geo, std(0x7d7782, { roughness: 0.55 }), 0, 0.5, 0.0);
   fall.scale.setScalar(0.8);
   // drip lines like the print
   let saved = 0, state = 'idle', pauseT = 0, done = false, cardIdx = 0;

@@ -1,93 +1,72 @@
-// p166 — ADDIE as a staircase of five lit steps: a glowing output arrives, tap the step that produces it.
-import * as THREE from 'three';
-import { P, ease, easeBack, clamp01, stag, glow, lightTube } from '../../kit.js?v=41';
-import { rb, lathe, std, lit, gloss, glass, brass, add, grp, hit, Seq, Pulse, touch, chip, plinth, blob, at, shuffled, TAU, INK, GOLD } from '../lib/a2.js?v=41';
+// ADDIE as a sheet of paper. Every stage you place correctly folds it once more, until it is a crane and flies.
+import { THREE, scene, V, picture, font, stag, easeBack, clamp01, smooth, glow, toAr, contact, lay, sunlight, TAU, card, brass, mesh, mergeGeometries, detail } from '../lib/atelier.js?v=43';
+import { shuffled } from '../lib/a2.js?v=43';
 
 export const meta = { free: true, center: [0.5, 0.54], typeLabel: 'لعبة ترتيب' };
-
 const PH = [
-  { L: 'A', col: 0x3a6fc4, out: 'خصائص المتعلم والمعوقات', title: 'التحليل · Analysis', body: 'التحليل ينتج خصائص المتعلم ووصف المعوقات وصياغة المشكلات والحاجات.' },
-  { L: 'D', col: 0x1f9aa6, out: 'أهداف قابلة للقياس وإستراتيجية', title: 'التصميم · Design', body: 'يبني التصميم على التحليل أهدافاً قابلة للقياس وإستراتيجية تدريس ومواصفات النموذج الأولي.' },
-  { L: 'D', col: 0x4fb98f, out: 'اللوحة القصصية والسيناريو', title: 'التطوير · Development', body: 'يُنتج التطوير المواد: اللوحة القصصية والسيناريو وبرامج الحاسوب.' },
-  { L: 'I', col: 0xe86f8e, out: 'ملاحظات المتعلمين وبياناتهم', title: 'التنفيذ · Implementation', body: 'يجمع التنفيذ ملاحظات المتعلمين وبياناتهم في سياق واقعي.' },
-  { L: 'E', col: 0x8a1c26, out: 'التوصيات والنموذج المعدّل', title: 'التقويم · Evaluation', body: 'ينتهي التقويم بالتوصيات وتقرير المشروع والنموذج الأولي المعدّل.' },
+  { L: 'A', c: 0x2f63b8, out: 'خصائص المتعلم والمعوقات', title: 'التحليل · Analysis', body: 'التحليل ينتج خصائص المتعلم ووصف المعوقات وصياغة المشكلات والحاجات.' },
+  { L: 'D', c: 0x14939c, out: 'أهداف قابلة للقياس وإستراتيجية', title: 'التصميم · Design', body: 'يبني التصميم على التحليل أهدافاً قابلة للقياس وإستراتيجية تدريس ومواصفات النموذج الأولي.' },
+  { L: 'D', c: 0x3f9c4e, out: 'اللوحة القصصية والسيناريو', title: 'التطوير · Development', body: 'يُنتج التطوير المواد: اللوحة القصصية والسيناريو وبرامج الحاسوب.' },
+  { L: 'I', c: 0xe08a1e, out: 'ملاحظات المتعلمين وبياناتهم', title: 'التنفيذ · Implementation', body: 'يجمع التنفيذ ملاحظات المتعلمين وبياناتهم في سياق واقعي.' },
+  { L: 'E', c: 0xcf4634, out: 'التوصيات والنموذج المعدّل', title: 'التقويم · Evaluation', body: 'ينتهي التقويم بالتوصيات وتقرير المشروع والنموذج الأولي المعدّل.' },
 ];
-
+// One square of paper in five states. The corners become wings, neck and tail; the centre becomes the back. O, wing, neck, tail, middles (x, z), beak.
+const FOLD = [
+  { o: [0, 0.012, 0], w: [1, 0, 0], h: [0, 0, 0.80], b: [0, 0, 1], t: [0, 0, -1], m: [0.5, 0, 0.5] },
+  { o: [0, 0.46, 0], w: [0.80, 0.03, 0], h: [0, 0.12, 0.62], b: [0, 0.03, 0.80], t: [0, 0.03, -0.80], m: [0.24, 0, 0.24] },
+  { o: [0, 0.30, 0], w: [0.26, 0.98, 0], h: [0, 0.14, 0.62], b: [0, 0.08, 0.82], t: [0, 0.08, -0.82], m: [0.10, 0, 0.15] },
+  { o: [0, 0.40, 0], w: [0.62, 0.90, 0], h: [0, 0.80, 0.52], b: [0, 0.94, 0.62], t: [0, 0.82, -0.66], m: [0.075, 0, 0.16] },
+  { o: [0, 0.38, 0], w: [1.04, 0.56, -0.05], h: [0, 0.86, 0.50], b: [0, 0.70, 0.72], t: [0, 0.80, -0.74], m: [0.065, 0, 0.17] },
+];
+const NW = 4;
+function paper(size, front, back) {
+  const tris = NW * 2 * 4 + 12, pos = new Float32Array(tris * 9), uv = new Float32Array(tris * 6), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(tris * 9), 3));
+  const mk = (c, side) => { const m = card(c, { side, roughness: 0.82 }); m.emissive = new THREE.Color(c); m.emissiveIntensity = 0.05; return m; }, F = new THREE.Mesh(geo, mk(front, THREE.FrontSide)), K = new THREE.Mesh(geo, mk(back, THREE.BackSide)); const g = new THREE.Group(); g.add(F, K); F.castShadow = F.receiveShadow = K.castShadow = true; F.frustumCulled = K.frustumCulled = false;
+  const P = {}, a = (k, q, r, f) => q.map((v, i) => v + (r[i] - v) * f); let n = 0; const tri = (p, q, r) => { pos.set([p[0] * size, p[1] * size, p[2] * size, q[0] * size, q[1] * size, q[2] * size, r[0] * size, r[1] * size, r[2] * size], n); n += 9; };
+  g.userData = { F, K, tint(c, d) { F.material.color.set(c); F.material.emissive.set(c); if (d) { K.material.color.set(d); K.material.emissive.set(d); } }, set(s, flap = 0, bend = 0) {
+    s = clamp01(s / 4) * 4; const i = Math.min(3, Math.floor(s)), f = s - i; for (const k of ['o', 'w', 'h', 'b', 't', 'm']) P[k] = a(k, FOLD[i][k], FOLD[i + 1][k], f); n = 0; const arc = Math.sin(f * Math.PI) * 0.10; P.o[1] += arc * 0.6; const o = P.o, [mx, my, mz] = P.m, M = [[mx, my, mz], [-mx, my, mz], [-mx, my, -mz], [mx, my, -mz]];
+    for (const k of [1, -1]) { const m1 = k > 0 ? M[0] : M[1], m2 = k > 0 ? M[3] : M[2], tip = [P.w[0] * k, P.w[1], P.w[2]], at = (q, u) => { const e = q.map((v, j) => v + (tip[j] - v) * u); e[1] += flap * u * u - bend * Math.sin(u * Math.PI) * -1; e[0] -= Math.abs(flap) * 0.25 * u * u * k; return e; }; for (let j = 0; j < NW; j++) { const u = j / NW, v = (j + 1) / NW, a1 = at(o, u), a2 = at(o, v), b1 = at(m1, u), b2 = at(m1, v), c1 = at(m2, u), c2 = at(m2, v); if (k > 0) { tri(a1, b1, b2); tri(a1, b2, a2); tri(a1, a2, c2); tri(a1, c2, c1); } else { tri(a1, b2, b1); tri(a1, a2, b2); tri(a1, c2, a2); tri(a1, c1, c2); } } }
+    const h = P.h, w = 0.13, h1 = h.map((v, j) => v + (M[0][j] - v) * w), h2 = h.map((v, j) => v + (M[1][j] - v) * w); tri(o, h, h1); tri(o, h1, M[0]); tri(o, h2, h); tri(o, M[1], h2); tri(h, P.b, h1); tri(h, h2, P.b); tri(o, M[3], P.t); tri(o, P.t, M[2]); while (n < pos.length) tri(o, o, o);
+    geo.attributes.position.needsUpdate = true; geo.computeVertexNormals(); } };
+  for (let i = 0; i < tris; i++) uv.set([0, 0, 0.3, 0, 0.3, 0.3], i * 6); g.userData.set(0); return g;
+}
 export default function build(ctx) {
-  const g = new THREE.Group(); g.position.copy(P(meta.center[0], meta.center[1])); ctx.stage.add(g);
-  const seq = new Seq(), pulse = new Pulse();
-  blob(g, 1.0, 0.45, 0.3, 0, 0.0);
-  const Y0 = 0.0, SW = 0.125, DX = 0.135;
-
-  const steps = PH.map((p, i) => {
-    const px = (i - 2) * DX, h = 0.07 + i * 0.05;   // ADDIE is Latin: A at the LEFT (lowest) rising to E at the RIGHT
-    const s = grp(g, px, Y0, 0.0);
-    const blk = add(s, rb(SW, h, 0.18, 0.014, 2), std(p.col, { roughness: 0.38 }), 0, h / 2, 0, true);
-    const cap = add(s, rb(SW + 0.008, 0.008, 0.188, 0.004, 1), brass(), 0, h + 0.004, 0, true);
-    const lamp = add(s, new THREE.CylinderGeometry(0.034, 0.034, 0.003, 20), new THREE.MeshStandardMaterial({ color: p.col, emissive: p.col, emissiveIntensity: 0.0 }), 0, h + 0.0095, 0);
-    const c = chip(p.L, 0, p.col, { k: 1.9 }); c.position.set(0, h + 0.09, 0.03); s.add(c);
-    hit(s, 0.075, 0, h / 2 + 0.03, 0.02);
-    pulse.add(s, p.col, 0.2, 0, h + 0.02, 0, { op: 0.33 });
-    seq.add(s, 0.1 + i * 0.16, 0.7, { rise: 0.1 }); seq.add(c, 1.2 + i * 0.1, 0.5);
-    return { s, h, p, i, px, lamp, lit: 0, shake: -1, placed: null, solved: false };
+  const S = scene(ctx, meta), g = S.g, RY = 0.255; let since = 0, qi = -1, state = 'wait', tA = 0, tgt = null, solved = 0, fold = 0, foldTo = 0, fly = -1, pulse = 0;
+  lay(S, sunlight(1.3, 1.15, { turn: 0.35, tile: 0.9, k: 0.95 }), { delay: 0.1 }); lay(S, contact(0.86, 0.80, 0.55), { delay: 0.1 });
+  const cream = card(0xe6d3ae), cream2 = card(0xd2b98c), cream3 = card(0xf1e4c8), plate = (shape, h, m, y) => { const o = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: true, bevelThickness: 0.0008, bevelSize: 0.0008, bevelSegments: 1, curveSegments: 10 }), m); o.rotation.x = -Math.PI / 2; o.position.y = y; o.castShadow = o.receiveShadow = true; return o; };
+  // board: a scalloped sheet, a ring, a paper sun
+  const wavy = (r, n, d) => { const s = new THREE.Shape(); for (let i = 0; i <= n * 8; i++) { const a = i / (n * 8) * TAU, k = r + Math.abs(Math.sin(a * n / 2)) * d; i ? s.lineTo(Math.cos(a) * k, Math.sin(a) * k) : s.moveTo(Math.cos(a) * k, Math.sin(a) * k); } return s; }, sun = (r, q, n) => { const s = new THREE.Shape(); for (let i = 0; i < n * 2; i++) { const a = i / (n * 2) * TAU, k = i % 2 ? q : r; i ? s.lineTo(Math.cos(a) * k, Math.sin(a) * k) : s.moveTo(Math.cos(a) * k, Math.sin(a) * k); } s.closePath(); return s; };
+  const base = plate(wavy(0.335, 20, 0.018), 0.004, cream2, 0.002), mid = plate(wavy(0.300, 20, 0.014), 0.004, cream, 0.008), s1 = plate(sun(0.125, 0.098, 20), 0.003, cream3, 0.016), s2 = plate(sun(0.092, 0.070, 16), 0.003, cream2, 0.021); g.add(base, mid, s1, s2);
+  // five cards that lean out like petals, each carrying one state of the fold
+  const tabS = new THREE.Shape(); { const w = 0.066, h = 0.062, r = 0.014; tabS.moveTo(-w + r, -h); tabS.lineTo(w - r, -h); tabS.quadraticCurveTo(w, -h, w, -h + r); tabS.lineTo(w, h - r); tabS.quadraticCurveTo(w, h, w - r, h); tabS.lineTo(-w + r, h); tabS.quadraticCurveTo(-w, h, -w, h - r); tabS.lineTo(-w, -h + r); tabS.quadraticCurveTo(-w, -h, -w + r, -h); }
+  const tabs = PH.map((p, i) => {
+    const a = -Math.PI / 2 + i / 5 * TAU, u = new THREE.Group(); u.position.set(Math.cos(a) * RY, 0.014, Math.sin(a) * RY); g.add(u); const lean = new THREE.Group(); u.add(lean); const hex = '#' + new THREE.Color(p.c).getHexString(); const sheet = new THREE.Mesh(new THREE.ExtrudeGeometry(tabS, { depth: 0.003, bevelEnabled: true, bevelThickness: 0.0008, bevelSize: 0.0008, bevelSegments: 1 }), cream3); sheet.rotation.x = -Math.PI / 2; sheet.castShadow = sheet.receiveShadow = true; lean.add(sheet);
+    const print = mesh(new THREE.PlaneGeometry(0.124, 0.116), new THREE.MeshStandardMaterial({ transparent: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, map: picture(400, 374, (x, w, h) => { x.clearRect(0, 0, w, h); x.strokeStyle = hex; x.globalAlpha = 0.55; x.lineWidth = 4; x.setLineDash([12, 10]); x.beginPath(); x.roundRect(14, 14, w - 28, h - 28, 34); x.stroke(); x.setLineDash([]); x.globalAlpha = 1; x.fillStyle = hex; x.beginPath(); x.arc(w - 66, h - 66, 42, 0, TAU); x.fill(); x.fillStyle = '#fffaf0'; x.font = font(58, 800); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(p.L, w - 66, h - 62); }) }), 0, 0.0045, 0); print.rotation.x = -Math.PI / 2; print.receiveShadow = true; lean.add(print);
+    const mini = paper(0.054, 0x127f86, 0xa9d8d0); mini.position.set(0, 0.006, -0.008); mini.rotation.y = i === 0 ? Math.PI / 4 : 0.5; mini.userData.set(i); lean.add(mini); const gl = glow(p.c, 0.24, 0); gl.position.y = 0.04; lean.add(gl); const hit = new THREE.Mesh(new THREE.BoxGeometry(0.135, 0.07, 0.125), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 0.03; lean.add(hit);
+    const o = { p, i, a, u, lean, mini, gl, ok: false, k: 0, shake: -1, hot: 0 }; ctx.tap(hit, () => tap(o)); return o;
   });
-
-  // glowing stacks that land on solved steps
-  const crates = steps.map((st) => { const cr = grp(g, st.px, Y0 + st.h + 0.016, 0); add(cr, rb(0.08, 0.04, 0.07, 0.008, 2), gloss(st.p.col, { emissive: st.p.col, emissiveIntensity: 0.35 }), 0, 0.015, 0, true); add(cr, rb(0.04, 0.004, 0.003, 0.001, 1), std(0xffffff), 0, 0.02, 0.026); cr.scale.setScalar(1e-4); cr.visible = false; return cr; });
-  // chain of light between solved steps
-  const lp = steps.map((st) => new THREE.Vector3(st.px, Y0 + st.h + 0.045, 0.1));
-  const tube = lightTube(new THREE.CatmullRomCurve3(lp, false, 'catmullrom', 0.3), { radius: 0.004, color: 0xffd27a, speed: 0.6, glass: false }); tube.userData.fill(0); g.add(tube);
-  let tubeFill = 0;
-
-  const orbG = grp(g, 0.0, Y0 + 0.46, -0.1);
-  add(orbG, new THREE.SphereGeometry(0.026, 24, 16), gloss(0xffe29a, { emissive: 0xffc94a, emissiveIntensity: 0.7 }), 0, 0, 0);
-  const ring = add(orbG, new THREE.TorusGeometry(0.04, 0.0025, 8, 40), brass(), 0, 0, 0);
-  const halo = glow(0xffd27a, 0.14, 0.0); orbG.add(halo);
-  orbG.scale.setScalar(1e-4); orbG.visible = false;
-
-  const order = shuffled([0, 1, 2, 3, 4], 31);
-  let qi = -1, state = 'wait', tAnim = 0, tgt = null, fails = 0, nextAt = 2.0, solvedN = 0, lastTube = -1;
-  const rest = new THREE.Vector3(0, Y0 + 0.46, -0.1);
-  const give = () => { ctx.ui.hud(PH[order[qi]].out); state = 'idle'; orbG.visible = true; tAnim = 0; };
-  steps.forEach((st) => touch(ctx, st.s, () => {
-    if (state !== 'idle' || qi < 0) return;
-    if (order[qi] === st.i) {
-      tgt = st; state = 'fly'; tAnim = 0; ctx.sfx.good?.();
-    } else { st.shake = 0; fails++; ctx.sfx.bad?.(); ctx.ui.toast('ليست لهذه المرحلة'); }
-  }, 0xffd27a));
-  const dest = new THREE.Vector3();
-
-  return {
-    update(t, dt, e) {
-      seq.update(t, e); pulse.update(t, e);
-      if (qi < 0 && t > nextAt) { qi = 0; give(); }
-      ring.rotation.x = t * 1.3; ring.rotation.y = t * 0.8;
-      if (state === 'idle') { tAnim += dt; orbG.scale.setScalar(Math.max(1e-4, easeBack(clamp01(tAnim / 0.5)) * e)); orbG.position.set(rest.x, rest.y + Math.sin(t * 2.2) * 0.008, rest.z); halo.material.opacity = e * (0.6 + 0.25 * Math.sin(t * 3)); }
-      else if (state === 'fly') {
-        tAnim += dt; const k = clamp01(tAnim / 0.8), kk = ease(k);
-        dest.set(tgt.px, Y0 + tgt.h + 0.04, 0);
-        orbG.position.set(rest.x + (dest.x - rest.x) * kk, rest.y + (dest.y - rest.y) * kk + Math.sin(k * Math.PI) * 0.05, rest.z + (dest.z - rest.z) * kk);
-        orbG.scale.setScalar(Math.max(1e-4, (1 - 0.5 * k) * e));
-        if (k >= 1) {
-          tgt.solved = true; tgt.lit = 1; solvedN++; orbG.visible = false; state = 'pause'; tAnim = 0; crates[tgt.i].visible = true; crates[tgt.i].userData.t = 0;
-          ctx.fx.burst(at(ctx, orbG), tgt.p.col, 16, 0.32, 0.03);
-          ctx.ui.card({ tag: 'نموذج ADDIE', title: tgt.p.title, body: tgt.p.body, color: tgt.p.col });
-          qi++;
-        }
-      } else if (state === 'pause') {
-        tAnim += dt;
-        if (tAnim > 2.4) {
-          if (qi >= 5) { state = 'end'; ctx.ui.hideCard(); ctx.ui.hud('كل مرحلة تغذّي التي بعدها'); ctx.ui.done(); } else { ctx.ui.hideCard(); give(); }
-        }
-      }
-      steps.forEach((st) => {
-        let sh = 0; if (st.shake >= 0) { st.shake += dt; sh = Math.sin(st.shake * 55) * 0.005 * (1 - clamp01(st.shake / 0.45)); if (st.shake > 0.5) st.shake = -1; }
-        st.s.position.x = st.px + sh;
-        st.lamp.material.emissiveIntensity = st.solved ? 0.9 + 0.3 * Math.sin(t * 3 + st.i) : 0;
-        const cr = crates[st.i]; if (st.solved) { cr.userData.t = (cr.userData.t || 0) + dt; cr.scale.setScalar(Math.max(1e-4, easeBack(clamp01(cr.userData.t / 0.6)))); cr.position.y = Y0 + st.h + 0.016 + Math.sin(t * 1.8 + st.i) * 0.002; }
-      });
-      // one light tube runs from A (left) to E (right); it grows as steps are solved
-      tubeFill += (Math.max(0, solvedN - 1) / 4 - tubeFill) * Math.min(1, dt * 1.2); tube.userData.fill(tubeFill * e); tube.userData.update(dt);
-    },
-  };
+  // paper arrows from card to card
+  const arrow = (a0, a1, r, w) => { const s = new THREE.Shape(), n = 12, pt = (a, q) => [Math.cos(a) * q, -Math.sin(a) * q]; for (let i = 0; i <= n; i++) { const [x, y] = pt(a0 + (a1 - a0) * i / n, r + w); i ? s.lineTo(x, y) : s.moveTo(x, y); } s.lineTo(...pt(a1, r + w * 2.1)); s.lineTo(...pt(a1 + 0.115, r)); s.lineTo(...pt(a1, r - w * 2.1)); for (let i = n; i >= 0; i--) s.lineTo(...pt(a0 + (a1 - a0) * i / n, r - w)); s.closePath(); return s; };
+  const arrows = PH.map((p, i) => { const a = -Math.PI / 2 + (i + 0.5) / 5 * TAU, m = card([0x0f7f88, 0xd98a12, 0xc9503c, 0x0f7f88, 0xd98a12][i]); m.emissive = m.color.clone(); m.emissiveIntensity = 0; const o = plate(arrow(a - 0.15, a + 0.08, 0.262, 0.0095), 0.0022, m, 0.0155); o.userData.m = m; g.add(o); return o; });
+  // the sheet in the middle
+  const hero = new THREE.Group(), sheet = paper(0.118, 0x0c7f86, 0x9bd6cc); hero.add(sheet); g.add(hero); const hg = glow(0x9ff0e4, 0.36, 0); hg.position.y = 0.09; g.add(hg);
+  const NT = 22, trail = Array.from({ length: NT }, (_, i) => { const s = glow(i % 3 ? 0x8fe9df : 0xffd27a, 0.034 * (1 - i / NT) + 0.006, 0); g.add(s); return s; }), hist = [];
+  const NC = 60, conf = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.0095, 0.0062), new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.8 }), NC), cd = Array.from({ length: NC }, (_, i) => ({ a: Math.random() * TAU, r: 0.06 + Math.random() * 0.26, y: Math.random(), s: 0.5 + Math.random() * 0.8, w: 2 + Math.random() * 4 })), dm = new THREE.Object3D(); conf.frustumCulled = false; conf.castShadow = true; for (let i = 0; i < NC; i++) conf.setColorAt(i, new THREE.Color([0x169a9e, 0xe8a72e, 0xe2705c, 0xfbf4e4, 0x3f9c4e][i % 5])); conf.visible = false; g.add(conf);
+  const order = shuffled([0, 1, 2, 3, 4], 31), give = () => { ctx.ui.hud(PH[order[qi]].out); state = 'idle'; tA = 0; };
+  function tap(o) { if (fly >= 0) { ctx.sfx.pop?.(); pulse = 1; return; } if (state !== 'idle' || qi < 0) return; if (order[qi] === o.i) { tgt = o; state = 'fly'; tA = 0; ctx.sfx.good?.(); } else { o.shake = 0; ctx.sfx.bad?.(); ctx.ui.toast('ليست لهذه المرحلة'); } }
+  const pathAt = (u) => { const a = u * TAU, r = 0.24 * Math.sin(Math.min(1, u * 1.0) * Math.PI); return V(Math.sin(a * 2) * r, 0.055 + Math.sin(u * Math.PI) * 0.21, Math.cos(a * 2) * r * 0.9 - r * 0.2); };
+  const spark = glow(0xffe2a0, 0.07, 0); g.add(spark); ctx.ui.hud('المس المرحلة التي تنتج هذا المخرج');
+  S.loop((t, dt, e) => {
+    since += dt; if (qi < 0 && since > 2.6) { qi = 0; give(); } tA += dt; [base, mid, s1, s2].forEach((m, i) => { const k = stag(since, 0.05 + i * 0.1, 0.7, easeBack) * e; m.scale.set(Math.max(0.0001, k), Math.max(0.0001, k), 1); }); s1.rotation.z = t * 0.03; s2.rotation.z = -t * 0.04;
+    if (state === 'fly') { const k = clamp01(tA / 0.75), q = smooth(k); spark.position.set(tgt.u.position.x * (1 - q), 0.07 + Math.sin(k * Math.PI) * 0.13, tgt.u.position.z * (1 - q)); spark.material.opacity = Math.sin(k * Math.PI) * e; if (k >= 1) { tgt.ok = true; tgt.hot = 1; solved++; foldTo = solved * 0.8; pulse = 1; state = 'pause'; tA = 0; S.burst(V(0, 0.09, 0), tgt.p.c, 30, 0.42, 0.03); tgt.mini.userData.tint(tgt.p.c, new THREE.Color(tgt.p.c).lerp(new THREE.Color(0xffffff), 0.6)); ctx.ui.card({ tag: 'نموذج ADDIE', title: tgt.p.title, body: tgt.p.body, color: tgt.p.c }); qi++; } } else spark.material.opacity = 0;
+    if (state === 'pause' && tA > 2.6) { ctx.ui.hideCard(); if (qi >= 5) { state = 'end'; fly = 0; conf.visible = true; S.burst(V(0, 0.12, 0), 0xffd27a, 60, 0.7, 0.036); ctx.sfx.chime?.(); ctx.ui.hud('كل مرحلة تغذّي التي بعدها'); ctx.ui.done(); } else give(); }
+    pulse = Math.max(0, pulse - dt * 0.9); fold = THREE.MathUtils.damp(fold, foldTo, 2.6, dt); const hk = stag(since, 0.8, 0.8, easeBack) * e; let fl = 0, bend = 0;
+    if (fly >= 0) { fly += dt; const T = 7.5, u = fly % (T + 4) / T; if (u < 1) { const p = pathAt(smooth(u)), n = pathAt(smooth(Math.min(1, u + 0.012))); hero.position.copy(p); const d = n.clone().sub(p); if (d.lengthSq() > 1e-9) { const ry = Math.atan2(d.x, d.z); let q = ry - hero.rotation.y; q = Math.atan2(Math.sin(q), Math.cos(q)); hero.rotation.y += q * Math.min(1, dt * 7); hero.rotation.z = THREE.MathUtils.damp(hero.rotation.z, -q * 1.2, 4, dt); } fl = Math.sin(t * 11) * 0.42; bend = Math.cos(t * 11) * 0.09; } else { hero.position.lerp(V(0, 0.026, 0), Math.min(1, dt * 5)); hero.rotation.z *= 1 - Math.min(1, dt * 4); fl = Math.sin(t * 2) * 0.05; } }
+    else { hero.position.set(0, 0.026 + pulse * 0.035 + Math.sin(t * 1.5) * 0.002, 0); hero.rotation.y = Math.PI / 4 * (1 - clamp01(fold)) + Math.sin(t * 0.5) * 0.25 + pulse * pulse * 0.9; fl = Math.sin(t * 2.2) * 0.05 * clamp01(fold - 2.4) + Math.sin(t * 16) * 0.10 * pulse * clamp01(fold - 2); }
+    const ex = fly >= 0 ? 4 : Math.min(4, fold); sheet.userData.set(ex, fl, bend); hero.scale.setScalar(Math.max(0.0001, hk * (1 + pulse * 0.08))); hg.material.opacity = (0.03 + pulse * 0.4) * hk * (fly >= 0 ? 0.6 : 1);
+    if (fly >= 0) { hist.unshift(hero.position.clone().add(V(0, 0.03, 0))); if (hist.length > NT * 2) hist.pop(); trail.forEach((s, i) => { const h = hist[i * 2]; if (h) { s.position.copy(h); s.material.opacity = 0.6 * (1 - i / NT) * e; } }); for (let i = 0; i < NC; i++) { const c = cd[i], y = 0.36 - ((c.y + fly * 0.09 * c.s) % 1) * 0.36; dm.position.set(Math.cos(c.a + fly * 0.2) * c.r, 0.012 + y, Math.sin(c.a + fly * 0.2) * c.r); dm.rotation.set(fly * c.w, fly * c.w * 0.6, c.a); dm.scale.setScalar(Math.max(0.0001, Math.min(1, fly * 1.5) * Math.min(1, y * 14) * c.s * 1.2)); dm.updateMatrix(); conf.setMatrixAt(i, dm.matrix); } conf.instanceMatrix.needsUpdate = true; }
+    tabs.forEach((o, i) => { const k = stag(since, 0.9 + i * 0.12, 0.7, easeBack) * e; let sh = 0; if (o.shake >= 0) { o.shake += dt; sh = Math.sin(o.shake * 50) * 0.006 * (1 - clamp01(o.shake / 0.45)); if (o.shake > 0.5) o.shake = -1; } o.hot = Math.max(0, o.hot - dt * 0.5); o.u.scale.setScalar(Math.max(0.0001, k)); o.u.position.x = Math.cos(o.a) * RY + sh; o.k = THREE.MathUtils.damp(o.k, o.ok ? 1 : 0, 5, dt); o.lean.position.y = 0.004 + o.k * 0.008 + (state === 'idle' && !o.ok ? 0.003 * (0.5 + 0.5 * Math.sin(t * 2.6 + i * 1.2)) : 0); o.lean.rotation.set(-0.10 * Math.sin(o.a) * -1 * (1 - o.k * 0.4), 0, -0.10 * Math.cos(o.a) * (1 - o.k * 0.4) * -1); o.mini.position.y = 0.006 + o.k * (0.012 + 0.003 * Math.sin(t * 2 + i)); o.mini.scale.setScalar(1 + o.k * 0.18 + o.hot * 0.15); if (o.ok) o.mini.rotation.y += dt * 0.5; if (i === 4) o.mini.userData.set(4, Math.sin(t * 3) * 0.10 * (0.3 + o.k)); o.gl.material.opacity = (o.k * 0.10 + o.hot * 0.6 + (state === 'idle' && !o.ok ? 0.05 : 0)) * e; });
+    arrows.forEach((m, i) => { const k = stag(since, 1.5 + i * 0.1, 0.6, easeBack) * e; m.scale.set(1, 1, Math.max(0.0001, k)); m.visible = k > 0.01; const on = tabs[i].ok ? 1 : 0; m.userData.m.emissiveIntensity = on * (0.12 + 0.12 * Math.sin(t * 4 - i)) + (fly >= 0 ? 0.25 * Math.max(0, Math.sin(t * 3 - i * 1.256)) : 0); m.position.y = 0.0155 + on * 0.002; });
+  });
+  return { update: S.update };
 }

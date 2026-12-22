@@ -1,138 +1,47 @@
-// p142 — a laptop with a library in its screen; four pop-ups on the keyboard show what changed the designer's trade.
-import * as THREE from 'three';
-import { P, ease, easeBack, clamp01, stag, glow } from '../../kit.js?v=47';
-import { rb, lathe, std, lit, gloss, glass, brass, add, grp, hit, Seq, Pulse, touch, chip, plinth, organic, at, rnd, TAU, INK, GOLD } from '../lib/a2.js?v=47';
+// p142: the printed picture: a laptop with a library inside its screen. Four things changed the profession; each stands on
+// the keyboard, and each one that is touched sends its books up to fill a bay of the library.
+import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, words, setSpr, picture, many, toAr, TAU } from '../lib/atelier.js?v=48';
+import { props, prop } from '../lib/props.js?v=48';
+import { hexagon, plinth, peg, zones, timers, on, hoop, TOP } from '../lib/table.js?v=48';
 
 export const meta = { free: true, center: [0.5, 0.7], typeLabel: 'مجسّم تفاعلي' };
-
-function libTex() {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 340; const g = c.getContext('2d');
-  const gr = g.createLinearGradient(0, 0, 0, 340); gr.addColorStop(0, '#f2dfb8'); gr.addColorStop(1, '#d9b27a'); g.fillStyle = gr; g.fillRect(0, 0, 512, 340);
-  const shelf = (x, w) => { g.fillStyle = '#9a6a3c'; g.fillRect(x, 20, w, 250); const cols = ['#d9382b', '#2a8fd0', '#8aa51f', '#ef8f2a', '#f2e6cf', '#5b3a8a']; for (let r = 0; r < 4; r++) { g.fillStyle = '#7a4f28'; g.fillRect(x, 20 + r * 62, w, 5); let xx = x + 6; for (let k = 0; xx < x + w - 12; k++) { const bw = 8 + (k * 7) % 9; g.fillStyle = cols[(k + r) % 6]; g.fillRect(xx, 28 + r * 62, bw, 50 - (k * 5) % 14); xx += bw + 2; } } };
-  shelf(24, 150); shelf(338, 150);
-  g.fillStyle = '#c0392b'; g.beginPath(); g.moveTo(170, 340); g.lineTo(344, 340); g.lineTo(310, 250); g.lineTo(210, 250); g.fill();
-  g.fillStyle = '#7a4f28'; g.fillRect(222, 214, 70, 8); g.fillRect(230, 222, 6, 28); g.fillRect(278, 222, 6, 28);
-  g.fillStyle = '#1f9aa6'; g.beginPath(); g.arc(256, 150, 22, 0, TAU); g.fill();
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-function keysTex() {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 330; const g = c.getContext('2d'); g.fillStyle = '#c9ced2'; g.fillRect(0, 0, 512, 330);
-  g.fillStyle = '#8f979d'; for (let r = 0; r < 5; r++) for (let k = 0; k < 15; k++) { g.beginPath(); g.roundRect(14 + k * 32.5, 12 + r * 36, 28, 30, 5); g.fill(); }
-  g.fillStyle = '#b3b9be'; g.beginPath(); g.roundRect(170, 214, 172, 100, 12); g.fill();
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
-}
-function globeTex() {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#2a8fd0'; g.fillRect(0, 0, 256, 128);
-  g.fillStyle = '#7cc46a'; [[50, 50, 30, 20], [110, 40, 22, 30], [150, 70, 28, 20], [210, 45, 24, 16], [90, 95, 16, 12], [30, 100, 14, 10]].forEach(([x, y, w, h]) => { g.beginPath(); g.ellipse(x, y, w, h, 0.3, 0, TAU); g.fill(); });
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
+const FOUR = [
+  { t: 'سرعة النماذج الأولية', l: 'سرعة النماذج\nالأولية', c: 0xe0602f, b: 'سلسلة سريعة من حلقات التجريب والتعديل حتى تنتج نسخة مُرضية، في وقت أقصر.' },
+  { t: 'الإنترنت والتعليم عن بعد', l: 'الإنترنت\nوالتعليم عن بعد', c: 0x2a8fd0, b: 'بدأ الاهتمام بالإنترنت وإيصال التعليم لأماكن بعيدة عام ١٩٩٥، وازداد الطلب على برامج التعلم عن بعد.' },
+  { t: 'تصميم يراعي السمات', l: 'تصميم\nيراعي السمات', c: 0x8aa51f, b: 'تُصمم هذه البرامج بعناية في ضوء السمات التي يمكن أن تُستخدم أو لا تُستخدم في الدروس المعتمدة على الإنترنت.' },
+  { t: 'إدارة المعرفة', l: 'إدارة\nالمعرفة', c: 0xb5489a, b: 'تحدد المؤسسة الوثائق وتنشر معارفها الصريحة والضمنية لتحسين أدائها، بعدما كانت الخبرات محصورة في أفراد.' },
+];
+const LW = 0.548, LD = 0.292, LZ = -0.030, DK = TOP + 0.017, HZ = LZ - LD / 2 + 0.006, LH = 0.286, TILT = -0.15, BW = 0.1285, SX = [0.204, 0.068, -0.068, -0.204], SZ = [0.052, 0.072, 0.072, 0.052], TW = 0.134;
 
 export default function build(ctx) {
-  const g = new THREE.Group(); g.position.copy(P(meta.center[0], meta.center[1])); ctx.stage.add(g);
-  const seq = new Seq(), pulse = new Pulse(), seen = new Set();
-  const found = (k) => { seen.add(k); if (seen.size >= 4) ctx.ui.done(); else ctx.ui.hud(`${seen.size} من ٤`); };
-  const base = organic(g, 0.98, 0.78, { color: 0xa9ded3, seed: 5 }); seq.add(base, 0, 0.7, { rise: 0.04 });
-  const Y0 = 0.014;
+  const S = scene(ctx, meta), g = S.g, T = timers(S), zone = zones(g), gold = brass(), oak = wood(0x9a6136, { scale: 2.6 }), dark = wood(0x5c3520, { scale: 2.6 }), alu = new THREE.MeshPhysicalMaterial({ color: 0xdfe4e8, metalness: 0.55, roughness: 0.30, clearcoat: 0.6 });
+  lay(S, sunlight(1.05, 0.95, { turn: 0.4, tile: 0.9, k: 0.8 }), { delay: 0.2 }); lay(S, contact(0.86, 0.74, 0.62), { delay: 0.1 }); S.part(hexagon(0.314, 0x2fb3a4, 0x1d8a80, { sz: 0.90, z: 0.022 }), 0, { dur: 0.8, rise: 0.04 });
 
-  // ---------------- laptop
-  const lap = grp(g, 0, Y0, 0.07); lap.scale.setScalar(1.25); 
-  add(lap, rb(0.58, 0.016, 0.36, 0.012, 3), std(0xd5dadd, { metalness: 0.5, roughness: 0.35 }), 0, 0.008, 0, true);
-  const kb = add(lap, new THREE.PlaneGeometry(0.54, 0.335), new THREE.MeshStandardMaterial({ map: keysTex(), roughness: 0.6 }), 0, 0.0166, 0); kb.rotation.x = -Math.PI / 2;
-  const hinge = grp(lap, 0, 0.016, -0.18), lid = grp(hinge, 0, 0, 0); lid.rotation.x = Math.PI / 2;
-  add(lid, rb(0.58, 0.37, 0.012, 0.012, 3), std(0xc6cccf, { metalness: 0.5, roughness: 0.3 }), 0, 0.185, 0, true);
-  const lt = libTex();
-  add(lid, new THREE.PlaneGeometry(0.54, 0.33), new THREE.MeshStandardMaterial({ map: lt, emissiveMap: lt, emissive: 0xffffff, emissiveIntensity: 0.55 }), 0, 0.185, 0.0066);
-  const lglow = glow(0xffe2a0, 0.5, 0.0); lglow.position.set(0, 0.2, 0.05); lid.add(lglow);
-  seq.add(lap, 0.1, 0.8, { rise: 0.04 });
+  // ---------------- the laptop: a brushed deck, keys that ripple, and a hinge of brass
+  const lap = new THREE.Group(); S.part(lap, 0.25, { rise: 0.05 }); const deck = box(LW, 0.016, LD, 0.007, alu), well = box(LW - 0.036, 0.0024, 0.150, 0.001, enamel(0x3a4048, { roughness: 0.5 })), hin = mesh(new THREE.CylinderGeometry(0.0062, 0.0062, LW - 0.09, 24).rotateZ(Math.PI / 2), gold, 0, DK + 0.003, HZ); deck.position.set(0, TOP + 0.009, LZ); well.position.set(0, DK, LZ - 0.052); lap.add(on(deck), on(well), on(hin));
+  const KX = 14, KZ = 5, keys = many(box(0.0310, 0.0058, 0.0232, 0.0018, null).geometry, enamel(0xffffff, { roughness: 0.35 }), KX * KZ), M4 = new THREE.Matrix4(), C = new THREE.Color(); keys.castShadow = keys.receiveShadow = true; lap.add(keys); for (let i = 0; i < KX * KZ; i++) { C.set([0xfbfaf6, 0xfbfaf6, 0xf3efe4, 0xfbfaf6, 0xe9eef0][(i * 7) % 5]); if (i % 23 === 7) C.set(0xf2b630); keys.setColorAt(i, C); } const setKeys = (t, w) => { for (let z = 0; z < KZ; z++) for (let x = 0; x < KX; x++) { const px = (x - (KX - 1) / 2) * 0.0352, pz = LZ - 0.052 + (z - (KZ - 1) / 2) * 0.0274, d = Math.hypot(px - w.x, pz - w.z), a = t - w.t0, q = a > 0 && a < 1.4 ? Math.exp(-Math.pow((d - a * 0.42) / 0.034, 2)) * (1 - a / 1.4) : 0; M4.makeTranslation(px, DK + 0.0036 + 0.0085 * q, pz); keys.setMatrixAt(z * KX + x, M4); } keys.instanceMatrix.needsUpdate = true; }; const wave = { x: 0, z: 0, t0: 1.4 };
 
-  // little readers around the laptop
-  const folks = [[-0.42, 0.22], [0.42, 0.22], [-0.44, -0.08], [0.44, -0.08], [-0.34, 0.34], [0.34, 0.34]].map(([x, z], i) => {
-    const p = grp(g, x, Y0, z); p.rotation.y = Math.atan2(-x, -z) + Math.PI;
-    add(p, new THREE.CapsuleGeometry(0.012, 0.04, 4, 10), std([0x2a8fd0, 0xef8f2a, 0x8aa51f, 0xb5489a, 0x1f9aa6, 0xd9382b][i]), 0, 0.034, 0, true);
-    add(p, new THREE.SphereGeometry(0.0125, 14, 10), std(0xf1d6b8), 0, 0.078, 0, true);
-    add(p, rb(0.022, 0.03, 0.004, 0.001, 2), std([0xd9382b, 0x2a8fd0][i % 2]), 0.0, 0.05, 0.014);
-    seq.add(p, 0.6 + i * 0.1, 0.6); return p;
+  // ---------------- the library inside the lid
+  const lid = new THREE.Group(); lid.position.set(0, DK + 0.004, HZ - 0.002); lid.rotation.x = TILT; S.part(lid, 0.5, { rise: 0.07 }); const DP = 0.052, put = (w, h, d, x, y, z, m, r = 0.0018) => { const b = box(w, h, d, r, m); b.position.set(x, y, z); lid.add(on(b)); return b; }; put(LW, LH, 0.007, 0, LH / 2, -DP, alu, 0.003); put(LW, 0.013, DP, 0, 0.0065, -DP / 2 + 0.003, alu, 0.004); put(LW, 0.013, DP, 0, LH - 0.0065, -DP / 2 + 0.003, alu, 0.004); [-1, 1].forEach((s) => put(0.013, LH, DP, s * (LW / 2 - 0.0065), LH / 2, -DP / 2 + 0.003, alu, 0.004));
+  const wallM = new THREE.MeshStandardMaterial({ map: picture(1024, 512, (c, w, h) => { const q = c.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#a8683a'); q.addColorStop(1, '#6d3f22'); c.fillStyle = q; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(40,20,8,.35)'; c.lineWidth = 4; for (let i = 1; i < 24; i++) { c.beginPath(); c.moveTo(i * w / 24, 0); c.lineTo(i * w / 24, h); c.stroke(); } }), roughness: 0.7, emissive: 0xffa860, emissiveIntensity: 0.12 }), wall = mesh(new THREE.PlaneGeometry(LW - 0.026, LH - 0.026), wallM, 0, LH / 2, -DP + 0.0040); wall.receiveShadow = true; lid.add(wall); const SH = (LH - 0.026) / 3, SY = (r) => 0.013 + r * SH; for (let r = 1; r < 3; r++) { put(LW - 0.026, 0.0052, DP - 0.010, 0, SY(r), -DP / 2 + 0.001, oak, 0.001); put(LW - 0.026, 0.0026, 0.0018, 0, SY(r), 0.0012, gold, 0.0006); } for (let i = 0; i < 3; i++) { put(0.0066, LH - 0.026, DP - 0.008, (i - 1) * BW, LH / 2, -DP / 2 + 0.002, dark, 0.001); put(0.0030, LH - 0.026, 0.0018, (i - 1) * BW, LH / 2, 0.0036, gold, 0.0006); }
+  const bays = SX.map((_, i) => { const x = (1.5 - i) * BW, a = glow(0xffd28a, 0.20, 0), b = glow(FOUR[i].c, 0.10, 0); a.position.set(x, LH * 0.62, 0.006); b.position.set(x, LH - 0.020, 0.012); a.renderOrder = b.renderOrder = 7; lid.add(a, b); const lm = lathe([[0, 0], [0.0070, 0], [0.0056, 0.0050], [0.0022, 0.0066], [0, 0.0070]], gold, 24); lm.position.set(x, LH - 0.0205, -0.004); lid.add(lm); return { x, a, b, k: 0 }; });
+  const PB = 9, NB = 4 * 3 * PB, bg = box(1, 1, 1, 0.07, null).geometry, bk = many(bg, enamel(0xffffff, { roughness: 0.42 }), NB), gs = many(new THREE.BoxGeometry(1, 1, 1), gold, NB); bk.castShadow = bk.receiveShadow = true; bk.frustumCulled = gs.frustumCulled = false; lid.add(bk, gs); let sd = 5; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647), PAL = [[0xc8402c, 0xe0602f, 0xf2b630, 0x8c2f22], [0x2a6fb8, 0x38b0e0, 0x1d4f86, 0xe9eef2], [0x5fa03c, 0x8aa51f, 0x2c7f5c, 0xf2e3b0], [0xb5489a, 0x7a3f96, 0xe58ab8, 0x4a3a7c]], inv = new THREE.Matrix4().compose(lid.position, new THREE.Quaternion().setFromEuler(lid.rotation), V(1, 1, 1)).invert(), BK = []; for (let i = 0; i < 4; i++) for (let r = 0; r < 3; r++) { let x = bays[i].x + BW / 2 - 0.0075; const ws = Array.from({ length: PB }, () => 0.0092 + 0.0044 * rnd()), k = (BW - 0.0150) / ws.reduce((a, b) => a + b, 0); for (let j = 0; j < PB; j++) { const w = ws[j] * k, h = 0.054 + 0.022 * rnd(), d = 0.030 + 0.006 * rnd(), n = BK.length; x -= w; BK.push({ i, n, w: w - 0.0007, h, d, p: V(x + w / 2, SY(r) + 0.0028 + h / 2, -0.030 + 0.006 * rnd()), s: V(SX[i], DK + 0.075, SZ[i]).applyMatrix4(inv), home: (j * 5 + r * 3 + i) % 4 === 0, o: (r * PB + (PB - j)) / 27, sp: rnd() * TAU }); C.set(PAL[i][Math.floor(rnd() * 4)]); bk.setColorAt(n, C); } } const Q = new THREE.Quaternion(), E = new THREE.Euler(), P = V(), Z = V(); const setBooks = (t, e) => { BK.forEach((b) => { const s = four[b.i], u = b.home ? smooth(clamp01((t - 0.9 - b.o * 0.5) / 0.5)) : s.t0 ? smooth(clamp01((t - s.t0 - 0.15 - b.o * 1.1) / 0.75)) : 0, a = b.home ? 1 : u; if (b.home) { P.copy(b.p); P.z += (1 - u) * 0.03; } else { P.lerpVectors(b.s, b.p, u); P.y += Math.sin(Math.PI * u) * 0.060; P.z += Math.sin(Math.PI * u) * 0.045; } const w = (1 - a) * 5; E.set(w * 0.8, b.sp * 0.2 * w, w * 0.5); Q.setFromEuler(E); const k = Math.max(0.0001, (b.home ? u : clamp01(u * 5)) * e); Z.set(b.w * k, b.h * k, b.d * k); M4.compose(P, Q, Z); bk.setMatrixAt(b.n, M4); P.y += b.h * 0.26 * (a > 0.99 ? 1 : 0); Z.set((b.w + 0.0003) * k, 0.0022 * k, (b.d + 0.0004) * k * (a > 0.99 ? 1 : 0.0001)); M4.compose(P, Q, Z); gs.setMatrixAt(b.n, M4); }); bk.instanceMatrix.needsUpdate = gs.instanceMatrix.needsUpdate = true; };
+  const lad = new THREE.Group(), rod = mesh(new THREE.CylinderGeometry(0.0018, 0.0018, LW - 0.04, 12).rotateZ(Math.PI / 2), gold, 0, LH - 0.034, 0.010); [-1, 1].forEach((s) => { const m = box(0.0036, LH - 0.030, 0.0040, 0.0012, oak); m.position.set(s * 0.015, (LH - 0.030) / 2, 0); lad.add(on(m)); }); for (let i = 0; i < 9; i++) { const m = box(0.030, 0.0030, 0.0036, 0.001, oak); m.position.set(0, 0.018 + i * 0.026, 0); lad.add(on(m)); } lad.rotation.x = -0.075; lad.position.set(bays[0].x, 0.002, 0.030); lid.add(rod, lad); const boy = peg(0xf2b630, 0xf0c49c, 1.0); boy.position.set(0, 0.075, 0.008); lad.add(boy);
+
+  // ---------------- four things that changed the profession
+  const fig = FOUR.map(() => new THREE.Group()), RP = [0.019, 0.026, 0.030, 0.0305, 0.028, 0.0225, 0.0165, 0.0135, 0.0160, 0.0195], LM = [wood(0xd9a066, { scale: 3 }), enamel(0xfaf5ea, { roughness: 0.35 }), enamel(0xe0602f, { roughness: 0.16 })], lg = lathe([[0, -0.0033], [0.93, -0.0033], [1, -0.0018], [1, 0.0018], [0.93, 0.0033], [0, 0.0033]], LM[0], 44).geometry, lay3 = RP.map((r, i) => { const m = new THREE.Mesh(lg, LM[0]); m.castShadow = true; m.position.y = 0.0050 + i * 0.0069; fig[0].add(m); return m; }), arr = new THREE.Group(); [0, 1].forEach((i) => { const a = new THREE.Mesh(new THREE.TorusGeometry(0.0400, 0.0016, 10, 40, Math.PI * 0.80), gold), h = mesh(new THREE.ConeGeometry(0.0046, 0.0100, 16), gold, 0.0400 * Math.cos(Math.PI * 0.82), 0.0400 * Math.sin(Math.PI * 0.82), 0), q = new THREE.Group(); h.rotation.z = Math.PI * 0.82; q.add(on(a), on(h)); q.rotation.z = i * Math.PI; arr.add(q); }); arr.rotation.x = Math.PI / 2; arr.position.y = 0.0060; fig[0].add(arr);
+  const orb = hoop(0.044, 0.0014, 0.0014, gold), dots = Array.from({ length: 5 }, () => { const s = glow(0x9fe0ff, 0.018, 0); s.renderOrder = 7; fig[1].add(s); return s; }); orb.position.y = 0.046; orb.rotation.x += 0.42; fig[1].add(orb);
+  const pn = new THREE.Group(); pn.position.set(0, 0.026, 0); pn.rotation.x = 0.62; fig[2].add(pn); const pb = box(0.082, 0.0090, 0.060, 0.0035, enamel(0x23344e, { roughness: 0.3 })), pf = box(0.0850, 0.0050, 0.0630, 0.0024, gold), leg = lathe([[0, 0], [0.020, 0], [0.021, 0.002], [0.008, 0.006], [0.006, 0.026], [0, 0.026]], gold, 34); pf.position.y = -0.0030; pn.add(on(pb), on(pf)); fig[2].add(on(leg)); const kn = [0, 1, 2, 3].map((i) => { const x = (i - 1.5) * 0.0180, gr = box(0.0030, 0.0010, 0.040, 0.0004, enamel(0x0e1828)), kb = box(0.0125, 0.0062, 0.0088, 0.0018, enamel([0xf2b630, 0x52c0e8, 0xf07a4a, 0x8fd060][i], { roughness: 0.18 })), lt = glow([0xf2b630, 0x52c0e8, 0xf07a4a, 0x8fd060][i], 0.022, 0); gr.position.set(x, 0.0046, 0.002); kb.position.set(x, 0.0078, 0); lt.position.set(x, 0.0100, -0.0245); lt.renderOrder = 7; pn.add(gr, on(kb), lt); return { kb, lt, v: [0.2, 0.75, 0.4, 0.85][i], w: [0.2, 0.75, 0.4, 0.85][i] }; });
+  const pgM = enamel(0xfffaf0, { roughness: 0.5 }), pgs = Array.from({ length: 5 }, () => { const m = box(0.0150, 0.0200, 0.0012, 0.0005, pgM); m.castShadow = true; fig[3].add(m); return m; });
+  props('abc').then((M) => { const gl = prop(M, 'globe', {}, { k: 0.86 }), cp = prop(M, 'cap', {}, { k: 0.52 }); cp.position.set(0, 0.082, 0); cp.rotation.z = 0.10; fig[1].add(gl, cp); fig[3].add(prop(M, 'cabinet', {}, { k: 0.74 })); });
+  const four = FOUR.map((q, i) => { const o = plinth(q.c, 0.049, 0.018, { glowSize: 0.25 }); o.position.set(SX[i], DK, SZ[i]); S.part(o, 0.8 + i * 0.1, { rise: 0.05 }); fig[i].position.y = o.userData.top; o.add(fig[i]); const tag = words(q.l, TW, { border: q.c, size: 86, px: 620 }); tag.position.set(SX[i], TOP + 0.012, SZ[i] + 0.094); g.add(tag); const s = { q, i, o, h: fig[i], tag, hop: 0, t0: 0, k: 0 }; ctx.tap(zone(0.134, 0.15, 0.15, V(SX[i], DK + 0.050, SZ[i] + 0.030)), () => { if (S.now < 2) return; s.hop = 1; s.k = 1; ctx.sfx.pop?.(); wave.x = SX[i]; wave.z = SZ[i]; wave.t0 = S.now; if (!s.t0) { s.t0 = S.now; ctx.sfx.whoosh?.(); } at = i; if (i === 2) kn.forEach((o2, j) => { o2.w = 0.12 + 0.76 * ((Math.sin(S.now * 13 + j * 2.4) + 1) / 2); }); S.burst(V(SX[i], DK + 0.10, SZ[i]), q.c, 20, 0.32, 0.024); ctx.ui.card({ tag: 'عوامل غيّرت المهنة', title: q.t, body: q.b, color: q.c }); got.add(i); if (got.size >= 4) { if (!over) { over = true; T.at(2.2, () => { ctx.sfx.good?.(); S.burst(V(0, DK + 0.22, HZ + 0.04), 0xffd27a, 54, 0.6, 0.034); ctx.ui.done(); }); } } else ctx.ui.hud(`${toAr(got.size)} من ٤`); }); return s; }); const got = new Set(); let over = false, at = 0; ctx.ui.hud('أربع قطع على لوحة المفاتيح');
+
+  S.loop((t, dt, e) => {
+    T.run(t); setKeys(t, wave); setBooks(t, e); lad.position.x = THREE.MathUtils.damp(lad.position.x, bays[at].x + 0.020, 2.2, dt); boy.position.y = 0.075 + 0.003 * Math.abs(Math.sin(t * 2.2)); bays.forEach((b, i) => { b.k = THREE.MathUtils.damp(b.k, four[i].t0 ? 1 : 0.18, 2, dt); b.a.material.opacity = 0.34 * b.k * e; b.b.material.opacity = 0.55 * b.k * e; });
+    four.forEach((s, i) => { s.hop = Math.max(0, s.hop - dt * 1.1); s.k = Math.max(0, s.k - dt * 0.35); const h = Math.sin(s.hop * Math.PI); s.h.position.y = s.o.userData.top + 0.012 * h; s.o.userData.glow.material.opacity = ((s.t0 ? 0.22 : 0.08 + 0.06 * Math.sin(t * 2.4 + i)) + 0.28 * h) * e; s.o.userData.pad.material.emissiveIntensity = s.t0 ? 0.42 : 0.08; const q = easeBack(clamp01((t - 1.6 - i * 0.10) / 0.45)) * e; s.tag.visible = q > 0.02; setSpr(s.tag, TW, Math.max(0.001, q)); });
+    const cy = t / (2.9 - 1.1 * four[0].k), st = Math.floor(cy) % 3, u = cy % 1, jit = [0.30, 0.13, 0][st]; lay3.forEach((m, i) => { const a = clamp01((u * 1.5 - i * 0.085) / 0.10) * (1 - clamp01((u - 0.94) / 0.06)), r = RP[i] * (1 + jit * Math.sin(i * 7.3 + st)); m.material = LM[st]; m.visible = a > 0.01; m.scale.set(r * a, 1, r * a); m.position.x = jit * 0.012 * Math.sin(i * 4.1); m.position.y = 0.0050 + i * 0.0069 + (1 - a) * 0.012; }); arr.rotation.z = -t * (0.8 + 2 * four[0].k);
+    fig[1].rotation.y = Math.sin(t * 0.6) * 0.3; dots.forEach((s, i) => { const a = t * (1.2 + four[1].k) + i / 5 * TAU; s.position.set(Math.cos(a) * 0.044, 0.046 - Math.sin(a) * 0.044 * Math.sin(0.42), Math.sin(a) * 0.044 * Math.cos(0.42)); s.material.opacity = 0.9 * e; });
+    kn.forEach((o, i) => { o.v = THREE.MathUtils.damp(o.v, clamp01(o.w + 0.05 * Math.sin(t * 1.3 + i * 2)), 6, dt); o.kb.position.z = 0.0200 - o.v * 0.036; o.lt.material.opacity = (0.15 + 0.85 * o.v) * e; }); pgs.forEach((m, i) => { const w = (t * (0.24 + 0.2 * four[3].k) + i * 0.2) % 1, a = i * 2.2 + w * 3.0, r = 0.040 * (1 - w * 0.55); m.position.set(Math.cos(a) * r, 0.122 - 0.046 * w, Math.sin(a) * r * 0.8 + 0.006); m.rotation.set(0.3, a, 0.3 * Math.sin(t * 2 + i)); m.scale.setScalar(Math.max(0.0001, Math.sin(Math.PI * Math.min(1, w * 1.02)) * e)); });
   });
-
-  const stand = (x, col, name, delay) => {
-    const s = grp(g, x, Y0 + 0.016, 0.1);
-    add(s, new THREE.CylinderGeometry(0.052, 0.056, 0.01, 28), std(0xf8f2e2), 0, 0.005, 0, true);
-    const t = add(s, new THREE.TorusGeometry(0.053, 0.003, 6, 36), brass(), 0, 0.01, 0); t.rotation.x = Math.PI / 2;
-    hit(s, 0.07, 0, 0.06, 0); pulse.add(s, col, 0.18, 0, 0.06, 0, { op: 0.42 });
-    s.scale.setScalar(1.45);
-    const c = chip(name, 0, col, { k: 0.85 }); c.position.set(x, Y0 + 0.075, 0.37); g.add(c); seq.add(s, delay, 0.7); seq.add(c, 1.6, 0.5);
-    return s;
-  };
-  const card = (title, body, col) => ctx.ui.card({ tag: 'عوامل غيّرت المهنة', title, body, color: col });
-
-  // A) prototype loop
-  const sA = stand(-0.27, 0xe0602f, 'النموذج', 0.5);
-  const loop = grp(sA, 0, 0.065, 0);
-  [0, 1, 2].forEach((i) => { const a = add(loop, new THREE.TorusGeometry(0.04, 0.0032, 8, 24, TAU / 3 - 0.45), gloss(0xe0602f), 0, 0, 0, true); a.rotation.set(Math.PI / 2, 0, i * TAU / 3); const c = add(loop, new THREE.ConeGeometry(0.0085, 0.02, 10), gloss(0xe0602f), Math.cos(i * TAU / 3 + TAU / 3 - 0.45) * 0.04, 0, Math.sin(i * TAU / 3 + TAU / 3 - 0.45) * 0.04); c.rotation.set(Math.PI / 2 * 0 + Math.PI / 2, 0, 0); c.lookAt(0, 0, 0); c.rotateX(Math.PI / 2); c.rotateZ(0); });
-  const cube = add(sA, rb(0.036, 0.036, 0.036, 0.006, 2), gloss(0xe0b85e, { emissive: 0xffc94a, emissiveIntensity: 0.1 }), 0, 0.065, 0, true);
-  let aBoost = 0;
-  touch(ctx, sA, () => { aBoost = 1; card('سرعة النماذج الأولية', 'سلسلة سريعة من حلقات التجريب والتعديل حتى تنتج نسخة مُرضية، في وقت أقصر.', 0xe0602f); found('a'); }, 0xe0602f);
-
-  // B) globe — the internet, 1995
-  const sB = stand(-0.09, 0x2a8fd0, '١٩٩٥', 0.7);
-  add(sB, new THREE.CylinderGeometry(0.004, 0.008, 0.03, 10), brass(), 0, 0.025, 0);
-  const globe = add(sB, new THREE.SphereGeometry(0.036, 28, 20), new THREE.MeshStandardMaterial({ map: globeTex(), roughness: 0.4 }), 0, 0.07, 0, true);
-  const orbitG = grp(sB, 0, 0.07, 0); orbitG.rotation.z = 0.5;
-  add(orbitG, new THREE.TorusGeometry(0.055, 0.0018, 6, 60), brass(), 0, 0, 0).rotation.x = Math.PI / 2;
-  const sat = add(orbitG, new THREE.SphereGeometry(0.006, 10, 8), lit(0xffe08a, 1), 0.055, 0, 0);
-  const wave = add(sB, new THREE.TorusGeometry(0.04, 0.0015, 6, 40), new THREE.MeshBasicMaterial({ color: 0x2a8fd0, transparent: true, opacity: 0, depthWrite: false }), 0, 0.07, 0); wave.rotation.x = Math.PI / 2;
-  let bBoost = 0;
-  touch(ctx, sB, () => { bBoost = 1; card('الإنترنت والتعليم عن بعد', 'بدأ الاهتمام بالإنترنت وإيصال التعليم لأماكن بعيدة عام ١٩٩٥، وازداد الطلب على برامج التعلم عن بعد.', 0x2a8fd0); found('b'); }, 0x2a8fd0);
-
-  // C) the trait switchboard
-  const sC = stand(0.09, 0x8aa51f, 'السمات', 0.9);
-  add(sC, rb(0.075, 0.016, 0.07, 0.004, 2), std(0x3b4047, { metalness: 0.4 }), 0, 0.02, 0, true);
-  const knobs = [-0.022, 0, 0.022].map((x, i) => {
-    add(sC, new THREE.BoxGeometry(0.006, 0.002, 0.052), std(0x14161a), x, 0.0285, 0);
-    const k = add(sC, new THREE.CylinderGeometry(0.0072, 0.0072, 0.008, 16), brass(), x, 0.034, 0, true);
-    const l = add(sC, new THREE.SphereGeometry(0.0045, 10, 8), lit(0x8aa51f, 1), x, 0.062, 0.02);
-    add(sC, new THREE.CylinderGeometry(0.0015, 0.0015, 0.03, 6), brass(), x, 0.044, 0.02);
-    return { k, l, on: i !== 1, z: i === 1 ? -0.02 : 0.02, zt: i === 1 ? -0.02 : 0.02 };
-  });
-  touch(ctx, sC, () => { knobs.forEach((o) => { o.on = !o.on; o.zt = o.on ? 0.02 : -0.02; }); card('تصميم يراعي السمات', 'تُصمم هذه البرامج بعناية في ضوء السمات التي يمكن أن تُستخدم أو لا تُستخدم في الدروس المعتمدة على الإنترنت.', 0x8aa51f); found('c'); }, 0x8aa51f);
-
-  // D) knowledge shelf
-  const sD = stand(0.27, 0xb5489a, 'المعرفة', 1.1);
-  const sh = grp(sD, 0, 0.012, 0);
-  add(sh, rb(0.085, 0.1, 0.034, 0.003, 2), std(0x9a6a3c), 0, 0.05, 0, true);
-  [0, 1, 2].forEach((r) => { add(sh, rb(0.078, 0.002, 0.03, 0.001, 1), std(0x6b4326), 0, 0.016 + r * 0.032, 0.002); let x = -0.032; for (let k = 0; k < 6; k++) { const hh = 0.022 + ((k * 5 + r * 3) % 7) * 0.001; add(sh, new THREE.BoxGeometry(0.008, hh, 0.022), std([0xd9382b, 0x2a8fd0, 0x8aa51f, 0xef8f2a, 0xb5489a, 0xf2e6cf][(k + r) % 6]), x, 0.019 + r * 0.032 + hh / 2 - 0.0, 0.006); x += 0.0112; } });
-  const orbs = Array.from({ length: 6 }, (_, i) => { const o = glow([0xffd27a, 0xff9ac0, 0x9fe8ff][i % 3], 0.022, 0.95); sD.add(o); return o; });
-  const peg = [[-0.07, 0.03], [0.07, 0.03], [-0.06, -0.05], [0.06, -0.05], [0, 0.07], [0, -0.08]].map(([x, z], i) => { const p = grp(sD, x, 0.01, z); add(p, new THREE.CapsuleGeometry(0.005, 0.01, 3, 8), std(0xb5489a), 0, 0.01, 0); add(p, new THREE.SphereGeometry(0.0055, 8, 6), std(0xf1d6b8), 0, 0.026, 0); return { p, x, z }; });
-  let dT = -1;
-  touch(ctx, sD, () => { dT = 0; card('إدارة المعرفة', 'تحدد المؤسسة الوثائق وتنشر معارفها الصريحة والضمنية لتحسين أدائها، بعدما كانت الخبرات محصورة في أفراد.', 0xb5489a); found('d'); }, 0xb5489a);
-
-  ctx.ui.hud('أربع قطع على لوحة المفاتيح');
-  const tmpc = new THREE.Color();
-  return {
-    update(t, dt, e) {
-      seq.update(t, e); pulse.update(t, e);
-      lid.rotation.x = Math.PI / 2 - (Math.PI / 2 + 0.28) * ease((t - 0.2) / 1.3);
-      lglow.material.opacity = e * (0.25 + 0.1 * Math.sin(t * 1.3));
-      folks.forEach((p, i) => { p.position.y = Y0 + Math.max(0, Math.sin(t * 1.5 + i * 1.3)) * 0.003; });
-      // A: loop
-      aBoost = Math.max(0, aBoost - dt * 0.5);
-      loop.rotation.y += dt * (1.4 + aBoost * 6);
-      const ph = (t * (0.5 + aBoost * 1.5)) % 1; cube.scale.setScalar(0.65 + 0.35 * ph); cube.material.emissiveIntensity = 0.1 + 0.9 * ph * ph + aBoost; cube.rotation.y += dt * 1.2;
-      // B: globe
-      bBoost = Math.max(0, bBoost - dt * 0.6);
-      globe.rotation.y += dt * (0.5 + bBoost * 5); orbitG.rotation.y += dt * (0.4 + bBoost * 2);
-      sat.position.set(Math.cos(t * 1.4) * 0.055, 0, Math.sin(t * 1.4) * 0.055);
-      const wk = bBoost > 0 ? 1 - bBoost : 1; wave.scale.setScalar(0.5 + wk * 2); wave.material.opacity = bBoost > 0 ? 0.7 * bBoost : 0;
-      // C: switches
-      knobs.forEach((o) => { o.z += (o.zt - o.z) * Math.min(1, dt * 8); o.k.position.z = o.z; o.l.material.emissive.setHex(o.on ? 0x8aa51f : 0xe0453c); o.l.material.color.setHex(o.on ? 0x8aa51f : 0xe0453c); o.l.material.emissiveIntensity = 0.8 + 0.3 * Math.sin(t * 3); });
-      // D: orbs circle the shelf, then fly out to people and return
-      if (dT >= 0) { dT += dt; if (dT > 3.4) dT = -1; }
-      orbs.forEach((o, i) => {
-        const a = t * 0.9 + i * TAU / 6;
-        let x = Math.cos(a) * 0.05, y = 0.12 + Math.sin(t * 2 + i) * 0.006, z = Math.sin(a) * 0.03;
-        if (dT >= 0) { const k = Math.sin(clamp01((dT - i * 0.12) / 2.0) * Math.PI); const q = peg[i % 6]; x += (q.x - x) * k; z += (q.z - z) * k; y += (0.04 - y) * k; }
-        o.position.set(x, y, z); o.material.opacity = 0.95 * e;
-      });
-    },
-  };
+  return { update: S.update };
 }

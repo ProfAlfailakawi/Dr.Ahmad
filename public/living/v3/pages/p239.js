@@ -1,12 +1,11 @@
-// p239 (round 4): a brass-and-wool teacher mannequin with six arms, each hand clutching a task.
-// Tap a task: it flies into its own glowing screen on the ring, the arm relaxes, the load ring turns from red to teal.
-import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow } from '../../kit.js?v=47';
-import { rising, halos, motes, blob, dais, canvasTex, screen, paintText, TAU } from '../lib/b4-kit.js?v=47';
+// p239: the printed drawing: a teacher with six arms, every hand busy. Touch a task and it flies to its own screen; an arm
+// comes to rest, the ring at the teacher's feet cools, and at the end only two arms are left, free to teach.
+import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, picture, font, TAU } from '../lib/atelier.js?v=48';
+import { props, prop } from '../lib/props.js?v=48';
+import { people, teacher } from '../lib/people.js?v=48';
+import { slab, zones, timers, on, hoop, lit, TOP } from '../lib/table.js?v=48';
 
 export const meta = { free: true, center: [0.45, 0.46], typeLabel: 'نوافذ ضوئية', title: 'تعدّد المهام وعبء المعلم' };
-
 const TASKS = [
   { k: 'brief', t: 'تفريغ المعلم', c: 0xb9783a, body: 'استخدام الحاسب يساعد في تفريغ المعلم للقيام بالواجبات التربوية الأخرى إضافة إلى التعليم.' },
   { k: 'clip', t: 'التقويم والتغذية', c: 0x3a86d6, body: 'يساعد في عمليات التقويم الذاتي وتعزيز التعلم وتقديم التغذية الراجعة.' },
@@ -15,181 +14,38 @@ const TASKS = [
   { k: 'mail', t: 'شبكة المعلومات', c: 0xef8f2a, body: 'يزوّد المتعلمين بالمعلومات عبر شبكة المعلومات العالمية.' },
   { k: 'bulb', t: 'تنويع الأساليب', c: 0xf2c23a, body: 'يتيح مجالاً واسعاً لتنويع أساليب تقديم المعلومات للمتعلمين.' },
 ];
-const HOT = new THREE.Color(0xff5a3c), COOL = new THREE.Color(0x35c4b8);
-const SHO_Y = 0.2, RING_R = 0.335, LEAN = -0.62;
-const HAND = [[-0.14, 0.04], [-0.19, 0.31], [-0.25, 0.17], [0.16, 0.05], [0.25, 0.19], [0.17, 0.35]]; // hand spots in the figure's own front plane
-const WANG = [-0.92, -2.5, -1.72, 0.92, 1.72, 2.5]; // window angle on the ring
-
-function toolMesh(k) {
-  const g = new THREE.Group();
-  const bm = (geo, m) => { const o = new THREE.Mesh(geo, m); g.add(o); return o; };
-  if (k === 'brief') {
-    bm(new RoundedBoxGeometry(0.1, 0.07, 0.034, 3, 0.009), glossy(0xc88b4a, { clearcoat: 0.4 }));
-    const h = bm(new THREE.TorusGeometry(0.017, 0.0035, 8, 20, Math.PI), mat(0x7a4a22)); h.position.y = 0.035;
-    bm(new THREE.BoxGeometry(0.101, 0.005, 0.035), mat(0x7a4a22)).position.y = 0.007;
-    bm(new THREE.BoxGeometry(0.014, 0.012, 0.004), goldMat()).position.set(0, 0.007, 0.0185);
-  } else if (k === 'clip') {
-    bm(new RoundedBoxGeometry(0.068, 0.092, 0.009, 3, 0.004), mat(0x3b4350));
-    bm(new THREE.PlaneGeometry(0.056, 0.074), mat(0xfbf7ee)).position.z = 0.0051;
-    for (let i = 0; i < 3; i++) {
-      bm(new THREE.PlaneGeometry(0.011, 0.011), new THREE.MeshBasicMaterial({ color: i === 0 ? 0x35b54a : 0x3b4350 })).position.set(0.017, 0.021 - i * 0.021, 0.0056);
-      bm(new THREE.PlaneGeometry(0.026, 0.0035), new THREE.MeshBasicMaterial({ color: 0x8a95a3 })).position.set(-0.009, 0.021 - i * 0.021, 0.0056);
-    }
-    bm(new THREE.BoxGeometry(0.026, 0.012, 0.011), goldMat()).position.y = 0.046;
-  } else if (k === 'clock') {
-    bm(new THREE.TorusGeometry(0.042, 0.0065, 10, 40), glossy(0x8a5a2b));
-    bm(new THREE.CircleGeometry(0.042, 40), new THREE.MeshBasicMaterial({ color: 0xfbf7ee })).position.z = 0.001;
-    for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; bm(new THREE.CircleGeometry(0.002, 6), new THREE.MeshBasicMaterial({ color: 0x4b5563 })).position.set(Math.sin(a) * 0.034, Math.cos(a) * 0.034, 0.002); }
-    const h1 = bm(new THREE.BoxGeometry(0.0035, 0.025, 0.002), new THREE.MeshBasicMaterial({ color: 0x2b3340 })); h1.geometry.translate(0, 0.0125, 0); h1.position.z = 0.003; h1.rotation.z = -0.5;
-    const h2 = bm(new THREE.BoxGeometry(0.0025, 0.034, 0.002), new THREE.MeshBasicMaterial({ color: 0x2b3340 })); h2.geometry.translate(0, 0.017, 0); h2.position.z = 0.0035; g.userData.minute = h2;
-  } else if (k === 'laptop') {
-    bm(new RoundedBoxGeometry(0.096, 0.006, 0.066, 2, 0.002), mat(0xaeb4bd, { metalness: 0.4, roughness: 0.4 })).position.y = -0.024;
-    const l = new THREE.Group(); l.position.set(0, -0.021, -0.032); l.rotation.x = -0.25; g.add(l);
-    const lid = new THREE.Mesh(new RoundedBoxGeometry(0.096, 0.066, 0.005, 2, 0.002), mat(0x9aa2ad, { metalness: 0.4, roughness: 0.4 })); lid.position.y = 0.033; l.add(lid);
-    const s = new THREE.Mesh(new THREE.PlaneGeometry(0.084, 0.054), new THREE.MeshBasicMaterial({ color: 0xcfe9f5 })); s.position.set(0, 0.033, 0.0028); l.add(s);
-  } else if (k === 'mail') {
-    const tx = canvasTex(256, 180, (c, w, h) => {
-      c.fillStyle = '#f2efe8'; c.fillRect(0, 0, w, h); c.strokeStyle = '#a9a39a'; c.lineWidth = 6;
-      c.beginPath(); c.moveTo(0, 0); c.lineTo(w / 2, h * 0.58); c.lineTo(w, 0); c.moveTo(0, h); c.lineTo(w * 0.38, h * 0.5); c.moveTo(w, h); c.lineTo(w * 0.62, h * 0.5); c.stroke();
-      c.fillStyle = '#4f6b8a'; c.font = '800 70px Tajawal, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('@', w / 2, h * 0.72);
-    });
-    bm(new RoundedBoxGeometry(0.1, 0.07, 0.007, 2, 0.002), new THREE.MeshStandardMaterial({ map: tx, roughness: 0.6 }));
-  } else {
-    const b = bm(new THREE.SphereGeometry(0.031, 28, 20), glossy(0xffd54a, { emissive: 0xffb81f, emissiveIntensity: 0.6 })); b.position.y = 0.014;
-    bm(new THREE.CylinderGeometry(0.014, 0.0105, 0.024, 16), mat(0x8c939c, { metalness: 0.6 })).position.y = -0.028;
-    bm(new THREE.CylinderGeometry(0.0095, 0.0095, 0.012, 14), mat(0x6c727a, { metalness: 0.6 })).position.y = -0.045;
-  }
-  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  return g;
-}
+const PR = { brief: ['bag', 0.62], clip: ['plan', 0.62], clock: ['clock', 0.60], laptop: ['laptop', 0.62], mail: ['mail', 0.62], bulb: ['bulb', 0.62] };
+const TX = [0.205, 0, -0.205], TZ = [0.036, 0.160], SW = 0.184, SHH = 0.082, FZ = -0.112, K = 1.62, SHY = 0.115 * K, FLOOR = TOP + 0.026;
+// side, how far the arm is raised, how far out the hand is
+const ARM = [[1, 0.95, 0.112], [1, 1.70, 0.122], [1, 2.42, 0.114], [-1, 0.95, 0.112], [-1, 1.70, 0.122], [-1, 2.42, 0.114]], WHO = [3, 1, 0, 4, 5, 2];
+const screenOff = picture(800, 356, (c, w, h) => { const q = c.createLinearGradient(0, 0, w, h); q.addColorStop(0, '#22405a'); q.addColorStop(1, '#152a3e'); c.fillStyle = q; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(150,220,235,.55)'; c.lineWidth = 7; c.setLineDash([30, 20]); c.beginPath(); c.roundRect(34, 34, w - 68, h - 68, 26); c.stroke(); c.setLineDash([]); c.lineCap = 'round'; c.lineWidth = 15; c.beginPath(); c.moveTo(w / 2 - 38, h / 2); c.lineTo(w / 2 + 38, h / 2); c.moveTo(w / 2, h / 2 - 38); c.lineTo(w / 2, h / 2 + 38); c.stroke(); });
+const screenOn = (T) => picture(800, 356, (c, w, h) => { const col = '#' + T.c.toString(16).padStart(6, '0'); c.fillStyle = '#fffdf6'; c.fillRect(0, 0, w, h); c.fillStyle = col; c.fillRect(0, 0, w, 44); c.fillRect(0, h - 22, w, 22); c.fillStyle = '#2a2018'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; let s = 124; do { s -= 2; c.font = font(s, 800); } while (c.measureText(T.t).width > w - 80); c.fillText(T.t, w / 2, h / 2 + 18); });
 
 export default function build(ctx) {
-  const g = new THREE.Group(); g.position.copy(P(meta.center[0], meta.center[1])); ctx.stage.add(g);
-  const rise = rising(), hal = halos(), mo = motes(g, 18, { r: 0.36, h: 0.5 });
-  const sh = blob(0.42, 0.3); sh.position.y = -0.02; g.add(sh);
-  const base = dais(0.385, { top: 0x9ed6cf }); rise.add(base, 0.05, 0.1, 0.9); g.add(base);
-  const loadRing = new THREE.Mesh(new THREE.TorusGeometry(0.368, 0.0065, 8, 96), new THREE.MeshBasicMaterial({ color: 0xff5a3c, toneMapped: false }));
-  loadRing.rotation.x = Math.PI / 2; loadRing.position.y = 0.033; g.add(loadRing);
+  const S = scene(ctx, meta), g = S.g, T = timers(S), zone = zones(g), gold = brass(), oak = wood(0x9a6136, { scale: 2.6 });
+  lay(S, sunlight(1.05, 0.95, { turn: 0.4, tile: 0.9, k: 0.8 }), { delay: 0.2 }); lay(S, contact(0.86, 0.72, 0.62), { delay: 0.1 }); S.part(slab(0.630, 0.470, 0x9ed6cf, { z: 0.004 }), 0, { dur: 0.8, rise: 0.04 });
 
-  // ---- the mannequin: lathe body, egg head, glasses
-  const fig = new THREE.Group(); fig.position.set(0, 0.03, -0.02); fig.rotation.x = LEAN; fig.scale.setScalar(1.3); g.add(fig);
-  const prof = [[0.001, 0], [0.065, 0.0], [0.07, 0.012], [0.052, 0.05], [0.048, 0.1], [0.06, 0.16], [0.078, 0.2], [0.07, 0.222], [0.028, 0.236], [0.022, 0.255], [0.001, 0.256]].map(([r, y]) => new THREE.Vector2(r, y));
-  const body = new THREE.Mesh(new THREE.LatheGeometry(prof, 40), glossy(0x6b3f1d, { clearcoat: 0.5, roughness: 0.45 })); fig.add(body);
-  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.007, 10, 28), goldMat()); collar.rotation.x = Math.PI / 2; collar.position.y = 0.24; fig.add(collar);
-  const tie = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.085, 0.006), mat(0x6b7d2a)); tie.position.set(0, 0.17, 0.063); tie.rotation.x = -0.12; fig.add(tie);
-  const head = new THREE.Group(); head.position.y = 0.3; fig.add(head);
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.043, 32, 24), glossy(0xf1c79b, { clearcoat: 0.2, roughness: 0.5 })); skull.scale.set(0.9, 1.08, 0.95); head.add(skull);
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.0445, 32, 18, 0, TAU, 0, 1.15), mat(0x2b2f38, { roughness: 0.6 })); hair.scale.set(0.93, 1.1, 0.98); hair.position.y = 0.003; head.add(hair);
-  [-1, 1].forEach((s) => { const lens = new THREE.Mesh(new THREE.TorusGeometry(0.0125, 0.0025, 8, 24), mat(0x1c1c20)); lens.position.set(s * 0.0165, 0.004, 0.04); head.add(lens); const ear = new THREE.Mesh(new THREE.SphereGeometry(0.009, 10, 8), mat(0xf1c79b)); ear.position.set(s * 0.039, 0, 0); head.add(ear); });
-  const bridge = new THREE.Mesh(new THREE.CylinderGeometry(0.0018, 0.0018, 0.008, 6), mat(0x1c1c20)); bridge.rotation.z = Math.PI / 2; bridge.position.set(0, 0.006, 0.041); head.add(bridge);
-  const stress = glow(0xff5a3c, 0.2, 0.6); stress.position.set(0, 0.3, -0.02); fig.add(stress);
-  const cap = new THREE.Group(); // graduation cap that arrives at the end
-  { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.034, 0.02, 24), mat(0x1f2430)); cap.add(b); const t = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.006, 0.1), mat(0x1f2430)); t.position.y = 0.014; t.rotation.y = Math.PI / 4; cap.add(t); const tas = new THREE.Mesh(new THREE.SphereGeometry(0.006, 10, 8), goldMat()); tas.position.set(0.045, 0.0, 0.0); cap.add(tas); const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.0014, 0.0014, 0.05, 6), goldMat()); cord.position.set(0.045, -0.02, 0); cap.add(cord); }
-  cap.position.set(0, 0.5, 0); cap.scale.setScalar(0.0001); fig.add(cap);
-  shadowed(fig);
-  rise.add(fig, 0.4, 0.14, 0.9);
+  // ---------------- the stage and the ring that shows the load
+  const st = new THREE.Group(); st.position.set(0, TOP, FZ); S.part(st, 0.25, { rise: 0.05 }); const lm = new THREE.MeshBasicMaterial({ color: 0xff5a3c, toneMapped: false }), ring = hoop(0.0700, 0.0062, 0.0030, lm), r2 = hoop(0.0785, 0.0026, 0.0030, gold), lg = glow(0xff5a3c, 0.40, 0); ring.position.y = 0.0255; r2.position.y = 0.0245; lg.position.y = 0.10; lg.position.z = -0.04; lg.renderOrder = 1; st.add(on(lathe([[0, 0], [0.086, 0], [0.090, 0.003], [0.089, 0.010], [0.081, 0.014], [0.080, 0.024], [0, 0.024]], oak, 90)), ring, r2, lg);
 
-  // ---- arms (two segments each) and hands; tools
-  const armMat = mat(0x5b3519, { roughness: 0.5 });
-  const hands = TASKS.map((T, i) => {
-    const a = i * TAU / 6 + Math.PI / 6;
-    const up = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 1, 10), armMat);
-    const low = new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.0075, 1, 10), armMat);
-    const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.0105, 12, 10), goldMat());
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.0125, 14, 10), mat(0xf1c79b));
-    fig.add(up, low, elbow, hand);
-    const tool = toolMesh(T.k); tool.scale.setScalar(1); g.add(tool);
-    const h = hal.add(tool, T.c, 0.2, [0, 0, 0.02], 3.6);
-    // window on the ring
-    const wa = WANG[i];
-    const win = new THREE.Group(); win.position.set(Math.sin(wa) * RING_R, 0.03, Math.cos(wa) * RING_R); win.rotation.y = wa + Math.PI; g.add(win);
-    const tilt = new THREE.Group(); tilt.rotation.x = -0.35; win.add(tilt);
-    const frame = new THREE.Mesh(new RoundedBoxGeometry(0.19, 0.128, 0.012, 3, 0.009), glossy(0xf4efe3, { clearcoat: 0.6 })); frame.position.y = 0.066; tilt.add(frame);
-    const mk = (draw) => { const sc = screen(0.172, 0.11, 512); sc.draw(draw); const f = sc.mesh; f.position.set(0, 0.066, 0.0068); const bk = f.clone(); bk.position.z = -0.0068; bk.rotation.y = Math.PI; tilt.add(f, bk); return [f, bk]; };
-    const col = '#' + T.c.toString(16).padStart(6, '0');
-    const empty = mk((c, w, h) => { c.fillStyle = 'rgba(255,255,255,.5)'; c.beginPath(); c.roundRect(3, 3, w - 6, h - 6, 28); c.fill(); c.setLineDash([26, 18]); c.lineWidth = 10; c.strokeStyle = '#1f8f86'; c.stroke(); c.setLineDash([]); c.fillStyle = '#1f8f86'; c.globalAlpha = 0.85; c.fillRect(w / 2 - 7, h / 2 - 34, 14, 68); c.fillRect(w / 2 - 34, h / 2 - 7, 68, 14); });
-    const full = mk((c, w, h) => { c.fillStyle = '#fffdf7'; c.beginPath(); c.roundRect(3, 3, w - 6, h - 6, 28); c.fill(); c.fillStyle = col; c.beginPath(); c.roundRect(3, 3, w - 6, 26, [28, 28, 0, 0]); c.fill(); paintText(c, T.t, w / 2, h * 0.76, w - 30, h * 0.36, { size: 86, color: '#2b2620' }); });
-    full.forEach((m) => { m.visible = false; });
-    const wl = glow(T.c, 0.24, 0); wl.position.set(0, 0.06, 0.03); tilt.add(wl);
-    const goldEdge = new THREE.Mesh(new THREE.BoxGeometry(0.192, 0.006, 0.016), goldMat()); goldEdge.position.y = 0.004; tilt.add(goldEdge);
-    const stand = { plate: { mesh: full[0] }, back: full[1] };
-    shadowed(win);
-    rise.add(win, 0.9 + i * 0.18, 0.08, 0.7);
-    const s = { i, a: wa, T, up, low, elbow, hand, tool, h, win, tilt, empty, full, wl, state: 'held', fly: 0, from: new THREE.Vector3(), calm: 0, dock: new THREE.Vector3(), seen: false };
-    ctx.tap(tool, () => release(s));
-    return s;
+  // ---------------- the teacher: the same teacher as in the other scenes, with four more arms
+  const fig = new THREE.Group(); fig.position.set(0, FLOOR, FZ); g.add(fig); let tch = null, limbs = []; people().then((M) => { tch = teacher(M); tch.g.scale.setScalar(K); fig.add(tch.g); const [L, R] = tch.as, two = (a) => { const s = a.sh.clone(true); tch.g.add(s); return { sh: s, el: s.children.find((c) => c.type === 'Group' && c.children.length) || s.children[1], k: a.k }; }, own = (a) => ({ sh: a.sh, el: a.el, k: a.k }), A = L.k > 0 ? L : R, B = L.k > 0 ? R : L; limbs = [own(A), two(A), two(A), own(B), two(B), two(B)]; limbs.forEach((l, i) => { l.z = l.k * 0.1; l.x = 0; l.e = 0; l.sh.position.y = 0.115 - (i % 3 === 0 ? 0.006 : i % 3 === 1 ? 0.002 : -0.001); l.sh.position.z = [0.002, 0, -0.003][i % 3]; }); });
+  const cap = new THREE.Group(), stress = glow(0xff5a3c, 0.20, 0); stress.renderOrder = 8; fig.add(cap, stress); stress.position.set(0, 0.150 * K, 0.01); cap.visible = false;
+
+  // ---------------- six screens waiting on the desk
+  const scr = TASKS.map((q, i) => { const x = TX[i % 3], z = TZ[Math.floor(i / 3)], o = new THREE.Group(); o.position.set(x, TOP, z); S.part(o, 0.6 + i * 0.08, { rise: 0.05 }); const f = new THREE.Group(), bd = box(SW, SHH, 0.0090, 0.0050, enamel(0x1c2636, { roughness: 0.22 })), rm = box(SW + 0.0030, SHH + 0.0030, 0.0046, 0.0024, gold), mk = (m, k) => { const q = lit(m, k); q.transparent = true; return q; }, a = mesh(new THREE.PlaneGeometry(SW - 0.010, SHH - 0.010), mk(screenOff, 0.70), 0, 0, 0.0048), b = mesh(new THREE.PlaneGeometry(SW - 0.010, SHH - 0.010), mk(screenOn(q), 0.55), 0, 0, 0.0051), ft = lathe([[0, 0], [0.030, 0], [0.032, 0.002], [0.029, 0.006], [0.0060, 0.009], [0.0050, 0.030], [0, 0.030]], gold, 40); b.visible = false; f.position.y = 0.046; f.rotation.x = -0.72; f.add(on(bd), on(rm), a, b); ft.position.z = -0.014; const gl = glow(q.c, 0.32, 0); gl.position.set(0, 0.046, 0.006); gl.renderOrder = 1; o.add(on(ft), f, gl); return { o, f, a, b, gl, x, z, k: 0, pop: 0 }; });
+  const hold = TASKS.map((q, i) => { const o = new THREE.Group(), m = new THREE.Group(), z = mesh(new THREE.BoxGeometry(0.076, 0.076, 0.05), new THREE.MeshBasicMaterial({ visible: false })), gl = glow(q.c, 0.13, 0), a = ARM[WHO[i]], d = a[2]; gl.renderOrder = 2; o.add(m, z, gl); g.add(o); const s = { q, i, o, m, gl, a, w: WHO[i], st: 0, t0: 0, from: V(), home: V(a[0] * (0.015 * K + Math.sin(a[1]) * d), FLOOR + SHY - Math.cos(a[1]) * d, FZ + 0.034) }; ctx.tap(z, () => give(s)); return s; }); props('abc').then((M) => { hold.forEach((s) => { const [n, k] = PR[s.q.k], p = prop(M, n, {}, { k }), b = new THREE.Box3().setFromObject(p); p.position.y -= (b.min.y + b.max.y) / 2; s.m.add(p); }); const c = prop(M, 'cap', {}, { k: 0.62 }); cap.add(c); });
+  ctx.tap(zone(0.055, 0.200, 0.05, V(0, FLOOR + 0.110, FZ)), () => { if (S.now < 2) return; ctx.sfx.click?.(); ctx.ui.card({ tag: 'المعلم', title: 'ستّ مهام في وقت واحد', body: 'كلما تزاحمت المهام ثقل العبء على المعلم، والحاسب يرفع عنه جزءاً منها.', color: 0xd4ad55 }); });
+  let sent = 0, got = 0, over = 0, calm = 0; const ar = (n) => '٠١٢٣٤٥٦'[n]; function give(s) { if (s.st || S.now < 2) return; s.st = 1; s.t0 = S.now; s.from.copy(s.o.position); sent++; ctx.sfx.pop?.(); ctx.ui.hud(`${ar(sent)} من ٦ سُلّمت للحاسب`); }
+  function land(s) { s.st = 2; got++; const d = scr[s.i]; d.pop = 1; d.b.visible = true; ctx.sfx.good?.(); S.burst(V(d.x, TOP + 0.07, d.z), s.q.c, 20, 0.32, 0.024); ctx.ui.card({ tag: 'سُلّمت للحاسب', title: s.q.t, body: s.q.body, color: s.q.c }); if (got === 6) { ctx.ui.hud('وقتٌ للمهام التربوية'); T.at(1.6, () => { over = S.now; cap.visible = true; ctx.sfx.whoosh?.(); S.burst(V(0, FLOOR + 0.27, FZ), 0xffe6a0, 54, 0.6, 0.036); ctx.ui.card({ tag: 'اكتملت الصورة', title: 'مهام أقل، وقت أوفر', body: 'حين يتولّى الحاسب هذه المهام يتفرّغ المعلم لواجباته التربوية إلى جانب التعليم.', color: 0x35c4b8 }); ctx.ui.done(); }); } }
+  ctx.ui.hud('المس أداة لتسلّمها للحاسب'); const HOT = new THREE.Color(0xff5a3c), COOL = new THREE.Color(0x35c4b8), D = V();
+
+  S.loop((t, dt, e) => {
+    T.run(t); calm = THREE.MathUtils.damp(calm, got / 6, 3, dt); const amp = 1 - calm, k = easeBack(clamp01((t - 0.6) / 0.7)) * e; lm.color.copy(HOT).lerp(COOL, calm); lg.material.color.copy(lm.color); lg.material.opacity = (0.20 + 0.10 * amp * Math.sin(t * 6)) * e; fig.scale.setScalar(Math.max(0.0001, k)); fig.rotation.z = Math.sin(t * 15) * 0.010 * amp; fig.rotation.y = Math.sin(t * 0.8) * 0.08; stress.material.opacity = 0.42 * amp * e * (0.7 + 0.3 * Math.sin(t * 9));
+    if (tch) { tch.head.rotation.z = Math.sin(t * 11) * 0.05 * amp; tch.head.rotation.y = Math.sin(t * 1.3) * (0.15 + 0.25 * amp); limbs.forEach((l, i) => { const s = hold.find((q) => q.w === i), a = ARM[i], busy = s && s.st === 0, main = i % 3 === 0, wave = over && main; const z = busy ? a[1] + Math.sin(t * (8 + i) + i) * 0.05 * (0.3 + amp) : wave ? (i ? 0.25 : 2.5 + 0.2 * Math.sin(t * 6)) : 0.16; l.z = THREE.MathUtils.damp(l.z, a[0] * z, 6, dt); l.e = THREE.MathUtils.damp(l.e, busy ? -0.18 : wave && !i ? -0.1 : -0.25, 6, dt); l.sh.rotation.set(busy ? -0.10 : 0, 0, l.z); l.el.rotation.x = l.e; const v = main || busy || (s && t - s.t0 < 1.2) ? 1 : 0; l.v = THREE.MathUtils.damp(l.v ?? 1, v, 4, dt); l.sh.visible = l.v > 0.03; l.sh.scale.set(Math.max(0.0001, l.v), Math.max(0.0001, l.v * 1.22), Math.max(0.0001, l.v)); }); }
+    if (over) { const u = easeBack(clamp01((t - over) / 0.8)); cap.position.set(0, 0.1505 * K + (1 - clamp01((t - over) / 0.8)) * 0.10, 0); cap.scale.setScalar(Math.max(0.0001, u)); cap.rotation.y = 0.3 * Math.sin(t * 0.8); }
+    hold.forEach((s, i) => { const w = easeBack(clamp01((t - 1.0 - i * 0.10) / 0.5)) * e, d = scr[s.i]; if (s.st === 0) { s.o.position.set(s.home.x + Math.sin(t * (7 + i) + i) * 0.0036 * amp, s.home.y + Math.cos(t * (9 + i) + i) * 0.0036 * amp, s.home.z); s.m.rotation.set(-0.15, Math.sin(t * 1.4 + i) * 0.30, Math.sin(t * 5 + i * 2) * 0.09 * amp); s.o.scale.setScalar(Math.max(0.0001, w)); s.gl.material.opacity = (0.20 + 0.14 * Math.sin(t * 2.6 + i)) * e; } else { const u = clamp01((t - s.t0) / 0.95), q = smooth(u); D.set(d.x, TOP + 0.060, d.z + 0.010); s.o.position.lerpVectors(s.from, D, q); s.o.position.y += Math.sin(Math.PI * u) * 0.080; s.m.rotation.y += dt * 7 * (1 - u); s.o.scale.setScalar(Math.max(0.0001, e * (1 - smooth(clamp01((u - 0.72) / 0.28))))); s.o.visible = u < 1; s.gl.material.opacity = 0.5 * (1 - u) * e; if (s.st === 1 && u >= 1) land(s); } });
+    scr.forEach((d, i) => { d.pop = Math.max(0, d.pop - dt * 1.2); d.k = THREE.MathUtils.damp(d.k, hold[i].st === 2 ? 1 : 0, 6, dt); d.b.material.opacity = d.k; d.f.scale.setScalar(1 + 0.06 * Math.sin(Math.PI * d.pop)); d.a.material.emissiveIntensity = 0.70 + 0.10 * Math.sin(t * 2.2 + i); d.gl.material.opacity = (0.22 * d.k + 0.45 * d.pop) * e; });
   });
-  hands.forEach((s) => { s.tool.visible = false; });
-  rise.add(new THREE.Group(), 0, 0); // keep API happy
-
-  const cam = new THREE.Vector3();
-  let docked = 0, finished = false, now = 0, calmAll = 0, capK = 0;
-  const sp = new THREE.Vector3(), hp = new THREE.Vector3(), ep = new THREE.Vector3(), tmp = new THREE.Vector3(), up_ = new THREE.Vector3(0, 1, 0), w = new THREE.Vector3(), q = new THREE.Quaternion();
-  const limb = (m, a, b) => { tmp.subVectors(b, a); const L = tmp.length() || 1e-4; m.position.lerpVectors(a, b, 0.5); m.scale.set(1, L, 1); q.setFromUnitVectors(up_, tmp.divideScalar(L)); m.quaternion.copy(q); };
-
-  function release(s) {
-    if (s.state !== 'held' || now < 3.6) return;
-    s.state = 'fly'; s.fly = 0; s.from.copy(s.tool.position); s.h.on = 0;
-    s.win.getWorldPosition(s.dock); g.worldToLocal(s.dock);
-    s.dock.y += 0.108; s.dock.addScaledVector(w.set(cam.x - s.dock.x, 0, cam.z - s.dock.z).normalize(), 0.03);
-    ctx.sfx.pop?.(); ctx.ui.hud(`${docked + 1} من ٦ سُلّمت للحاسب`.replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]));
-  }
-  function arrive(s) {
-    s.state = 'docked'; docked++; s.full.forEach((m) => { m.visible = true; }); s.empty.forEach((m) => { m.visible = false; }); s.wl.userData.pulse = 1;
-    ctx.sfx.good?.(); ctx.fx.burst(g.position.clone().add(s.dock), s.T.c, 18, 0.28, 0.026);
-    ctx.ui.card({ tag: 'سُلّمت للحاسب', title: s.T.t, body: s.T.body, color: s.T.c });
-    if (docked === 6 && !finished) {
-      finished = true; ctx.ui.hud('وقتٌ للمهام التربوية');
-      setTimeout(() => { ctx.sfx.whoosh?.(); ctx.fx.burst(g.position.clone().add(new THREE.Vector3(0, 0.36, 0)), 0xffe6a0, 50, 0.5, 0.04); ctx.ui.card({ tag: 'اكتملت الصورة', title: 'مهام أقل، وقت أوفر', body: 'حين يتولّى الحاسب هذه المهام يتفرّغ المعلم لواجباته التربوية إلى جانب التعليم.', color: 0x35c4b8 }); ctx.ui.done(); }, 1400);
-    }
-  }
-  ctx.tap(head, () => { ctx.sfx.click?.(); ctx.ui.card({ tag: 'المعلم', title: 'ستّ مهام في وقت واحد', body: 'كلما تزاحمت المهام ثقل العبء على المعلم، والحاسب يرفع عنه جزءاً منها.', color: 0xd4ad55 }); });
-  ctx.ui.hud('المس أداة لتسلّمها للحاسب');
-
-  return {
-    update(t, dt, e) {
-      now = t; ctx.camera.getWorldPosition(cam); g.worldToLocal(cam);
-      rise.update(t, e); hal.update(t, e); mo.update(t, dt, e);
-      const target = docked / 6; calmAll = THREE.MathUtils.damp(calmAll, target, 3, dt);
-      loadRing.material.color.copy(HOT).lerp(COOL, calmAll);
-      const amp = 1 - calmAll;
-      fig.rotation.z = Math.sin(t * 17) * 0.012 * amp * stag(t, 2, 1); fig.rotation.y = Math.sin(t * 0.8) * 0.12 * (0.4 + amp * 0.6) + (finished ? t * 0.3 : 0) * 0;
-      head.rotation.z = Math.sin(t * 13) * 0.05 * amp; head.rotation.y = Math.sin(t * 1.3) * 0.2;
-      stress.material.opacity = 0.7 * amp * e * (0.7 + 0.3 * Math.sin(t * 9)); stress.scale.setScalar(0.18 + 0.03 * Math.sin(t * 9));
-      capK = THREE.MathUtils.damp(capK, finished ? 1 : 0, 2.5, dt);
-      cap.visible = capK > 0.02; cap.scale.setScalar(Math.max(0.0001, capK * 1.15)); cap.position.y = 0.352 + (1 - capK) * 0.2 + Math.sin(t * 2) * 0.004 * capK; cap.rotation.y = t * 0.9;
-      sp.set(0, 0, 0);
-      hands.forEach((s) => {
-        s.win.rotation.y = Math.atan2(cam.x - s.win.position.x, cam.z - s.win.position.z);
-        const wake = stag(t, 0.7 + s.i * 0.15, 0.7, easeBack) * e;
-        s.calm = THREE.MathUtils.damp(s.calm, s.state === 'held' ? 0 : 1, 3.5, dt);
-        const jit = (1 - s.calm) * 0.012;
-        const side = HAND[s.i][0] < 0 ? -1 : 1;
-        sp.set(side * 0.06, SHO_Y + (s.i % 3) * 0.012, 0.0);
-        hp.set(THREE.MathUtils.lerp(HAND[s.i][0], side * 0.098, s.calm) + Math.sin(t * (9 + s.i * 2) + s.i) * jit, THREE.MathUtils.lerp(HAND[s.i][1], 0.07 + (s.i % 3) * 0.035, s.calm) + Math.cos(t * (11 + s.i) + s.i) * jit, 0.05 + Math.sin(t * (7 + s.i) + 2) * jit);
-        if (wake < 0.01) hp.copy(sp); else { hp.sub(sp).multiplyScalar(wake).add(sp); }
-        ep.lerpVectors(sp, hp, 0.5); ep.y -= 0.035 * (1 - s.calm * 0.4); ep.x += side * 0.03; ep.z += 0.03;
-        limb(s.up, sp, ep); limb(s.low, ep, hp); s.elbow.position.copy(ep); s.hand.position.copy(hp);
-        s.up.visible = s.low.visible = s.elbow.visible = s.hand.visible = wake > 0.02;
-        s.up.scale.x = s.low.scale.x = s.elbow.scale.x = s.hand.scale.x = Math.max(0.0001, wake); s.up.scale.z = s.low.scale.z = Math.max(0.0001, wake); s.elbow.scale.y = s.elbow.scale.z = s.hand.scale.y = s.hand.scale.z = Math.max(0.0001, wake);
-        if (s.state === 'held') {
-          fig.localToWorld(w.copy(hp)); g.worldToLocal(w); tmp.set(side * 0.02, 0.012, 0.03).applyEuler(fig.rotation); s.tool.position.copy(w).add(tmp);
-          s.tool.rotation.set(LEAN + Math.sin(t * 3 + s.i) * 0.12 * amp, Math.sin(t * 2.4 + s.i) * 0.1 * amp, Math.sin(t * 4 + s.i * 2) * 0.14 * amp);
-          s.tool.visible = wake > 0.05; s.tool.scale.setScalar(Math.max(0.0001, wake * 1.5));
-        } else if (s.state === 'fly') {
-          s.fly = Math.min(1, s.fly + dt / 1.0); const k = ease(s.fly);
-          s.tool.position.lerpVectors(s.from, s.dock, k); s.tool.position.y += Math.sin(Math.PI * k) * 0.1;
-          s.tool.rotation.y += dt * 5 * (1 - s.fly); s.tool.scale.setScalar(1.5 - 0.75 * k);
-          if (s.fly >= 1) { s.tool.rotation.set(-0.35, s.win.rotation.y, 0); arrive(s); }
-        } else {
-          s.tool.position.copy(s.dock); s.tool.position.y += Math.sin(t * 2 + s.i) * 0.002; s.tool.rotation.set(-0.35, s.win.rotation.y, 0);
-        }
-        if (s.tool.userData.minute) s.tool.userData.minute.rotation.z = -t * (s.state === 'held' ? 6 : 0.5);
-        const wk = s.state === 'docked' ? 1 : 0;
-        s.wl.userData.pulse = Math.max(0, (s.wl.userData.pulse || 0) - dt * 0.8);
-        s.wl.material.opacity = (wk * 0.28 + s.wl.userData.pulse * 0.5) * e;
-        s.wl.scale.setScalar(0.2 + s.wl.userData.pulse * 0.1);
-      });
-    },
-  };
+  return { update: S.update };
 }

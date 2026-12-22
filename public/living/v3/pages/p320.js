@@ -1,14 +1,11 @@
-import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow } from '../../kit.js?v=47';
-import { Rig, badge, V } from '../lib/b5-kit.js?v=47';
-import { lightPool } from '../../v2/common.js?v=47';
+// p320: the printed monitor that small people build out of falling blocks. Six enamel pieces, six places the word has been; each
+// one climbs into the screen and locks with a flash, and the full wall lights up row by row.
+import { THREE, scene, V, brass, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, box, many, words, setSpr, picture, TAU } from '../lib/atelier.js?v=48';
+import { slab, zones, timers, peg, lit, on, TOP } from '../lib/table.js?v=48';
+import { icon } from '../lib/icons.js?v=48';
 
-export const meta = { free: true, center: [0.45, 0.74], typeLabel: 'مخطط ينمو' };
+export const meta = { free: true, center: [0.38, 0.76], typeLabel: 'مخطط ينمو' };
 
-// Six game pieces (the concept chain) fall into a small monitor, one after another.
-const C = 0.046; // cell size of a piece
 const PCS = [
   { t: 'اللعب', ic: 'cube', c: 0xe9a23b, cells: [[0, 0], [0, 1], [1, 0], [2, 0]], n: 'التلعيب مصطلح مشتق من كلمة Game؛ ويُعرف أيضاً باسم Ludification، ويُترجم بالتلعيب أو اللوعبة.' },
   { t: 'التلعيب', ic: 'gear', c: 0x7b52c9, cells: [[3, 0], [4, 0], [5, 0], [5, 1]], n: 'استخدام آليات وأطر الألعاب لتشجيع السلوكيات المرغوبة، أو عناصر تصميم اللعبة في غير سياق اللعبة.' },
@@ -17,121 +14,31 @@ const PCS = [
   { t: 'الإعلام والصحة', ic: 'plus', c: 0x39b58a, cells: [[4, 1], [4, 2], [5, 2], [5, 3]], n: 'ومن الميادين التي انتقل إليها أيضاً الإعلام والصحة.' },
   { t: 'الحياة', ic: 'loop', c: 0xd4437a, cells: [[1, 3], [2, 3], [3, 3], [4, 3]], n: 'جعل الحياة الحقيقية تحاكي الألعاب، وليس جعل الألعاب تحاكي الحياة الحقيقية.' },
 ];
-// tray slots (local x, z): two rows of three, scrambled order
-const TRAY = [[-0.21, 0.26], [0.0, 0.3], [0.21, 0.26], [-0.2, 0.43], [0.02, 0.46], [0.21, 0.42]];
-const MON = V(0, 0, -0.1);
-
-const CELL_GEO = new RoundedBoxGeometry(C * 0.94, C * 0.94, C * 0.94, 2, 0.008);
-function pieceGeo(p, cc) {
-  const parts = p.cells.map(([x, y]) => { const g = CELL_GEO.clone(); g.translate(x * C - cc.x, y * C - cc.y, 0); return g; });
-  return mergeGeometries(parts);
-}
+const NAME = ['اللعب', 'التلعيب', 'التسويق', 'التعليم', 'الإعلام والصحة', 'الحياة'], C = 0.0455, SMALL = 0.0262 / 0.0455, TX = [0.200, 0, -0.200, 0.200, 0, -0.200], TZ = [-0.040, -0.040, -0.040, 0.124, 0.124, 0.124], MY = 0.172, MZ = -0.150, MW = C * 6 + 0.010, MH = C * 4 + 0.010;
 
 export default function build(ctx) {
-  const g = new THREE.Group(); g.position.copy(P(meta.center[0], meta.center[1])); g.position.z -= 0.2; ctx.stage.add(g);
-  const rig = new Rig(ctx);
-  const pool = lightPool(0x3a8fb7, 0.55, 0); pool.position.set(0, 0.002, 0.2); pool.scale.set(1.2, 1.2, 0.9); g.add(pool);
-  rig.fn((p) => { pool.material.opacity = 0.3 * p; }, 0.1, 1);
+  const S = scene(ctx, meta), g = S.g, T = timers(S), zone = zones(g), gold = brass();
+  lay(S, sunlight(1.05, 0.95, { turn: 0.4, tile: 0.9, k: 0.8 }), { delay: 0.2 }); lay(S, contact(0.86, 0.74, 0.62), { delay: 0.1 }); S.part(slab(0.630, 0.452, 0x2f8fd4, { z: 0.004 }), 0, { dur: 0.8, rise: 0.04 });
 
-  // ---- desk tray
-  const desk = new THREE.Mesh(new RoundedBoxGeometry(0.7, 0.03, 0.46, 3, 0.012), glossy(0x1d4d66, { roughness: 0.35 }));
-  desk.position.set(0, 0.015, 0.35); g.add(shadowed(desk));
-  const dRim = new THREE.Mesh(new RoundedBoxGeometry(0.67, 0.008, 0.43, 2, 0.004), goldMat()); dRim.position.set(0, 0.027, 0.35); g.add(dRim);
-  const dTop = new THREE.Mesh(new RoundedBoxGeometry(0.64, 0.006, 0.4, 2, 0.003), glossy(0x2b6c8c, { roughness: 0.4 })); dTop.position.set(0, 0.031, 0.35); g.add(dTop);
-  rig.add(desk, 0.1, 0.8, 'pop');
+  // ---------------- the monitor
+  const map = picture(1120, 768, (c, w, h) => { const q = c.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#12305a'); q.addColorStop(1, '#0a1a36'); c.fillStyle = q; c.fillRect(0, 0, w, h); const s = w * C / MW, x0 = (w - s * 6) / 2, y0 = (h - s * 4) / 2; for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) { c.fillStyle = (i + j) % 2 ? 'rgba(120,190,255,.10)' : 'rgba(120,190,255,.05)'; c.beginPath(); c.roundRect(x0 + i * s + 6, y0 + j * s + 6, s - 12, s - 12, 18); c.fill(); c.strokeStyle = 'rgba(140,210,255,.38)'; c.lineWidth = 4; c.stroke(); } }), mon = new THREE.Group(), mm = lit(map, 0.62), sc = mesh(new THREE.PlaneGeometry(MW, MH), mm, 0, MY, 0.0066), hd = enamel(0x232c40, { roughness: 0.25 }), fr = (w, h, x, y) => { const b = box(w, h, 0.0260, 0.0050, hd); b.position.set(x, MY + y, 0.0060); mon.add(on(b)); }; fr(MW + 0.028, 0.0140, 0, MH / 2 + 0.007); fr(MW + 0.028, 0.0140, 0, -MH / 2 - 0.007); fr(0.0140, MH + 0.012, MW / 2 + 0.007, 0); fr(0.0140, MH + 0.012, -MW / 2 - 0.007, 0); const pn = box(MW + 0.024, MH + 0.024, 0.0080, 0.0030, hd), tr = box(MW + 0.034, MH + 0.034, 0.0050, 0.0024, gold); pn.position.set(0, MY, 0); tr.position.set(0, MY, -0.002); const nk = box(0.0500, 0.0600, 0.0120, 0.0040, hd), ft = box(0.1500, 0.0070, 0.0560, 0.0030, hd); nk.position.set(0, 0.040, -0.004); ft.position.set(0, 0.0035, 0.004); const mg = glow(0x7fc8ff, 0.60, 0); mg.position.set(0, MY, -0.03); mg.renderOrder = 1; mon.add(on(pn), on(tr), on(nk), on(ft), sc, mg); mon.position.set(0, TOP, MZ); S.part(mon, 0.3, { rise: 0.07 });
+  // two builders and a ladder
+  const lad = new THREE.Group(); [-1, 1].forEach((k) => lad.add(on(mesh(new THREE.CylinderGeometry(0.0022, 0.0022, 0.216, 12), gold, k * 0.0140, 0.108, 0)))); for (let i = 0; i < 8; i++) lad.add(on(mesh(new THREE.CylinderGeometry(0.0015, 0.0015, 0.0280, 10).rotateZ(Math.PI / 2), gold, 0, 0.018 + i * 0.026, 0))); lad.position.set(0.196, TOP, MZ + 0.052); lad.rotation.set(-0.16, 0, 0.13); S.part(lad, 0.7, { rise: 0.05 }); const men = [[0.286, MZ + 0.120, 0xf2b630, 0xf0c49c, 0], [-0.286, MZ + 0.120, 0xe85a4f, 0xc98a60, 0], [0.188, MZ + 0.058, 0x39b58a, 0xe2ab82, 0.112]].map(([x, z, c, s, y], i) => { const o = new THREE.Group(), p = peg(c, s, 1.15), h = mesh(new THREE.SphereGeometry(0.0078, 22, 12, 0, TAU, 0, Math.PI / 2), enamel(0xffd23a, { roughness: 0.3 })), b = new THREE.Box3().setFromObject(p); h.position.y = b.max.y - 0.0072; h.scale.set(1.25, 1.1, 1.25); p.add(h); h.position.y /= p.scale.y; h.scale.divideScalar(p.scale.y); o.add(p); o.position.set(x, TOP, z); S.part(o, 0.8 + i * 0.1, { rise: 0.04 }); return { p, y, hop: 0, i }; });
 
-  // ---- monitor
-  const mon = new THREE.Group(); mon.position.copy(MON); g.add(mon);
-  const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.016, 32), glossy(0xcfd5de)); foot.position.y = 0.008; mon.add(shadowed(foot));
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.026, 0.12, 16), mat(0xb9c0cb, { metalness: 0.6, roughness: 0.3 })); neck.position.y = 0.07; mon.add(neck);
-  const SW = 0.34, SH = 0.42, SY = 0.13 + SH / 2;
-  const bez = new THREE.Mesh(new RoundedBoxGeometry(SW + 0.04, SH + 0.04, 0.036, 3, 0.014), glossy(0xe8ecf1, { roughness: 0.3 })); bez.position.y = SY; mon.add(shadowed(bez));
-  const cv = document.createElement('canvas'); cv.width = 384; cv.height = 512; const cg = cv.getContext('2d');
-  const gr = cg.createLinearGradient(0, 0, 0, 512); gr.addColorStop(0, '#16507a'); gr.addColorStop(1, '#0b2540'); cg.fillStyle = gr; cg.fillRect(0, 0, 384, 512);
-  cg.strokeStyle = 'rgba(120,220,255,.2)'; cg.lineWidth = 2;
-  for (let i = 0; i <= 6; i++) { cg.beginPath(); cg.moveTo(i * 64, 0); cg.lineTo(i * 64, 512); cg.stroke(); }
-  for (let i = 0; i <= 8; i++) { cg.beginPath(); cg.moveTo(0, i * 64); cg.lineTo(384, i * 64); cg.stroke(); }
-  const stex = new THREE.CanvasTexture(cv); stex.colorSpace = THREE.SRGBColorSpace;
-  const scr = new THREE.Mesh(new THREE.PlaneGeometry(SW, SH), new THREE.MeshBasicMaterial({ map: stex, toneMapped: false }));
-  scr.position.set(0, SY, 0.019); mon.add(scr);
-  const cell = Math.min((SW - 0.03) / 6, (SH - 0.03) / 8), PS = cell / C;
-  const wellBottom = SY - SH / 2 + 0.015, wellLeft = -3 * cell;
-  const frameGlow = glow(0x6fd0ff, 0.7, 0); frameGlow.position.set(0, SY, 0.04); mon.add(frameGlow);
+  // ---------------- six pieces
+  const cube = (() => { const s = C * 0.93; return box(s, s, 0.0230, 0.0060, enamel(0xffffff)).geometry; })(), pip = (() => { const s = C * 0.56; return box(s, s, 0.0040, 0.0018, enamel(0xffffff)).geometry; })(), NB = PCS.map((p, i) => { const xs = p.cells.map((c) => c[0]), ys = p.cells.map((c) => c[1]), mx = (Math.min(...xs) + Math.max(...xs)) / 2, my = (Math.min(...ys) + Math.max(...ys)) / 2, o = new THREE.Group(), b = new THREE.Group(), m = enamel(new THREE.Color(p.c).multiplyScalar(0.84), { roughness: 0.28 }), l = enamel(new THREE.Color(p.c).lerp(new THREE.Color(0xffffff), 0.12), { roughness: 0.24 }); m.emissive.setHex(p.c); l.emissive.setHex(p.c); p.cells.forEach(([x, y]) => { const q = mesh(cube, m, -(x - mx) * C, -(y - my) * C, 0), r = mesh(pip, l, -(x - mx) * C, -(y - my) * C, 0.0118); b.add(on(q), on(r)); }); const near = p.cells.reduce((a, c) => Math.hypot(c[0] - mx, c[1] - my) < Math.hypot(a[0] - mx, a[1] - my) ? c : a), ic = new THREE.Mesh(new THREE.PlaneGeometry(C * 0.60, C * 0.60), new THREE.MeshBasicMaterial({ map: icon(p.ic), transparent: true, depthWrite: false, toneMapped: false })); ic.position.set(-(near[0] - mx) * C, -(near[1] - my) * C, 0.0150); ic.renderOrder = 4; b.add(ic); const gl = glow(p.c, 0.30, 0); gl.renderOrder = 6; gl.position.z = 0.02; b.add(gl); o.add(b); g.add(o); const hh = (Math.max(...ys) - Math.min(...ys) + 1) * C * SMALL / 2; return { p, i, o, b, m, l, gl, hh, home: V(TX[i], TOP + 0.0150 + hh, TZ[i]), to: V((2.5 - mx) * C, TOP + MY + (1.5 - my) * C, MZ + 0.0190), k: -1, st: 0, shake: 0, hop: 0, lit: 0, rows: ys }; });
+  NB.forEach((o) => { const q = box(0.128, 0.0130, 0.0440, 0.0040, enamel(0x1d5f9c, { roughness: 0.3 })), r = box(0.1310, 0.0030, 0.0470, 0.0012, gold), h = new THREE.Group(); q.position.y = 0.0065; r.position.y = 0.0020; h.add(on(q), on(r)); h.position.set(TX[o.i], TOP, TZ[o.i]); S.part(h, 0.6 + o.i * 0.07, { rise: 0.03 }); }); const tag = NB.map((o) => { const w = o.i === 4 ? 0.158 : 0.112, s = words(NAME[o.i], w, { border: o.p.c, size: 92, px: Math.round(w * 4143) }); s.position.set(TX[o.i], TOP + 0.004, TZ[o.i] + 0.041); g.add(s); return { s, w }; });
 
-  // ambient rain of cubes inside the screen
-  const rain = []; const rainGeo = new THREE.BoxGeometry(cell * 0.7, cell * 0.7, cell * 0.7);
-  for (let i = 0; i < 5; i++) {
-    const m = new THREE.Mesh(rainGeo, new THREE.MeshStandardMaterial({ color: PCS[i].c, emissive: PCS[i].c, emissiveIntensity: 0.9, transparent: true, opacity: 0 }));
-    m.userData = { col: (i * 5 + 1) % 6, ph: i * 0.77, sp: 0.05 + (i % 3) * 0.02 }; m.position.z = 0.04; mon.add(m); rain.push(m);
-  }
+  let nx = 0, busy = false, fin = false, wave = -9, ct = 0; const showCard = (c, s) => { ctx.ui.card(c); const id = ++ct; T.at(s, () => { if (id === ct) ctx.ui.hideCard(); }); };
+  const go = (o0) => { if (S.now < 2) return; const card = (o) => showCard({ tag: 'مفهوم', title: o.p.t, body: o.p.n, color: o.p.c }, 3.4); if (o0.st) { o0.hop = 1; ctx.sfx.pop?.(); card(o0); return; } if (busy) return; let o = o0; if (o.i !== nx) { o.shake = 1; o = NB[nx]; } o.st = 1; o.k = 0; busy = true; ctx.sfx.whoosh?.(); card(o); };
+  NB.forEach((o) => { ctx.tap(zone(0.150, 0.096, 0.090, V(TX[o.i], TOP + 0.040, TZ[o.i] + 0.014)), () => go(o)); o.p.cells.forEach(([x, y]) => ctx.tap(zone(C, C, 0.02, V((2.5 - x) * C, TOP + MY + (1.5 - y) * C, MZ + 0.02)), () => { if (o.st === 2) go(o); })); }); ctx.ui.hud('المس القطع لتركّبها');
 
-  // ---- pieces
-  const hitGeo = new THREE.CylinderGeometry(0.1, 0.1, 0.08, 10);
-  const hitMat = new THREE.MeshBasicMaterial({ visible: false });
-  const pcs = PCS.map((p, i) => {
-    const grp = new THREE.Group();
-    const cc = V(p.cells.reduce((a, c) => a + c[0], 0) / 4 * C, p.cells.reduce((a, c) => a + c[1], 0) / 4 * C, 0);
-    const mesh = new THREE.Mesh(pieceGeo(p, cc), glossy(p.c, { roughness: 0.22 })); mesh.castShadow = true; grp.add(mesh);
-    const hit = new THREE.Mesh(hitGeo, hitMat); hit.rotation.x = Math.PI / 2; grp.add(hit); // generous touch area
-    const b = badge(p.ic, p.c, 0.055); b.position.set(0, 0, C * 0.8); grp.add(b);
-    const pos = V(TRAY[i][0], 0.034 + C * 0.5, TRAY[i][1]);
-    grp.position.copy(pos); grp.rotation.x = -Math.PI / 2; g.add(grp);
-    return { p, grp, i, pos, state: 'tray', t0: -9, cc, shake: -9, from: V(), to: V() };
+  S.loop((t, dt, e) => {
+    T.run(t); mm.emissiveIntensity = 0.62 + 0.03 * Math.sin(t * 2); mg.material.opacity = (0.12 + 0.035 * nx + (fin ? 0.12 : 0)) * e; const wv = t - wave;
+    NB.forEach((o) => { o.shake = Math.max(0, o.shake - dt * 2); o.hop = Math.max(0, o.hop - dt * 1.3); const pop = easeBack(clamp01((t - 0.95 - o.i * 0.08) / 0.5)) * e; let s = SMALL, h = Math.sin(o.hop * Math.PI);
+      if (o.st === 0) { o.o.position.copy(o.home); o.o.position.y += 0.0030 + 0.0026 * Math.sin(t * 1.9 + o.i * 1.1) + (o.i === nx && !busy ? 0.006 * Math.abs(Math.sin(t * 3)) : 0); o.o.rotation.set(-0.30, 0.12 * Math.sin(t * 0.9 + o.i), o.shake * 0.22 * Math.sin(t * 34)); } else if (o.st === 1) { o.k += dt / 1.05; const k = clamp01(o.k), q = smooth(k); o.o.position.lerpVectors(o.home, o.to, q); o.o.position.y += Math.sin(k * Math.PI) * 0.060; o.o.position.z += Math.sin(k * Math.PI) * 0.090; o.o.rotation.set(-0.30 * (1 - q), q * TAU, 0); s = SMALL + (1 - SMALL) * q; if (k >= 1) { o.st = 2; o.lit = 1; busy = false; nx++; ctx.sfx.good?.(); S.burst(o.to.clone().add(V(0, 0, 0.03)), o.p.c, 26, 0.42, 0.026); men.forEach((m) => { m.hop = 1; }); if (nx >= NB.length && !fin) { fin = true; T.at(0.5, () => { wave = S.now; }); T.at(1.8, () => { S.burst(V(0, TOP + MY, MZ + 0.05), 0xffd27a, 64, 0.75, 0.034); showCard({ tag: 'المعنى الجامع', title: 'الحياة تحاكي اللعبة', body: PCS[5].n, color: PCS[5].c }, 6); ctx.ui.done(); }); } } } else { o.o.position.copy(o.to); o.o.position.z += 0.022 * h; o.o.rotation.set(0, 0.25 * h, 0); s = 1; }
+      o.lit = Math.max(0, o.lit - dt * 0.9); const wk = wv < 2 ? o.rows.reduce((a, y) => Math.max(a, 1 - Math.abs((3 - y) * 0.28 - wv) / 0.22), 0) : 0, v = Math.max(o.lit, wk, h * 0.6); o.m.emissiveIntensity = 0.08 + 0.55 * v + (fin ? 0.08 + 0.05 * Math.sin(t * 2 + o.i) : 0); o.l.emissiveIntensity = 0.12 + 0.6 * v; o.gl.material.opacity = (0.05 + 0.45 * v) * pop * (o.st ? 1 : 0.8); o.o.position.z += 0.012 * wk; o.o.scale.setScalar(Math.max(0.0001, s * pop * (1 + 0.04 * wk))); });
+    men.forEach((m) => { m.hop = Math.max(0, m.hop - dt * 0.9); m.p.position.y = m.y + 0.020 * Math.abs(Math.sin(m.hop * Math.PI * 2)) + (fin ? 0.008 * Math.abs(Math.sin(t * 5 + m.i)) : 0); m.p.rotation.z = 0.07 * Math.sin(t * 2.2 + m.i * 2); }); tag.forEach(({ s, w }, i) => { const v = easeBack(clamp01((t - 1.4 - i * 0.08) / 0.45)) * e; s.visible = v > 0.02; setSpr(s, w, Math.max(0.001, v)); });
   });
-  const toTmp = V();
-  const land = (o, out) => out.set(MON.x + wellLeft + cell / 2 + o.cc.x / C * cell, MON.y + wellBottom + cell / 2 + o.cc.y / C * cell, MON.z + 0.03);
-  const hint = glow(0xffe08a, 0.2, 0); hint.renderOrder = 8; hint.material.depthTest = false; g.add(hint);
-  // the card sheet covers the lower third of the screen (where the tray is): it must close by itself
-  let cardT = 0;
-  const showCard = (c, ms) => { ctx.ui.card(c); clearTimeout(cardT); cardT = setTimeout(() => ctx.ui.hideCard(), ms); };
-  let nextI = 0, doneFlag = false, flash = -9, now = 0, flying = false;
-
-  pcs.forEach((o0) => ctx.tap(o0.grp, () => {
-    now = now || 0;
-    if (o0.state !== 'tray') { ctx.sfx.pop?.(); showCard({ tag: 'مفهوم', title: o0.p.t, body: o0.p.n, color: o0.p.c }, 2200); return; }
-    if (flying) return; // one piece at a time: ignore taps while a piece is in the air
-    let o = o0;
-    if (o.i !== nextI) { o.shake = now; o = pcs[nextI]; } // wrong piece: it shakes, the right one flies
-    o.state = 'fly'; flying = true; o.t0 = now; o.from.copy(o.grp.position); land(o, o.to); ctx.sfx.whoosh?.();
-    showCard({ tag: 'مفهوم', title: o.p.t, body: o.p.n, color: o.p.c }, 2200);
-  }));
-  ctx.ui.hud('المس القطع لتركّبها');
-
-  return {
-    update(t, dt, e) {
-      now = t; rig.update(t, dt, e);
-      const mk = stag(t, 0.3, 1.0, easeBack) * e; mon.scale.setScalar(Math.max(mk, 0.001)); mon.visible = mk > 0.01;
-      frameGlow.material.opacity = (0.16 + 0.05 * Math.sin(t * 1.6)) * mk + clamp01(1 - (now - flash) / 1.2) * 0.5;
-      const yTop = wellBottom + cell * 7.6, yBot = wellBottom + cell * 4.6;
-      for (let i = 0; i < rain.length; i++) {
-        const m = rain[i], u = m.userData, k = ((t * u.sp + u.ph) % 1);
-        m.position.set(wellLeft + (u.col + 0.5) * cell, yTop - (yTop - yBot) * k, 0.04);
-        m.rotation.z = t * 0.5 + u.ph; m.material.opacity = Math.sin(k * Math.PI) * 0.55 * mk * (doneFlag ? 0 : 1); m.visible = mk > 0.05;
-      }
-      for (let i = 0; i < pcs.length; i++) {
-        const o = pcs[i];
-        const p = stag(t, 0.8 + i * 0.2, 0.9, easeBack) * e;
-        if (o.state === 'tray') {
-          const sk = clamp01(1 - (now - o.shake) / 0.4);
-          const act = o.i === nextI && t > 3.2;
-          o.grp.position.set(o.pos.x + Math.sin(now * 55) * 0.008 * sk, o.pos.y + (act ? 0.012 + Math.sin(t * 3.5) * 0.008 : 0) + (1 - Math.min(p, 1)) * 0.2, o.pos.z);
-          o.grp.scale.setScalar(Math.max(p, 0.001) * (act ? 1.06 : 1)); o.grp.visible = p > 0.01;
-        } else if (o.state === 'fly') {
-          const k = clamp01((now - o.t0) / 1.0), ek = ease(k);
-          o.grp.position.lerpVectors(o.from, o.to, ek); o.grp.position.y += Math.sin(k * Math.PI) * 0.14;
-          o.grp.rotation.x = -Math.PI / 2 * (1 - ek); o.grp.scale.setScalar(1 + (PS - 1) * ek);
-          if (k >= 1) {
-            o.state = 'placed'; flying = false; flash = now; ctx.sfx.good?.();
-            toTmp.copy(o.to); ctx.fx.burst(g.localToWorld(toTmp), o.p.c, 22, 0.35, 0.025);
-            nextI++;
-            if (nextI >= pcs.length && !doneFlag) { doneFlag = true; setTimeout(() => { showCard({ tag: 'المعنى الجامع', title: 'الحياة تحاكي اللعبة', body: PCS[5].n, color: PCS[5].c }, 5000); ctx.ui.done(); }, 1800); }
-          }
-        } else { o.grp.position.copy(o.to); o.grp.scale.setScalar(PS); }
-      }
-      if (nextI < pcs.length && t > 3.2) {
-        const o = pcs[nextI]; const k = clamp01((t - 3.2) / 0.6);
-        hint.visible = true; hint.position.set(o.pos.x, o.pos.y + 0.03, o.pos.z); hint.material.opacity = (0.35 + 0.2 * Math.sin(t * 4)) * k; hint.scale.setScalar(0.2 + 0.02 * Math.sin(t * 4));
-      } else hint.visible = false;
-    },
-  };
+  return { update: S.update };
 }

@@ -1,150 +1,59 @@
-// p174 — the Gerlach & Ely model as a lacquer-red board: a golden marble walks the path, feedback returns to the goals.
-import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, lightTube, PAGE_H } from '../../kit.js?v=47';
-import { tagSprite, setSpr, softLight } from '../../v2/common.js?v=47';
-import { inked } from '../../pencil.js?v=47';
-import { hints, slabText, finder, blobShadow } from '../lib/a3-kit.js?v=47';
+// p174: the Gerlach and Ely model, made as a marble run. The printed boxes are lacquered keys on a walnut board, the five
+// overlapping steps are a real staircase, and the results of the last box roll back along the front rail to the goals.
+import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, words, setSpr, picture, font, spring, TAU } from '../lib/atelier.js?v=48';
+import { slab, zones, timers, on, hoop, lit, TOP } from '../lib/table.js?v=48';
 
-export const meta = { flat: true, free: true, center: [0.5, 0.49], typeLabel: 'مسار ضوئي' };
-
-const RED = 0xb8142a, GOLD = 0xd4ad55;
+export const meta = { free: true, center: [0.5, 0.49], typeLabel: 'مسار ضوئي' };
+const RED = 0xb8142a, GOLD = 0xd4ad55, MR = 0.0112;
 const NODES = [
-  { id: 'a', t: 'تحديد المحتوى', x: 0.285, z: -0.075, w: 0.17, d: 0.075, card: ['خطوة أولى', 'تحديد المحتوى', 'خطوة متداخلة مع تحديد الأهداف، وقد تسبق إحداهما الأخرى.'] },
-  { id: 'b', t: 'تحديد الأهداف', x: 0.285, z: 0.06, w: 0.17, d: 0.075, card: ['خطوة أولى', 'تحديد الأهداف', 'وصف الأهداف مع تحديد المادة العلمية. وإليها تعود نتائج التغذية الراجعة.'] },
-  { id: 'c', t: 'قياس السلوك', x: 0.1, z: -0.006, w: 0.15, d: 0.085, card: ['خطوة ثانية', 'قياس السلوك الداخلي', 'تقدير مبدئي لسلوك المتعلم، خطوة تقليدية لها دور كبير في تحديد الخطوات القادمة.'] },
-  { id: 's1', t: '', x: -0.115, z: -0.15, w: 0.17, d: 0.052, card: ['خطوة ثالثة', 'تحديد استراتيجية التدريس', 'أولى خمس خطوات متداخلة مكملة لبعضها.'] },
-  { id: 's2', t: '', x: -0.115, z: -0.082, w: 0.17, d: 0.052, card: ['خطوة ثالثة', 'تنظيم المجموعات للتعلم', 'تُحدَّد معها الزمان والمكان ومصادر التعلم.'] },
-  { id: 's3', t: '', x: -0.115, z: -0.014, w: 0.17, d: 0.052, card: ['خطوة ثالثة', 'تحديد وتوزيع الوقت', 'إلى جانب تحديد المكان واختيار المصادر التعليمية.'] },
-  { id: 's4', t: '', x: -0.115, z: 0.054, w: 0.17, d: 0.052, card: ['خطوة ثالثة', 'تحديد المكان', 'من الخطوات الخمس المتداخلة المكملة لبعضها.'] },
-  { id: 's5', t: '', x: -0.115, z: 0.122, w: 0.17, d: 0.052, card: ['خطوة ثالثة', 'اختيار المصادر التعليمية', 'آخر الخطوات الخمس المتداخلة، تُختار مع تحديد الزمان والمكان.'] },
-  { id: 'g', t: 'تقويم الأداء', x: -0.31, z: -0.014, w: 0.13, d: 0.085, card: ['خطوة رابعة', 'تقويم أداء المتعلمين', 'يقوّم المعلم الأداء، فهو المنظّم والموجّه والمرشد وليس مجرد ناقل.'] },
-  { id: 'h', t: 'التغذية الراجعة', x: -0.31, z: 0.15, w: 0.13, d: 0.085, card: ['حلقة العودة', 'تحليل التغذية الراجعة', 'تعود نتائجه إلى الأهداف فتُعدَّل الخطة.'] },
+  { card: ['خطوة أولى', 'تحديد المحتوى', 'خطوة متداخلة مع تحديد الأهداف، وقد تسبق إحداهما الأخرى.'] },
+  { card: ['خطوة أولى', 'تحديد الأهداف', 'وصف الأهداف مع تحديد المادة العلمية. وإليها تعود نتائج التغذية الراجعة.'] },
+  { card: ['خطوة ثانية', 'قياس السلوك الداخلي', 'تقدير مبدئي لسلوك المتعلم، خطوة تقليدية لها دور كبير في تحديد الخطوات القادمة.'] },
+  { card: ['خطوة ثالثة', 'تحديد استراتيجية التدريس', 'أولى خمس خطوات متداخلة مكملة لبعضها.'] },
+  { card: ['خطوة ثالثة', 'تنظيم المجموعات للتعلم', 'تُحدَّد معها الزمان والمكان ومصادر التعلم.'] },
+  { card: ['خطوة ثالثة', 'تحديد وتوزيع الوقت', 'إلى جانب تحديد المكان واختيار المصادر التعليمية.'] },
+  { card: ['خطوة ثالثة', 'تحديد المكان', 'من الخطوات الخمس المتداخلة المكملة لبعضها.'] },
+  { card: ['خطوة ثالثة', 'اختيار المصادر التعليمية', 'آخر الخطوات الخمس المتداخلة، تُختار مع تحديد الزمان والمكان.'] },
+  { card: ['خطوة رابعة', 'تقويم أداء المتعلمين', 'يقوّم المعلم الأداء، فهو المنظّم والموجّه والمرشد وليس مجرد ناقل.'] },
+  { card: ['حلقة العودة', 'تحليل التغذية الراجعة', 'تعود نتائجه إلى الأهداف فتُعدَّل الخطة.'] },
 ];
-const ROUTE = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]; // marble order; loops from index 1 (goals)
+// where each printed box stands: x, z, width, depth, the height of its face; and what is written on it
+const AT = [[0.241, -0.088, 0.126, 0.070, 0.040], [0.241, 0.046, 0.126, 0.070, 0.030], [0.093, -0.016, 0.124, 0.070, 0.026], ...[0, 1, 2, 3, 4].map((i) => [-0.067, -0.152 + i * 0.0715, 0.168, 0.062, 0.128 - i * 0.026]), [-0.246, -0.016, 0.126, 0.070, 0.030], [-0.246, 0.118, 0.126, 0.070, 0.022]], LEAN = 0.30;
+// every key keeps a brass cup at one end for the ball, so nothing ever rolls over its words
+const CUP = AT.map((k, i) => (i < 2 ? -1 : 1) * (k[2] / 2 - 0.0150)), SIDE = 0.0270;
+const TXT = ['تحديد|المحتوى', 'تحديد|الأهداف', 'قياس السلوك|الداخلي', 'تحديد استراتيجية|التدريس', 'تنظيم المجموعات|للتعلم', 'تحديد|وتوزيع الوقت', 'تحديد|المكان', 'اختيار المصادر|التعليمية', 'تقويم أداء|المتعلمين', 'تحليل التغذية|الراجعة'];
 
 export default function build(ctx) {
-  const g = new THREE.Group(); g.position.copy(P(0.5, 0.49)); ctx.stage.add(g);
-  const H = hints(), found = finder(ctx, 8);
+  const S = scene(ctx, meta), g = S.g, T = timers(S), zone = zones(g), gold = brass(), oak = wood(0x9a6136, { scale: 2.6 }), dark = wood(0x5c3520, { scale: 2.6 }), lac = (deep) => new THREE.MeshPhysicalMaterial({ color: deep ? 0x8c0f22 : 0xc41a30, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.05 });
+  lay(S, sunlight(1.05, 0.95, { turn: 0.4, tile: 0.9, k: 0.8 }), { delay: 0.2 }); lay(S, contact(0.86, 0.66, 0.62), { delay: 0.1 }); S.part(slab(0.630, 0.440, 0xf1e7d2, { z: 0.004 }), 0, { dur: 0.8, rise: 0.04 });
 
-  const topY = 0.03; // blocks float lightly above the print
+  // ---------------- the keys: red lacquer in a gold tray, each one gives a little under the ball
+  const face = (i) => { const [, , w, d] = AT[i]; return picture(Math.round(w * 4600), Math.round(d * 4600), (c, W, H) => { const q = c.createLinearGradient(0, 0, 0, H); q.addColorStop(0, '#d8263c'); q.addColorStop(1, '#a81226'); c.fillStyle = q; c.fillRect(0, 0, W, H); c.strokeStyle = 'rgba(255,214,140,.75)'; c.lineWidth = 5; c.beginPath(); c.roundRect(13, 13, W - 26, H - 26, 20); c.stroke(); c.fillStyle = '#fffaf0'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.shadowColor = 'rgba(60,0,8,.55)'; c.shadowBlur = 8; c.shadowOffsetY = 3; const L = TXT[i].split('|'); let s = 98; do { s -= 2; c.font = font(s, 800); } while (Math.max(...L.map((v) => c.measureText(v).width)) > W - SIDE * 4600 - 44); const X = W / 2 - Math.sign(CUP[i]) * (SIDE * 4600 / 2 - 6); L.forEach((v, k) => c.fillText(v, X, H / 2 + (k - 0.5) * s * 1.10 + 5)); }); };
+  const keys = AT.map(([x, z, w, d, h], i) => { const o = new THREE.Group(); o.position.set(x, TOP, z); S.part(o, 0.35 + i * 0.07, { rise: 0.06 }); const stair = i > 2 && i < 8; if (stair) { const b = box(w + 0.006, h - 0.010, 0.0712, 0.003, dark), l = box(w + 0.0078, 0.0026, 0.0722, 0.001, gold); b.position.y = (h - 0.010) / 2; l.position.y = h - 0.0105; o.add(on(b), on(l)); } else { [-1, 1].forEach((s) => { const c = lathe([[0, 0], [0.0125, 0], [0.0130, 0.002], [0.0070, 0.006], [0.0060, h - 0.012], [0.0110, h - 0.008], [0, h - 0.008]], gold, 30); c.position.x = s * w * 0.30; o.add(on(c)); }); } const f = new THREE.Group(); f.position.y = h; f.rotation.x = LEAN; o.add(f); const tr = box(w + 0.006, 0.0070, d + 0.006, 0.003, gold), bd = box(w, 0.0130, d, 0.0048, lac(false)), map = face(i), fm = lit(map, 0.46), fc = mesh(new THREE.PlaneGeometry(w - 0.006, d - 0.006).rotateX(-Math.PI / 2), fm, 0, 0.0068, 0); tr.position.y = -0.0030; fc.receiveShadow = true; const gl = glow(0xff8a5a, Math.max(w, d) * 1.7, 0); gl.position.y = 0.010; gl.renderOrder = 6; const cp = hoop(0.0098, 0.0030, 0.0030, gold), dk = mesh(new THREE.CircleGeometry(0.0098, 36).rotateX(-Math.PI / 2), enamel(0x5a0a16, { roughness: 0.4 }), CUP[i], 0.0072, 0); cp.position.set(CUP[i], 0.0080, 0); f.add(on(tr), on(bd), fc, on(cp), dk, gl); const s = { i, o, f, fm, gl, h, x, z, lit: 0, sp: spring(120, 9, 0), seen: false }; ctx.tap(zone(w + 0.012, 0.045, d + 0.004, V(x, TOP + h, z)), () => pick(i)); return s; });
 
-  // blocks
-  const blocks = NODES.map((n, i) => {
-    const h = n.id[0] === 's' ? 0.04 + (i % 2) * 0.014 : 0.066;
-    const grp = new THREE.Group(); grp.position.set(n.x, topY, n.z);
-    const sh = blobShadow(n.w * 1.5, n.d * 1.9, 0.32); sh.position.set(n.x, 0.003, n.z + 0.01); g.add(sh);
-    const ink = inked(new RoundedBoxGeometry(n.w, h, n.d, 4, 0.014), { material: glossy(RED, { emissive: 0x6a0010, emissiveIntensity: 0.12 }), hullScale: 1.035, width: 1.6 });
-    ink.position.y = h / 2; grp.add(ink);
-    const body = ink.userData.fill;
-    body.material = ink.userData.fillMat;
-    const lip = new THREE.Mesh(new RoundedBoxGeometry(n.w * 0.97, 0.004, n.d * 0.95, 2, 0.002), goldMat()); lip.position.y = h * 0.62; grp.add(lip);
-    if (n.t) { const tx = slabText(n.t, n.w * 0.86, n.d * 0.6, { size: n.t.length > 10 ? 0.42 : 0.52 }); tx.position.y = h + 0.0045; tx.renderOrder = 5; grp.add(tx); }
-    else { const dot = slabText(['١', '٢', '٣', '٤', '٥'][i - 3], 0.05, 0.04, { size: 0.85 }); dot.position.set(-n.w * 0.32, h + 0.0045, 0); grp.add(dot); }
-    shadowed(grp); g.add(grp);
-    ctx.tap(grp, () => pick(i));
-    const hint = H.add(grp, 0xff8a7a, n.w * 1.5, [0, h + 0.012, 0], 4.2 + i * 0.12);
-    return { n, grp, ink, body, h, hint, sh, lit: 0, lift: 0, liftTo: 0, born: 0.15 + i * 0.12 };
-  });
+  // ---------------- the way between them: brass rails, a screw that lifts, and the long rail home
+  const up = (i, dz = 0) => { const k = AT[i]; return V(k[0] + CUP[i], TOP + k[4] + 0.0068 + MR + 0.0004 - dz * Math.sin(LEAN), k[1] + dz); }, cr = (p, c = 0.5) => new THREE.CatmullRomCurve3(p, false, 'catmullrom', c), rail = (curve, r = 0.0016, w = 0.0062) => { const n = 90, L = [[], []]; for (let i = 0; i <= n; i++) { const u = i / n, p = curve.getPointAt(u), q = curve.getTangentAt(u), s = V(-q.z, 0, q.x).normalize().multiplyScalar(w); L[0].push(p.clone().add(s).add(V(0, -MR * 0.80, 0))); L[1].push(p.clone().sub(s).add(V(0, -MR * 0.80, 0))); } const o = new THREE.Group(); L.forEach((l) => { const m = new THREE.Mesh(new THREE.TubeGeometry(cr(l), 120, r, 8), gold); m.castShadow = true; o.add(m); }); return o; };
+  const LX = 0.093, LZ = -0.130, LR = 0.026, L0 = TOP + 0.026, L1 = TOP + 0.156, spi = []; for (let i = 0; i <= 66; i++) { const u = i / 66, a = Math.PI / 2 + u * TAU * 2.25; spi.push(V(LX + Math.cos(a) * LR, L0 + (L1 - L0) * u + MR, LZ + Math.sin(a) * LR)); } const exit = V(LX - LR, L1 + MR, LZ), lift = new THREE.Group(), scr = new THREE.Group(), core = lathe([[0, 0], [0.0340, 0], [0.0355, 0.002], [0.0340, 0.007], [0.0130, 0.010], [0.0100, 0.016], [0.0092, 0.146], [0.0120, 0.150], [0.0120, 0.153], [0.0060, 0.158], [0.0074, 0.163], [0.0040, 0.170], [0, 0.171]], oak, 48), rg = hoop(0.0345, 0.003, 0.003, gold); rg.position.y = 0.0045; lift.position.set(LX, TOP, LZ); lift.add(on(core), rg, scr); { const pts = []; for (let i = 0; i <= 120; i++) { const u = i / 120, a = u * TAU * 2.25; pts.push(V(Math.cos(a) * LR, 0.0130 + 0.134 * u, Math.sin(a) * LR)); } const m = new THREE.Mesh(new THREE.TubeGeometry(cr(pts), 260, 0.0026, 8), gold), pi = pts.map((p) => V(p.x * 0.45, p.y, p.z * 0.45)), n = 120, pos = [], ix = []; for (let i = 0; i <= n; i++) { pos.push(pts[i].x, pts[i].y, pts[i].z, pi[i].x, pi[i].y, pi[i].z); if (i < n) { const k = i * 2; ix.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); } } const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); q.setIndex(ix); q.computeVertexNormals(); const v = new THREE.Mesh(q, enamel(0xe8b23a, { roughness: 0.25 })); v.material.side = THREE.DoubleSide; scr.add(on(m), on(v)); } S.part(lift, 0.7, { rise: 0.06 });
+  const FZ = 0.207, SEG = [
+    cr([up(0), up(0, 0.030), up(1, -0.030), up(1)]),
+    cr([up(1), V(0.172, TOP + 0.046, 0.028), V(0.158, TOP + 0.043, 0.002), up(2)]),
+    cr([up(2), up(2, -0.030), V(0.134, TOP + 0.046, -0.076), V(0.114, TOP + 0.040, -0.102), ...spi.filter((_, i) => i % 3 === 0), V(0.052, TOP + 0.160, -0.150), V(0.030, TOP + 0.152, -0.155), up(3)]),
+    ...[3, 4, 5, 6].map((i) => { const a = up(i), b = up(i + 1); return cr([a, up(i, 0.028), V(a.x, (a.y + b.y) / 2 + 0.010, (a.z + b.z) / 2), b]); }),
+    cr([up(7), up(7, 0.030), V(-0.010, TOP + 0.018, 0.182), V(-0.040, TOP + 0.015, 0.187), V(-0.125, TOP + 0.015, 0.187), V(-0.161, TOP + 0.017, 0.166), V(-0.167, TOP + 0.020, 0.110), V(-0.167, TOP + 0.032, 0.030), V(-0.175, TOP + 0.044, -0.006), up(8)]),
+    cr([up(8), up(8, 0.030), up(9, -0.030), up(9)]),
+    cr([up(9), up(9, 0.030), V(-0.194, TOP + 0.021, 0.178), V(-0.172, TOP + 0.017, 0.203), V(-0.120, TOP + 0.016, FZ), V(0, TOP + 0.016, FZ), V(0.120, TOP + 0.016, FZ), V(0.170, TOP + 0.017, 0.203), V(0.190, TOP + 0.022, 0.176), V(0.193, TOP + 0.034, 0.118), up(1, 0.030), up(1)]),
+  ], TIME = [0.8, 0.9, 3.0, 0.62, 0.62, 0.62, 0.62, 1.0, 0.8, 2.4]; [[0, 0.7], [1, 0.8], [7, 1.1], [8, 1.2]].forEach(([i, d]) => S.part(rail(SEG[i]), d, { rise: 0.02 })); S.part(rail(cr([up(2), up(2, -0.030), V(0.134, TOP + 0.046, -0.076), V(0.114, TOP + 0.040, -0.102), spi[0]])), 0.9, { rise: 0.02 }); S.part(rail(cr([exit, V(0.052, TOP + 0.160, -0.150), V(0.030, TOP + 0.152, -0.155), up(3)])), 0.9, { rise: 0.02 }); S.part(rail(SEG[9]), 1.2, { rise: 0.02 }); [-0.18, -0.06, 0.06, 0.18].forEach((x) => { const p = lathe([[0, 0], [0.0080, 0], [0.0084, 0.0016], [0.0030, 0.0040], [0.0026, 0.0052], [0.0086, 0.0066], [0, 0.0066]], gold, 22); p.position.set(x, TOP, FZ); S.part(on(p), 1.2, { rise: 0.02 }); });
 
-  // golden rivets between the five stacked blocks: they interlock
-  const rivets = [];
-  for (let i = 1; i < 5; i++) {
-    const a = blocks[2 + i], b = blocks[3 + i];
-    const r = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.03, 12), goldMat());
-    r.position.set(-0.115 + (i % 2 ? 0.05 : -0.05), topY + 0.03, (a.n.z + b.n.z) / 2); g.add(r); rivets.push(r);
-  }
-
-  // light paths
-  const Y = topY + 0.045;
-  const path = (pts, color = GOLD) => {
-    const cp = new THREE.CurvePath();
-    for (let i = 0; i < pts.length - 1; i++) cp.add(new THREE.LineCurve3(new THREE.Vector3(pts[i][0], Y, pts[i][1]), new THREE.Vector3(pts[i + 1][0], Y, pts[i + 1][1])));
-    const t = lightTube(cp, { radius: 0.008, color, speed: 0.6 }); g.add(t); return t;
-  };
-  const tubes = [
-    path([[0.285, -0.036], [0.285, 0.022]]),
-    path([[0.2, -0.075], [0.182, -0.075], [0.182, -0.006], [0.178, -0.006]]),
-    path([[0.2, 0.06], [0.182, 0.06], [0.182, -0.006]]),
-    path([[0.025, -0.006], [-0.03, -0.006]]),
-    path([[-0.2, -0.014], [-0.243, -0.014]]),
-    path([[-0.31, 0.03], [-0.31, 0.106]]),
-  ];
-  const arcC = new THREE.CatmullRomCurve3([[-0.245, 0.15, 0.04], [-0.17, 0.15, 0.1], [0.0, 0.15, 0.135], [0.2, 0.15, 0.1], [0.285, 0.11, 0.05]].map(([x, z, y]) => new THREE.Vector3(x, y + topY, z)));
-  const arcT = lightTube(arcC, { radius: 0.008, color: GOLD, speed: 0.6 }); g.add(arcT); tubes.push(arcT);
-  tubes.forEach((t) => t.userData.fill(0));
-  // arrow heads
-  const heads = [[0.178, -0.006, -Math.PI / 2], [-0.03, -0.006, -Math.PI / 2], [-0.243, -0.014, -Math.PI / 2], [-0.31, 0.106, 0], [0.285, 0.1, Math.PI]].map(([x, z, yaw]) => {
-    const c = new THREE.Mesh(new THREE.ConeGeometry(0.011, 0.026, 14), goldMat());
-    c.rotation.x = Math.PI / 2; const w = new THREE.Group(); w.add(c);
-    w.position.set(x, Y, z); w.rotation.y = yaw; g.add(w); return w;
-  });
-
-  // the marble
-  const marble = new THREE.Mesh(new THREE.SphereGeometry(0.02, 28, 20), glossy(0xf1c25a, { metalness: 0.7, roughness: 0.18, emissive: 0xffb300, emissiveIntensity: 0.35 }));
-  marble.castShadow = true; g.add(marble);
-  const mglow = softLightLike(); marble.add(mglow);
-  const tag = tagSprite('٥ خطوات متداخلة', 0.2, GOLD); tag.position.set(-0.115, 0.14, -0.2); g.add(tag);
-
-  let seq = 0, from = new THREE.Vector3(), to = new THREE.Vector3(), p = 1, hold = 0, last = -1, jumpIdx = -1;
-  const posOf = (i, out) => out.set(NODES[i].x, topY + blocks[i].h + 0.03, NODES[i].z);
-  posOf(0, from); posOf(0, to);
-
-  function hopTo(i) {
-    from.copy(marble.position); posOf(i, to); p = 0; hold = 0; last = i;
-    const b = blocks[i]; b.arrive = true;
-  }
-  function pick(i) {
-    const b = blocks[i];
-    b.liftTo = 1; b.pulse = 0;
-    seq = ROUTE.indexOf(i); jumpIdx = i; hopTo(i);
-    ctx.sfx.pop?.();
-    ctx.fx.burst(new THREE.Vector3(b.n.x, 0.1, b.n.z).add(g.position), 0xffc86a, 18, 0.35, 0.03);
-    const [tg, ti, bo] = b.n.card;
-    ctx.ui.card({ tag: tg, title: ti, body: bo, color: RED });
-    b.hint.calm = true;
-    const k = found(i);
-    ctx.ui.hud(k < 8 ? 'المس الصناديق لتتبع المسار' : 'المسار كاملاً، والعودة إلى الأهداف');
-  }
+  // ---------------- the golden ball and the light it leaves behind
+  const ball = mesh(new THREE.SphereGeometry(MR, 36, 26), new THREE.MeshPhysicalMaterial({ color: 0xf6c64f, metalness: 0.85, roughness: 0.14, emissive: 0xffb020, emissiveIntensity: 0.35, clearcoat: 1 })), bgl = glow(0xffcf6a, 0.085, 0), tail = Array.from({ length: 12 }, (_, i) => { const s = glow(0xffc24a, 0.036 - i * 0.0022, 0); s.renderOrder = 7; g.add(s); return s; }), hist = []; ball.castShadow = true; bgl.renderOrder = 8; g.add(ball, bgl); const tag = words('٥ خطوات متداخلة', 0.176, { border: GOLD, size: 88, px: 640 }); tag.position.set(-0.067, TOP + 0.190, -0.182); g.add(tag);
+  let cur = 0, u = 0, hold = 0.6, jump = null, over = false; const pos = up(0), P0 = V(), seen = new Set(), land = (i) => { keys[i].lit = 1; keys[i].sp.v -= 0.55; hold = 0.42; };
+  function pick(i) { if (S.now < 2.2) return; const s = keys[i], [tg, ti, bo] = NODES[i].card; ctx.sfx.pop?.(); jump = { from: pos.clone(), to: i, t0: S.now }; s.seen = true; S.burst(V(s.x, TOP + s.h + 0.03, s.z), 0xffc86a, 18, 0.32, 0.024); ctx.ui.card({ tag: tg, title: ti, body: bo, color: RED }); seen.add(i); ctx.ui.hud(seen.size < 8 ? 'المس الصناديق لتتبع المسار' : 'المسار كاملاً، والعودة إلى الأهداف'); if (seen.size >= 8 && !over) { over = true; T.at(1.2, () => { S.burst(V(0, TOP + 0.10, 0.10), 0xffd27a, 50, 0.6, 0.032); ctx.ui.done(); }); } }
   ctx.ui.hud('اتبع الكرة الذهبية في مسار النموذج');
 
-  const tmp = new THREE.Vector3();
-  return {
-    update(t, dt, e) {
-      blocks.forEach((b) => {
-        const k = stag(t, b.born, 0.8, easeBack) * e;
-        b.grp.scale.setScalar(Math.max(k, 0.001)); b.ink.userData.reveal(clamp01((t - b.born) / 1.1) * e); b.sh.material.opacity = 0.32 * clamp01(k);
-        b.lift += (b.liftTo - b.lift) * Math.min(1, dt * 8);
-        if (b.liftTo === 1 && b.lift > 0.97) b.liftTo = 0;
-        b.grp.position.y = topY + b.lift * 0.03 + Math.sin(t * 1.3 + b.born * 7) * 0.003;
-        b.lit = Math.max(0, b.lit - dt * 1.4);
-        b.ink.userData.fillMat.emissiveIntensity = 0.12 + b.lit * 0.9;
-      });
-      rivets.forEach((r, i) => r.scale.setScalar(Math.max(stag(t, 1.9 + i * 0.1, 0.5) * e, 0.001)));
-      tubes.forEach((tb, i) => { tb.userData.fill(stag(t, 1.4 + i * 0.22, 0.9, ease)); tb.userData.update(dt); tb.visible = e > 0.02; });
-      heads.forEach((h, i) => h.scale.setScalar(Math.max(stag(t, 3.4 + i * 0.2, 0.5, easeBack) * e, 0.001)));
-      const mk = stag(t, 3.4, 0.6, easeBack) * e;
-      marble.scale.setScalar(Math.max(mk, 0.001));
-      if (t > 2.4) {
-        if (p < 1) {
-          p = Math.min(1, p + dt / 0.75);
-          const q = ease(p);
-          marble.position.lerpVectors(from, to, q); marble.position.y += Math.sin(p * Math.PI) * 0.05;
-          if (p >= 1) { blocks[last].lit = 1; hold = 0.45; }
-        } else {
-          hold -= dt;
-          if (hold <= 0) {
-            seq += 1; if (seq >= ROUTE.length) seq = 1;
-            hopTo(ROUTE[seq]);
-          }
-          marble.position.copy(to); marble.position.y += Math.sin(t * 5) * 0.003;
-        }
-      } else { posOf(0, tmp); marble.position.copy(tmp); }
-      marble.rotation.y += dt * 3;
-      tag.visible = t > 2.4; setSpr(tag, 0.2, clamp01((t - 2.4) * 1.4) * e);
-      H.update(t, e);
-    },
-  };
+  S.loop((t, dt, e) => {
+    T.run(t); if (jump) { const q = clamp01((t - jump.t0) / 0.7), b = up(jump.to); pos.lerpVectors(jump.from, b, smooth(q)); pos.y += Math.sin(q * Math.PI) * 0.075; if (q >= 1) { cur = jump.to; u = 0; jump = null; land(cur); } } else if (t > 2.2) { if (hold > 0) { hold -= dt; pos.copy(up(cur)); } else { u += dt / TIME[cur]; const c = SEG[cur]; c.getPointAt(cur === 2 ? clamp01(u) : smooth(clamp01(u)), P0); pos.copy(P0); if (cur > 2 && cur < 7) pos.y += Math.sin(clamp01(u) * Math.PI) * 0.012; if (u >= 1) { cur = cur === 9 ? 1 : cur + 1; u = 0; land(cur); } } } else pos.copy(up(0));
+    const bk = easeBack(clamp01((t - 1.7) / 0.5)) * e, on1 = keys[cur]; ball.position.copy(pos); if (hold > 0 && !jump) ball.position.y += on1.sp.x * 0.5; ball.scale.setScalar(Math.max(0.0001, bk)); ball.rotation.x += dt * 6; bgl.position.copy(ball.position); bgl.material.opacity = 0.55 * bk; hist.unshift(ball.position.clone()); if (hist.length > 40) hist.pop(); tail.forEach((s, i) => { const h = hist[Math.min(hist.length - 1, (i + 1) * 2)]; s.position.copy(h); s.material.opacity = Math.max(0, 0.55 - i * 0.045) * bk * (h.distanceTo(ball.position) > 0.006 ? 1 : 0); });
+    scr.rotation.y = -t * 1.1; keys.forEach((s, i) => { s.sp.to = 0; s.sp.step(dt); s.lit = Math.max(0, s.lit - dt * 0.9); s.f.position.y = s.h + THREE.MathUtils.clamp(s.sp.x, -0.010, 0.006); s.fm.emissiveIntensity = 0.44 + (s.seen ? 0.07 : 0.03 * (1 + Math.sin(t * 2.2 - i * 0.7))) + 0.55 * s.lit; s.gl.material.opacity = (0.5 * s.lit + (s.seen ? 0.06 : 0)) * e; }); const q = easeBack(clamp01((t - 1.8) / 0.45)) * e; tag.visible = q > 0.02; setSpr(tag, 0.176, Math.max(0.001, q));
+  });
+  return { update: S.update };
 }
-
-function softLightLike() { const s = softLight(0xffc24a, 0.14, 0.55); s.renderOrder = 7; return s; }

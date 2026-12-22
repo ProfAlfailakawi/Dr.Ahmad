@@ -1,11 +1,10 @@
-import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow, sprite } from '../../kit.js?v=47';
-import { inked } from '../../pencil.js?v=47';
-import { contact } from '../../look.js?v=47';
-import { TAU, revealer, bumper, canvasTex, faceMat, fillText, hintGlow, pulseHint, setSpr, retext, burstAt } from '../lib/a6-kit.js?v=47';
+// p323: the printed phone with a game pad on it, on a table laid out like a game. Seven studies stand on seven grassy blocks as
+// coins; each one jumps into the phone. When all are in, a glass bell comes down over them: small studies do not make a rule.
+import { THREE, scene, V, brass, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, many, words, setSpr, picture, font, toAr, TAU } from '../lib/atelier.js?v=48';
+import { hexagon, zones, timers, glass, lit, on, TOP } from '../lib/table.js?v=48';
+import { medallion, draw as ink } from '../lib/icons.js?v=48';
 
-export const meta = { free: true, center: [0.46, 0.37], typeLabel: 'أدلة تدور' };
+export const meta = { free: true, center: [0.38, 0.40], typeLabel: 'أدلة تدور' };
 
 const STUDIES = [
   { w: 'كومار ٢٠١٢', c: 0x2fa8c0, g: 'people', b: 'للتلعيب دور كبير في تعزيز التعلم والدافعية لدى طلبة الجامعة في علم الحاسوب، عبر بيئة تعلم تعاونية.' },
@@ -16,124 +15,29 @@ const STUDIES = [
   { w: 'أوروتيا ٢٠١٤', c: 0xe0463a, g: 'alg', b: 'أظهرت تأثير استراتيجية التلعيب في رفع تحصيل ودافعية الطلبة في مقرر الجبر الرياضي.' },
   { w: 'روس ٢٠١٥', c: 0x1f8a8a, g: 'atom', b: 'ظهر تأثير التلعيب في تدريس الفيزياء وتحفيز الطلبة، وفي دافعية طلبة السنة الأولى في علم الأحياء.' },
 ];
-const hx = (c) => '#' + c.toString(16).padStart(6, '0');
-const RO = 0.25, RC = 0.105, CY = 0.2;
-
-function glyph(c, kind, S) {
-  c.strokeStyle = '#fff'; c.fillStyle = '#fff'; c.lineWidth = S * 0.07; c.lineCap = 'round'; c.lineJoin = 'round'; const m = S / 2;
-  if (kind === 'people') { [[-0.17, 0.02], [0.17, 0.02], [0, -0.04]].forEach(([x, y], i) => { c.beginPath(); c.arc(m + x * S, m + (y - 0.1) * S, S * 0.07, 0, TAU); c.fill(); c.beginPath(); c.arc(m + x * S, m + (y + 0.2) * S, S * 0.12, Math.PI, TAU); c.stroke(); }); }
-  if (kind === 'leaf') { c.beginPath(); c.moveTo(m - S * 0.28, m + S * 0.24); c.quadraticCurveTo(m - S * 0.3, m - S * 0.3, m + S * 0.28, m - S * 0.26); c.quadraticCurveTo(m + S * 0.3, m + S * 0.3, m - S * 0.28, m + S * 0.24); c.stroke(); c.beginPath(); c.moveTo(m - S * 0.28, m + S * 0.24); c.lineTo(m + S * 0.1, m - S * 0.1); c.stroke(); }
-  if (kind === 'phone') { c.beginPath(); c.roundRect(m - S * 0.14, m - S * 0.28, S * 0.28, S * 0.56, S * 0.05); c.stroke(); c.beginPath(); c.arc(m, m + S * 0.2, S * 0.025, 0, TAU); c.fill(); }
-  if (kind === 'code') { c.beginPath(); c.moveTo(m - S * 0.08, m - S * 0.2); c.lineTo(m - S * 0.28, m); c.lineTo(m - S * 0.08, m + S * 0.2); c.stroke(); c.beginPath(); c.moveTo(m + S * 0.08, m - S * 0.2); c.lineTo(m + S * 0.28, m); c.lineTo(m + S * 0.08, m + S * 0.2); c.stroke(); }
-  if (kind === 'db') { for (let i = 0; i < 3; i++) { c.beginPath(); c.ellipse(m, m - S * 0.18 + i * S * 0.18, S * 0.24, S * 0.07, 0, 0, TAU); c.stroke(); } c.beginPath(); c.moveTo(m - S * 0.24, m - S * 0.18); c.lineTo(m - S * 0.24, m + S * 0.18); c.moveTo(m + S * 0.24, m - S * 0.18); c.lineTo(m + S * 0.24, m + S * 0.18); c.stroke(); }
-  if (kind === 'alg') { fillText(c, 'x²', m, m + S * 0.02, S * 0.62, '#fff', 800, 'Georgia, serif'); }
-  if (kind === 'atom') { for (let i = 0; i < 3; i++) { c.save(); c.translate(m, m); c.rotate((i * Math.PI) / 3); c.beginPath(); c.ellipse(0, 0, S * 0.3, S * 0.11, 0, 0, TAU); c.stroke(); c.restore(); } c.beginPath(); c.arc(m, m, S * 0.05, 0, TAU); c.fill(); }
-}
-const coinTex = (s) => canvasTex(256, 256, (c, w, h) => { const gr = c.createRadialGradient(128, 110, 20, 128, 128, 128); gr.addColorStop(0, hx(s.c)); gr.addColorStop(1, '#1f2a44'); c.fillStyle = gr; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 8; c.beginPath(); c.arc(128, 128, 112, 0, TAU); c.stroke(); glyph(c, s.g, 256); });
+const NAME = ['كومار\n٢٠١٢', 'دروميت\n٢٠١٣', 'ساينري\n٢٠١٣', 'أغابيتو ومارتينيز\n٢٠١٤', 'دوغال\n٢٠١٤', 'أوروتيا\n٢٠١٤', 'روس\n٢٠١٥'], X = [0.176, 0.224, 0.126, 0, -0.126, -0.224, -0.176], Z = [-0.118, 0.012, 0.122, 0.142, 0.122, 0.012, -0.118], PZ = -0.070, PY = 0.140, hex = (n) => '#' + n.toString(16).padStart(6, '0');
 
 export default function build(ctx) {
-  const g = new THREE.Group(); g.position.copy(P(meta.center[0], meta.center[1])); g.scale.setScalar(1.3); ctx.stage.add(g);
-  const R = revealer(), B = bumper();
+  const S = scene(ctx, meta), g = S.g, T = timers(S), zone = zones(g), gold = brass();
+  lay(S, sunlight(1.05, 0.95, { turn: 0.4, tile: 0.9, k: 0.8 }), { delay: 0.2 }); lay(S, contact(0.86, 0.74, 0.62), { delay: 0.1 }); S.part(hexagon(0.318, 0x3a7fd6, 0x37b0b8, { z: 0.020 }), 0, { dur: 0.8, rise: 0.04 });
 
-  const shadow = contact(0.36, 0.22, 0.7); shadow.userData.set(1, 0); g.add(shadow);
-  const under = shadow, rimR = shadow, disc = { userData: { reveal() {} } };
+  // ---------------- the phone
+  const got = []; let blink = 0; const scr = (c, w, h) => { const q = c.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#ff5a43'); q.addColorStop(1, '#d92a2a'); c.fillStyle = q; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(255,255,255,.10)'; for (let i = 0; i < 7; i++) { c.beginPath(); c.arc(w * (0.12 + 0.76 * ((i * 37) % 10) / 10), h * (0.10 + 0.8 * ((i * 53) % 10) / 10), 26 + (i % 3) * 14, 0, TAU); c.fill(); } c.save(); c.translate(w / 2 - 150, h * 0.13); c.scale(1.17, 1.17); const o = document.createElement('canvas'); o.width = o.height = 256; ink(o.getContext('2d'), 'pad'); c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = 20; c.drawImage(o, 0, 0); c.restore(); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = font(120, 800); c.direction = 'rtl'; c.fillText(`${toAr(got.length)} / ${toAr(7)}`, w / 2, h * 0.60); STUDIES.forEach((s, i) => { const r = i < 4 ? 0 : 1, n = r ? 3 : 4, x = w / 2 + ((n - 1) / 2 - (r ? i - 4 : i)) * 92, y = h * 0.755 + r * 92, a = got.includes(i); c.beginPath(); c.arc(x, y, 35, 0, TAU); c.fillStyle = a ? hex(s.c) : 'rgba(90,10,20,.35)'; c.fill(); c.lineWidth = 8; c.strokeStyle = a ? '#ffe7a8' : 'rgba(255,255,255,.45)'; c.stroke(); }); }, map = picture(460, 860, scr), ph = new THREE.Group(), pi = new THREE.Group(), sm = lit(map, 0.70), PW = 0.104, PH = 0.194, body = box(PW + 0.012, PH + 0.020, 0.0120, 0.0056, enamel(0xf4f1ea, { roughness: 0.18 })), rim = box(PW + 0.0150, PH + 0.0230, 0.0056, 0.0028, gold), sf = mesh(new THREE.PlaneGeometry(PW, PH), sm, 0, 0, 0.0063), pg = glow(0xff7a5a, 0.46, 0); pg.position.z = -0.03; pg.renderOrder = 1; pi.add(on(body), on(rim), sf, pg); pi.position.y = PY; pi.rotation.x = -0.10; ph.add(pi, on(lathe([[0, 0], [0.0640, 0], [0.0670, 0.0030], [0.0600, 0.0100], [0.0460, 0.0140], [0.0440, 0.0240], [0.0400, 0.0280], [0, 0.0280]], enamel(0xf2b630, { roughness: 0.25 }), 70)), on(lathe([[0.0400, 0.0276], [0.0446, 0.0276], [0.0446, 0.0300], [0.0400, 0.0300]], gold, 70))); ph.position.set(0, TOP, PZ); S.part(ph, 0.3, { rise: 0.07 });
 
-  // the phone
-  const ph = new THREE.Group(); ph.position.set(0, 0.0, 0); ph.scale.setScalar(1.15); g.add(ph);
-  const stand = inked(new THREE.CylinderGeometry(0.045, 0.055, 0.03, 28), { color: 0xd4ad55 }); stand.position.y = 0.015; ph.add(stand); R.add(stand, 0.3, 0.9);
-  const pbody = inked(new RoundedBoxGeometry(0.15, 0.26, 0.018, 4, 0.016), { color: 0xf7f2e7 }); pbody.position.y = 0.17; ph.add(pbody); R.add(pbody, 0.5, 1.2);
-  const scrCv = document.createElement('canvas'); scrCv.width = 256; scrCv.height = 420; const sg = scrCv.getContext('2d');
-  const scrTex = new THREE.CanvasTexture(scrCv); scrTex.colorSpace = THREE.SRGBColorSpace; scrTex.anisotropy = 4;
-  let docked = 0;
-  function drawScr(p) {
-    sg.fillStyle = '#ee4a36'; sg.fillRect(0, 0, 256, 420);
-    sg.fillStyle = 'rgba(255,255,255,.12)'; sg.beginPath(); sg.arc(128, 210, 100 + 12 * Math.sin(p), 0, TAU); sg.fill();
-    sg.fillStyle = '#fff'; sg.beginPath(); sg.roundRect(58, 160, 140, 80, 40); sg.fill();
-    sg.fillStyle = '#ee4a36'; sg.fillRect(86, 192, 30, 8); sg.fillRect(97, 181, 8, 30); sg.beginPath(); sg.arc(156, 186, 8, 0, TAU); sg.arc(172, 202, 8, 0, TAU); sg.fill();
-    for (let i = 0; i < 7; i++) { sg.fillStyle = i < docked ? '#ffe39a' : 'rgba(255,255,255,.35)'; sg.beginPath(); sg.arc(128 + (i - 3) * 26, 350, 8, 0, TAU); sg.fill(); }
-    scrTex.needsUpdate = true;
-  }
-  drawScr(0);
-  const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.128, 0.21), faceMat(scrTex, { transparent: true, opacity: 0 })); scr.position.set(0, 0.175, 0.0095); ph.add(scr);
-  const pback = new THREE.Mesh(new THREE.CircleGeometry(0.02, 24), goldMat()); pback.position.set(0, 0.2, -0.0095); pback.rotation.y = Math.PI; ph.add(pback);
-  const sGlow = glow(0xff8a70, 0.4, 0); sGlow.position.set(0, 0.175, 0.03); ph.add(sGlow);
+  // ---------------- seven blocks with a coin on each
+  const dirt = enamel(0xa8683a, { roughness: 0.6, clearcoat: 0.1 }), dirt2 = enamel(0x8a4f2a, { roughness: 0.6, clearcoat: 0.1 }), grass = enamel(0x58b947, { roughness: 0.45, clearcoat: 0.2 }), BW = 0.070, BD = 0.050; const st = STUDIES.map((s, i) => { const o = new THREE.Group(), a = box(BW, 0.0400, BD, 0.0030, dirt), b = box(BW + 0.005, 0.0090, BD + 0.005, 0.0036, grass), h = new THREE.Group(), c = medallion(s.g, s.c, 0.0285), w = i === 3 ? 0.140 : 0.100, tag = words(NAME[i], w, { border: s.c, size: 84, px: Math.round(w * 4143) }); a.position.y = 0.0200; b.position.y = 0.0428; o.add(on(a), on(b)); for (let k = 0; k < 4; k++) { const d = box(0.0100, 0.0070, 0.0030, 0.0012, dirt2), t = mesh(new THREE.SphereGeometry(0.0062, 16, 10), grass, (k - 1.5) * 0.0170, 0.0392, BD / 2 - 0.0005); d.position.set((k - 1.5) * 0.0175 + 0.004, 0.0225 + (k % 2) * 0.0070, BD / 2); t.scale.set(1.1, 0.85, 0.5); o.add(d, t); } h.position.y = 0.0480; h.add(c); o.add(h); o.position.set(X[i], TOP, Z[i]); S.part(o, 0.55 + i * 0.08, { rise: 0.05 }); tag.position.set(X[i], TOP + 0.004, Z[i] + BD / 2 + 0.024); g.add(tag); return { o, h, c, tag, w, i, s, k: -1, slot: -1 }; }), sh = STUDIES.map(() => new THREE.Mesh(new THREE.TorusGeometry(0.0200, 0.0012, 8, 50), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }))); st.forEach((q, i) => { sh[i].position.y = 0.0285; q.h.add(sh[i]); });
 
-  // crown ring (the evidence collected so far) and the orbit
-  const crownGrp = new THREE.Group(); crownGrp.position.y = 0.022 + 0.34; g.add(crownGrp);
-  const crownRing = new THREE.Mesh(new THREE.TorusGeometry(RC, 0.002, 6, 56), new THREE.MeshBasicMaterial({ color: 0xd4ad55, toneMapped: false, transparent: true, opacity: 0.5 })); crownRing.rotation.x = Math.PI / 2; crownGrp.add(crownRing);
-  const orbitGrp = new THREE.Group(); orbitGrp.position.y = 0.022 + CY; orbitGrp.rotation.x = 0.18; g.add(orbitGrp);
-  const orbitRing = new THREE.Mesh(new THREE.TorusGeometry(RO, 0.0022, 6, 80), new THREE.MeshBasicMaterial({ color: 0xcfc7b4, toneMapped: false, transparent: true, opacity: 0.8 })); orbitRing.rotation.x = Math.PI / 2; orbitGrp.add(orbitRing);
+  // ---------------- the bell, and what it says
+  const bell = new THREE.Group(), gm = glass(0xe6f6ff, 0.20), gb = new THREE.Mesh(new THREE.LatheGeometry([[0.1180, 0], [0.1180, 0.1500], [0.1130, 0.1900], [0.0960, 0.2250], [0.0660, 0.2500], [0.0300, 0.2620], [0.0001, 0.2650]].map(([x, y]) => new THREE.Vector2(x, y)), 80), gm); gb.renderOrder = 7; bell.add(gb, on(lathe([[0.1140, 0], [0.1220, 0], [0.1220, 0.0060], [0.1180, 0.0080], [0.1140, 0.0060]], gold, 90)), on(lathe([[0, 0.2630], [0.0090, 0.2630], [0.0060, 0.2690], [0.0110, 0.2770], [0.0090, 0.2850], [0, 0.2880]], gold, 36))); bell.position.set(0, TOP, PZ); bell.visible = false; g.add(bell); const ver = words('لا يمكن التعميم', 0.236, { border: 0xd4ad55, size: 104, px: 900 }); ver.position.set(0, TOP + 0.052, PZ + 0.142); ver.renderOrder = 14; ver.visible = false; g.add(ver);
 
-  const coins = STUDIES.map((s, i) => {
-    const holder = new THREE.Group(); const inner = new THREE.Group(); inner.scale.setScalar(1.3); holder.add(inner);
-    const m = [mat(0xd4ad55), faceMat(coinTex(s)), mat(0xd4ad55)];
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.011, 32), m); body.rotation.x = Math.PI / 2; inner.add(body);
-    const rimC = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.0032, 8, 32), goldMat()); inner.add(rimC);
-    shadowed(inner);
-    const hint = hintGlow(s.c, 0.15); hint.position.z = 0.012; inner.add(hint);
-    g.add(holder);
-    return { s, holder, inner, hint, a: (i / 7) * TAU, slot: -1, fly: -9, from: new THREE.Vector3() };
+  let fin = false, bT = -9; ctx.ui.hud('المس العملات لتجمع الدراسات'); const ring = (k, t, o) => { const a = k / 7 * TAU + t * 0.5; return o.set(Math.cos(a) * 0.088, TOP + PY + 0.020 + 0.050 * Math.sin(a + 0.6), PZ + Math.sin(a) * 0.060); }, Q = V(), A = V();
+  const go = (q) => { if (S.now < 2) return; const { s, i } = q; if (q.slot < 0) { q.slot = got.length; got.push(i); q.k = 0; blink = 1; ctx.sfx.pop?.(); T.at(0.75, () => { map.userData.redraw?.(scr); ctx.sfx.good?.(); S.burst(V(0, TOP + PY + 0.03, PZ + 0.03), s.c, 22, 0.40, 0.024); }); if (got.length === 7 && !fin) { fin = true; T.at(2.2, () => { bT = S.now; ctx.sfx.whoosh?.(); }); T.at(3.9, () => { ctx.ui.card({ tag: 'تقويم الأدلة', title: 'لا يمكن التعميم', body: 'جاءت هذه الدراسات في معظمها على مستوى ضيق، وتحتاج إلى بحث شامل وموسع قبل تعميم نتائجها.', color: 0xd4ad55 }); ctx.sfx.good?.(); ctx.ui.done(); }); } } else ctx.sfx.pop?.(); ctx.ui.card({ tag: 'دراسة', title: s.w, body: s.b, color: s.c }); }; st.forEach((q) => ctx.tap(zone(0.112, 0.124, 0.100, V(X[q.i], TOP + 0.054, Z[q.i] + 0.020)), () => go(q))); ctx.tap(zone(0.120, 0.210, 0.04, V(0, TOP + PY, PZ)), () => { if (S.now > 2) { blink = 1; ctx.sfx.pop?.(); } });
+
+  S.loop((t, dt, e) => {
+    T.run(t); blink = Math.max(0, blink - dt * 1.4); sm.emissiveIntensity = 0.70 + 0.03 * Math.sin(t * 2) + 0.12 * Math.sin(blink * Math.PI); pi.rotation.z = 0.05 * Math.sin(blink * Math.PI * 3) * blink; pi.scale.setScalar(1 + 0.03 * Math.sin(blink * Math.PI)); pg.material.opacity = (0.16 + 0.035 * got.length + 0.2 * blink) * e;
+    st.forEach((q, i) => { const c = q.c, u = c.userData, free = q.slot < 0; sh[i].material.opacity = free ? 0 : 0.55 * e; if (free) { c.position.y = 0.0030 + 0.0040 * Math.sin(t * 2.2 + i * 0.9); u.spin.rotation.y = 0.45 * Math.sin(t * 1.1 + i * 1.1); u.glow.material.opacity = (0.07 + 0.05 * Math.sin(t * 2.6 + i)) * e; } else { q.k += dt / 1.0; const k = clamp01(q.k), m = smooth(k); ring(q.slot, t, Q); q.h.updateWorldMatrix(true, false); g.updateWorldMatrix(true, false); q.h.worldToLocal(g.localToWorld(A.copy(Q))); c.position.set(A.x * m, 0.003 + (A.y - 0.003) * m + 0.075 * Math.sin(Math.PI * k), A.z * m); c.scale.setScalar(1 - 0.36 * m); u.spin.rotation.y = m * TAU * 2 + 0.3 * Math.sin(t + i); u.face.material.emissiveIntensity = 0.05 + 0.35 * m; u.glow.material.opacity = (0.20 + 0.3 * Math.sin(Math.PI * k)) * e; }
+      const v = easeBack(clamp01((t - 1.3 - i * 0.09) / 0.45)) * e; q.tag.visible = v > 0.02; setSpr(q.tag, q.w, Math.max(0.001, v)); });
+    const b = clamp01((t - bT) / 1.3), on_ = bT > 0; bell.visible = on_ && e > 0.02; if (on_) { const d = b < 0.72 ? smooth(b / 0.72) : 1 - 0.035 * Math.sin((b - 0.72) / 0.28 * Math.PI); bell.position.y = TOP + 0.34 * (1 - d); gm.opacity = 0.20 * Math.min(1, b * 3) * e; bell.scale.setScalar(Math.max(0.0001, e)); } const v = on_ ? easeBack(clamp01((t - bT - 1.2) / 0.5)) * e : 0; ver.visible = v > 0.02; setSpr(ver, 0.236, Math.max(0.001, v));
   });
-  const lab = sprite('كومار ٢٠١٢', 0.2, { size: 40, width: 380, weight: 800, border: '#d4ad55', color: '#2b2620', bg: 'rgba(251,248,240,.97)' });
-  lab.position.set(0, 0.5, 0); g.add(lab); let labT = -9, labW = 0.2;
-
-  // verdict dome: a big glass shell with many dark dots (all the universities) around the few lit coins
-  const DR = 0.315;
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(DR, 40, 22, 0, TAU, 0, Math.PI / 2), new THREE.MeshPhysicalMaterial({ color: 0xbfd8f0, roughness: 0.05, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
-  g.add(dome); let domeAt = -9;
-  const domeRing = new THREE.Mesh(new THREE.TorusGeometry(DR, 0.006, 8, 90), goldMat()); domeRing.rotation.x = Math.PI / 2; domeRing.position.y = 0.004; domeRing.visible = false; g.add(domeRing);
-  const NDOTS = 90, dpos = new Float32Array(NDOTS * 3);
-  for (let i = 0; i < NDOTS; i++) { const u = Math.random(), a1 = Math.random() * TAU, ph1 = Math.acos(1 - u * 0.92); const r = DR * 0.985; dpos[i * 3] = Math.sin(ph1) * Math.cos(a1) * r; dpos[i * 3 + 1] = Math.cos(ph1) * r; dpos[i * 3 + 2] = Math.sin(ph1) * Math.sin(a1) * r; }
-  const dgeo = new THREE.BufferGeometry(); dgeo.setAttribute('position', new THREE.BufferAttribute(dpos, 3));
-  const dots = new THREE.Points(dgeo, new THREE.PointsMaterial({ color: 0x6b7a96, size: 0.016, transparent: true, opacity: 0, depthWrite: false })); dots.frustumCulled = false; g.add(dots);
-  const verdict = sprite('لا يمكن التعميم', 0.3, { size: 46, width: 560, weight: 800, border: '#d4ad55', color: '#2b2620', bg: 'rgba(251,248,240,.98)' }); verdict.position.set(0, DR + 0.07, 0); g.add(verdict);
-
-  let now = 0, finished = false;
-  const slotPos = (k, out) => { const a = (k / 7) * TAU; return out.set(Math.cos(a) * RC, 0.022 + 0.34, Math.sin(a) * RC); };
-  function touch(i) {
-    const c = coins[i]; if (c.slot >= 0 || now < 3) return;
-    c.slot = docked; c.fly = now; c.from.copy(c.holder.position); docked++; drawScr(now); ctx.sfx.pop?.(); B.hit(c.inner, now, 0.2);
-    retext(lab, c.s.w, c.s.w.length > 14 ? 0.3 : 0.2, { size: 40, width: c.s.w.length > 14 ? 560 : 380, weight: 800, border: hx(c.s.c), color: '#2b2620', bg: 'rgba(251,248,240,.97)' }); labW = c.s.w.length > 14 ? 0.3 : 0.2; labT = now;
-    burstAt(ctx, g, new THREE.Vector3(0, 0.3, 0.05), c.s.c, 20, 0.35, 0.03);
-    ctx.ui.card({ tag: 'دراسة', title: c.s.w, body: c.s.b, color: c.s.c });
-    if (docked === 7 && !finished) {
-      finished = true;
-      setTimeout(() => { domeAt = now; ctx.sfx.whoosh?.(); }, 1200);
-      setTimeout(() => { ctx.ui.card({ tag: 'تقويم الأدلة', title: 'لا يمكن التعميم', body: 'جاءت هذه الدراسات في معظمها على مستوى ضيق، وتحتاج إلى بحث شامل وموسع قبل تعميم نتائجها.', color: 0xd4ad55 }); ctx.sfx.good?.(); ctx.ui.done(); }, 2800);
-    }
-  }
-  coins.forEach((c, i) => ctx.tap(c.holder, () => touch(i)));
-  ctx.tap(ph, () => { ctx.sfx.pop?.(); B.hit(ph, now, 0.05); });
-  ctx.ui.hud('المس العملات لتجمع الدراسات');
-
-  const v = new THREE.Vector3(), w = new THREE.Vector3();
-  return {
-    update(t, dt, e) {
-      now = t; R.update(t, e); B.update(t);
-      
-      const on = stag(t, 1.4, 0.9) * e; scr.material.opacity = on; sGlow.material.opacity = 0.3 * on * (0.8 + 0.2 * Math.sin(t * 3)); if (((t * 10) | 0) % 2 === 0) drawScr(t * 2);
-      orbitRing.scale.setScalar(Math.max(stag(t, 1.0, 1, ease) * e, 0.001)); crownRing.material.opacity = 0.2 + 0.1 * docked;
-      coins.forEach((c, i) => {
-        const k = stag(t, 2.0 + i * 0.35, 0.8, easeBack) * e; c.holder.visible = k > 0.01; c.holder.scale.setScalar(Math.max(k, 0.001));
-        if (c.slot < 0) {
-          const a = c.a + t * 0.22;
-          v.set(Math.cos(a) * RO, 0, Math.sin(a) * RO); orbitGrp.localToWorld(w.copy(v)); g.worldToLocal(w);
-          c.holder.position.copy(w);           c.holder.rotation.set(0, -a + Math.PI / 2, 0);
-          c.holder.position.y += 0.012 * Math.sin(t * 1.8 + i);
-          pulseHint(c.hint, t, i * 0.9, k, 0.3);
-        } else {
-          c.hint.material.opacity = 0;
-          const p = clamp01((t - c.fly) / 0.9), ep = ease(p);
-          const sa = ((c.slot / 7) * TAU) + t * 0.3; v.set(Math.cos(sa) * RC, 0.022 + 0.34, Math.sin(sa) * RC);
-          c.holder.position.lerpVectors(c.from, v, ep); c.holder.position.y += Math.sin(p * Math.PI) * 0.06;
-          c.holder.rotation.y = THREE.MathUtils.lerp(c.holder.rotation.y, -sa + Math.PI / 2, 0.15); c.holder.scale.setScalar(Math.max(k * (1 - 0.35 * ep), 0.001));
-        }
-      });
-      crownGrp.rotation.y = 0;
-      const lk = t - labT < 3.2 ? stag(t, labT, 0.4, easeBack) : Math.max(0, 1 - (t - labT - 3.2) / 0.4);
-      setSpr(lab, labW, lk * e);
-      if (domeAt > 0) { const dk = ease((t - domeAt) / 1.4); dome.material.opacity = 0.2 * dk; dome.scale.setScalar(0.25 + 0.75 * dk); domeRing.visible = true; domeRing.scale.setScalar(Math.max(0.25 + 0.75 * dk, 0.001)); dots.material.opacity = 0.85 * dk; dots.scale.setScalar(0.25 + 0.75 * dk); setSpr(verdict, 0.3, easeBack((t - domeAt - 0.8) / 0.6) * e); } else setSpr(verdict, 0.3, 0);
-      pback.scale.setScalar(1);
-    },
-  };
+  return { update: S.update };
 }

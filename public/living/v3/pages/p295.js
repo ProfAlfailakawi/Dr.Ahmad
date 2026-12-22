@@ -1,11 +1,12 @@
-// p295 (round 4): a floating VR headset whose visor shows one claim at a time. Tap the green orb for fact, the red orb for illusion.
-// Seven claims, three are illusions: catching one cracks the visor and lights a red crystal on the arc behind.
-import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow, sprite } from '../../kit.js?v=47';
-import { rising, halos, motes, blob, dais, screen, paintText, TAU, toAr } from '../lib/b4-kit.js?v=47';
+// p295: the printed night room, a boy in a headset among robots and monsters. Seven claims come up on the big screen; three of
+// them are illusions, and each one that is caught takes a hologram of the room away with it.
+import { THREE, scene, V, brass, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, picture, toAr, TAU } from '../lib/atelier.js?v=48';
+import { people, pose } from '../lib/people.js?v=48';
+import { player } from '../lib/player.js?v=48';
+import { draw as ink } from '../lib/icons.js?v=48';
+import { hexagon, zones, timers, stations, monitor, para, on, TOP } from '../lib/table.js?v=48';
 
-export const meta = { free: true, center: [0.5, 0.36], typeLabel: 'لعبة فحص', title: 'ما الحقيقة وما الوهم؟' };
+export const meta = { free: true, center: [0.38, 0.33], typeLabel: 'لعبة فحص', title: 'ما الحقيقة وما الوهم؟' };
 
 const CLAIMS = [
   { t: 'قوة ردود الفعل اللمسية تعطي شعوراً بظروف البيئة الحقيقية', wrong: false },
@@ -16,109 +17,37 @@ const CLAIMS = [
   { t: 'التعليم الافتراضي لا يحتاج إلى شبكة الإنترنت', wrong: true, fix: 'التعليم الافتراضي نوع من التعليم الإلكتروني يتيح التواصل والتدريب عن طريق شبكة الإنترنت.' },
   { t: 'كلما زادت التجربة تحسّن الأداء والنتائج', wrong: false },
 ];
-const ORDER = [2, 0, 1, 5, 4, 3, 6];
-const NAVY = 0x25304f, GREEN = 0x35c27a, RED = 0xe8404a, CYAN = 0x6fd4ff;
+const ORDER = [2, 0, 1, 5, 4, 3, 6], GREEN = 0x2fb872, RED = 0xe8404a, CYAN = 0x6fd4ff, SZ = -0.158, SY = 0.226, HX = [-0.142, 0.142, 0], HZ = [-0.050, -0.050, 0.118];
 
 export default function build(ctx) {
-  const g = new THREE.Group(); g.position.copy(P(meta.center[0], meta.center[1])); ctx.stage.add(g);
-  const rise = rising(), hal = halos(), mo = motes(g, 22, { r: 0.4, h: 0.6, color: 0xbfe6ff });
-  const sh = blob(0.4, 0.34); sh.position.y = -0.02; g.add(sh);
-  const base = dais(0.4, { top: NAVY, under: 0x141b2e }); rise.add(base, 0.05, 0.1, 0.9); g.add(base);
-  const ringB = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.004, 8, 96), new THREE.MeshBasicMaterial({ color: CYAN, toneMapped: false })); ringB.rotation.x = Math.PI / 2; ringB.position.y = 0.032; g.add(ringB);
-  const ringC = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.003, 8, 96), new THREE.MeshBasicMaterial({ color: 0x3d7bd8, toneMapped: false })); ringC.rotation.x = Math.PI / 2; ringC.position.y = 0.032; g.add(ringC);
+  const S = scene(ctx, meta), g = S.g, T = timers(S), zone = zones(g), gold = brass();
+  lay(S, sunlight(1.05, 0.95, { turn: 0.4, tile: 0.9, k: 0.8 }), { delay: 0.2 }); lay(S, contact(0.86, 0.74, 0.62), { delay: 0.1 }); S.part(hexagon(0.318, 0x3a7fd6, 0x222f52, { z: 0.024 }), 0, { dur: 0.8, rise: 0.04 });
 
-  // ---- headset
-  const hs = new THREE.Group(); hs.position.set(0, 0.29, -0.02); hs.scale.setScalar(1.28); g.add(hs);
-  const lean = new THREE.Group(); lean.rotation.x = -0.45; hs.add(lean);
-  const body = new THREE.Mesh(new RoundedBoxGeometry(0.34, 0.17, 0.17, 5, 0.06), glossy(0xeef1f7, { clearcoat: 0.9, roughness: 0.25 })); lean.add(body);
-  const plate = new THREE.Mesh(new RoundedBoxGeometry(0.3, 0.136, 0.016, 4, 0.03), glossy(0x0a0f1a, { clearcoat: 1, roughness: 0.1 })); plate.position.z = 0.085; lean.add(plate);
-  const trimG = new THREE.Mesh(new THREE.TorusGeometry(0.0, 0.0, 3, 3), goldMat());
-  [[0, 0.07, 0.31, 0.006], [0, -0.07, 0.31, 0.006]].forEach(([x, y, w, h]) => { const b = new THREE.Mesh(new RoundedBoxGeometry(w, h, 0.01, 2, 0.003), goldMat()); b.position.set(x, y, 0.09); lean.add(b); });
-  [[-0.155, 0], [0.155, 0]].forEach(([x]) => { const b = new THREE.Mesh(new RoundedBoxGeometry(0.006, 0.136, 0.01, 2, 0.003), goldMat()); b.position.set(x, 0, 0.09); lean.add(b); const hing = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.02, 16), goldMat()); hing.rotation.z = Math.PI / 2; hing.position.set(Math.sign(x) * 0.176, 0, -0.02); lean.add(hing); });
-  const strap = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.012, 10, 48), glossy(0x9aa6bd, { clearcoat: 0.4 })); strap.rotation.x = Math.PI / 2; strap.scale.set(1.7, 2.1, 1); strap.position.set(0, 0, -0.2); lean.add(strap);
-  const vis = screen(0.28, 0.12, 768); vis.mesh.position.z = 0.0935; lean.add(vis.mesh);
-  const vglow = glow(CYAN, 0.5, 0.35); vglow.position.z = 0.1; lean.add(vglow);
-  shadowed(hs); rise.add(hs, 0.4, 0.2, 1.0); hs.scale.setScalar(1.28);
-  hal.add(lean, 0xbfe6ff, 0.5, [0, 0, 0.1], 5);
+  // ---------------- the screen
+  let say = 'جاهز؟', ink0 = '#9fe0ff', mood = 0, crack = false; const paint = (c, w, h) => { const q = c.createLinearGradient(0, 0, w, h), P = mood === 1 ? ['#0f4a36', '#17825a'] : mood === 2 ? ['#4d1022', '#9c2338'] : ['#101c3c', '#24508c']; q.addColorStop(0, P[0]); q.addColorStop(1, P[1]); c.fillStyle = q; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(140,210,255,.13)'; c.lineWidth = 3; for (let i = 0; i < 24; i++) { c.beginPath(); c.moveTo(i * 60, 0); c.lineTo(i * 60, h); c.moveTo(0, i * 60); c.lineTo(w, i * 60); c.stroke(); } if (crack) { c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 5; for (let k = 0; k < 11; k++) { const a = k / 11 * TAU + 0.3; let x = w / 2, y = h * 0.46; c.beginPath(); c.moveTo(x, y); for (let s = 0; s < 5; s++) { x += Math.cos(a + (s % 2 ? 0.3 : -0.25)) * (70 + k * 7); y += Math.sin(a + (s % 2 ? 0.3 : -0.25)) * 46; c.lineTo(x, y); } c.stroke(); } } c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 14; para(c, say, w / 2, h / 2 + 6, w - 90, h - 60, 124, { color: ink0, gap: 1.26 }); c.shadowBlur = 0; }, map = picture(1240, 420, paint), mon = monitor(0.420, 0.1423, map, { y: SY, k: 0.66, foot: 0.45 }), sg = glow(CYAN, 0.62, 0); mon.position.set(0, TOP, SZ); sg.position.set(0, SY, -0.03); sg.scale.y *= 0.6; sg.renderOrder = 1; mon.add(sg); S.part(mon, 0.3, { rise: 0.07 }); const show = (t, m = 0, col = '#ffffff', cr = false) => { say = t; mood = m; ink0 = col; crack = cr; map.userData.redraw?.(paint); };
 
-  // ---- progress arc behind
-  const gems = CLAIMS.map((c, i) => {
-    const a = (i - 3) * 0.42; const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.024, 0), glossy(0x7d8aa6, { clearcoat: 0.6 }));
-    m.position.set(Math.sin(a) * 0.3, 0.07, -Math.cos(a) * 0.3); m.scale.y = 1.35; g.add(m);
-    const gl = glow(0xffd27a, 0.1, 0); gl.position.copy(m.position); g.add(gl); m.castShadow = true;
-    rise.add(m, 1.2 + i * 0.08, 0.06, 0.6); return { m, gl, state: 0, k: 0 };
+  // ---------------- the boy, and three things that are not there
+  const seat = new THREE.Group(); seat.position.set(0, TOP, -0.052); S.part(seat, 0.42, { rise: 0.05 }); let boy = null; people().then((M) => { boy = player(M, 1.72); boy.g.rotation.y = Math.PI; boy.ph.visible = false; seat.add(boy.g); });
+  const holo = (c, o = 0.92) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.3, emissive: c, emissiveIntensity: 0.32, transparent: true, opacity: o }), eye = (r, x, y, z, p = 0x14182a) => { const o = new THREE.Group(); o.add(mesh(new THREE.SphereGeometry(r, 20, 14), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2, emissive: 0xffffff, emissiveIntensity: 0.25 })), mesh(new THREE.SphereGeometry(r * 0.55, 16, 12), new THREE.MeshStandardMaterial({ color: p, roughness: 0.15 }), 0, 0, r * 0.62)); o.position.set(x, y, z); return o; };
+  const robot = () => { const o = new THREE.Group(), a = holo(0xf2b630), b = holo(0x3a8fe0), d = holo(0x2a3350), hd = new THREE.Group(); o.add(mesh(box(0.0340, 0.0300, 0.0240, 0.0060, a).geometry, a, 0, 0.0290, 0), mesh(box(0.0200, 0.0110, 0.0020, 0.0016, b).geometry, b, 0, 0.0310, 0.0125)); [-1, 1].forEach((k) => { o.add(mesh(new THREE.CylinderGeometry(0.0042, 0.0060, 0.0140, 16), d, k * 0.0090, 0.0075, 0), mesh(new THREE.SphereGeometry(0.0058, 18, 12), b, k * 0.0205, 0.0370, 0)); const m = mesh(new THREE.CapsuleGeometry(0.0036, 0.0150, 6, 12), a, k * 0.0240, 0.0270, 0.002); m.rotation.z = k * 0.35; o.add(m); }); hd.position.y = 0.0460; hd.add(mesh(box(0.0300, 0.0210, 0.0210, 0.0060, b).geometry, b, 0, 0.0105, 0), eye(0.0052, -0.0070, 0.0115, 0.0100), eye(0.0052, 0.0070, 0.0115, 0.0100), mesh(new THREE.CylinderGeometry(0.0008, 0.0008, 0.0100, 8), d, 0, 0.0250, 0), mesh(new THREE.SphereGeometry(0.0030, 14, 10), holo(0xff5a4a), 0, 0.0310, 0)); o.add(hd); o.userData.head = hd; return o; };
+  const worm = () => { const o = new THREE.Group(), a = holo(0x5fc94a), hd = new THREE.Group(); [[0.0190, 0.0100, 0], [0.0170, 0.0240, 0.001], [0.0155, 0.0370, 0.003]].forEach(([r, y, z]) => { const m = mesh(new THREE.SphereGeometry(r, 28, 20), a, 0, y, z); m.scale.y = 0.72; o.add(m); }); hd.position.set(0, 0.0470, 0.005); hd.add(mesh(new THREE.SphereGeometry(0.0165, 28, 20), a, 0, 0.0060, 0), eye(0.0080, 0, 0.0090, 0.0125, 0x7a1f8a)); const mouth = mesh(new THREE.TorusGeometry(0.0062, 0.0013, 8, 24, Math.PI), holo(0x1f5a24), 0, 0.0005, 0.0148); mouth.rotation.z = Math.PI; hd.add(mouth); [-1, 1].forEach((k) => { hd.add(mesh(new THREE.CylinderGeometry(0.0008, 0.0008, 0.0110, 8), a, k * 0.0080, 0.0245, 0), mesh(new THREE.SphereGeometry(0.0030, 14, 10), holo(0xf2e04a), k * 0.0080, 0.0305, 0)); const m = mesh(new THREE.CapsuleGeometry(0.0034, 0.0110, 6, 12), a, k * 0.0195, 0.0300 - 0.047, 0.002); m.rotation.z = k * 0.9; hd.add(m); }); o.add(hd); o.userData.head = hd; return o; };
+  const ghost = () => { const o = new THREE.Group(), a = holo(0xb68cff, 0.88), hd = new THREE.Group(), q = new THREE.LatheGeometry([[0.0001, 0.0540], [0.0090, 0.0520], [0.0160, 0.0450], [0.0190, 0.0340], [0.0200, 0.0200], [0.0215, 0.0060], [0.0200, 0.0040], [0.0001, 0.0060]].map(([x, y]) => new THREE.Vector2(x, y)), 48), p = q.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), a0 = Math.atan2(p.getZ(i), p.getX(i)), k = Math.max(0, 1 - y / 0.022); p.setY(i, y + Math.sin(a0 * 6) * 0.0034 * k); } q.computeVertexNormals(); hd.add(mesh(q, a), eye(0.0058, -0.0070, 0.0370, 0.0155), eye(0.0058, 0.0070, 0.0370, 0.0155), mesh(new THREE.SphereGeometry(0.0034, 14, 10), holo(0x4a2a8a), 0, 0.0260, 0.0190)); o.add(hd); o.userData.head = hd; return o; };
+  const ill = [robot, worm, ghost].map((f, i) => { const o = new THREE.Group(), b = f(), pd = lathe([[0, 0], [0.0310, 0], [0.0330, 0.0020], [0.0310, 0.0060], [0.0270, 0.0080], [0, 0.0080]], enamel(0x3a4a78, { roughness: 0.3 }), 60), r = mesh(new THREE.TorusGeometry(0.0275, 0.0014, 8, 60).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: CYAN, toneMapped: false, transparent: true }), 0, 0.0082, 0), gl = glow([0xffc850, 0x7dff70, 0xc8a0ff][i], 0.17, 0), x = new THREE.Mesh(new THREE.PlaneGeometry(0.0340, 0.0340).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: picture(256, 256, (c) => { c.clearRect(0, 0, 256, 256); ink(c, 'cross', '#ff6a70'); }), transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); x.position.y = 0.0088; gl.position.y = 0.035; gl.renderOrder = 1; b.position.y = 0.0085; b.scale.setScalar(i === 2 ? 1.0 : 1.12); b.rotation.y = [0.45, -0.45, 0][i]; o.add(on(pd), r, gl, x, b); o.position.set(HX[i], TOP, HZ[i]); S.part(o, 0.6 + i * 0.12, { rise: 0.04 }); return { o, b, r, gl, x, gone: 0, dead: false, i, y0: b.rotation.y, s0: b.scale.x }; });
+
+  // ---------------- two answers and seven lamps
+  const btn = (k, c) => { const o = new THREE.Group(), d = lathe([[0, 0.0200], [0.0120, 0.0190], [0.0220, 0.0140], [0.0270, 0.0060], [0.0275, 0], [0, 0]], enamel(c, { roughness: 0.16 }), 60), p = new THREE.Mesh(new THREE.PlaneGeometry(0.0560, 0.0560), new THREE.MeshBasicMaterial({ map: picture(256, 256, (q) => { q.clearRect(0, 0, 256, 256); q.fillStyle = '#' + new THREE.Color(c).getHexString(); q.beginPath(); q.arc(128, 128, 122, 0, TAU); q.fill(); q.lineWidth = 10; q.strokeStyle = '#ffe9b0'; q.stroke(); ink(q, k); }), transparent: true, depthWrite: false, toneMapped: false })); d.material.emissive.setHex(c); d.material.emissiveIntensity = 0.12; p.position.y = 0.0560; p.rotation.x = -0.35; p.renderOrder = 4; o.add(on(d), p); o.userData = { d, p }; return o; };
+  const st = stations(S, g, [{ x: 0.206, z: 0.066, c: GREEN, n: 'حقيقة', r: 0.043, tw: 0.112 }, { x: -0.206, z: 0.066, c: RED, n: 'وهم', r: 0.043, tw: 0.112 }], { t0: 0.9, size: 104, sway: 0.08 }), bt = [btn('check', GREEN), btn('cross', RED)]; bt.forEach((b, i) => st[i].h.add(b)); const lamps = CLAIMS.map((_, i) => { const o = lathe([[0, 0], [0.0088, 0], [0.0092, 0.0022], [0.0076, 0.0050], [0, 0.0064]], enamel(0x8d97b8, { roughness: 0.2 }), 30); o.position.set((3 - i) * 0.0340, TOP + 0.001, 0.196); g.add(on(o)); return { o, k: 0, c: new THREE.Color(0x8d97b8) }; });
+
+  let idx = -1, busy = true, found = 0, fin = false, shake = 0, kick = [0, 0], flash = 0; const fc = new THREE.Color(CYAN); ctx.ui.hud('حقيقة أم وهم؟');
+  const next = () => { idx++; ctx.ui.hideCard(); if (idx >= CLAIMS.length) return finish(); show(CLAIMS[ORDER[idx]].t); busy = false; ctx.ui.hud(`عبارة ${toAr(idx + 1)} من ٧`); flash = 0.7; fc.set(CYAN); ctx.sfx.whoosh?.(); }, finish = () => { if (fin) return; fin = busy = true; show('وجدت الأوهام الثلاثة', 0, '#ffe6a0'); flash = 1; fc.set(0xffd27a); ctx.ui.hud('انكشفت الأوهام الثلاثة'); ctx.sfx.whoosh?.(); S.burst(V(0, TOP + SY, SZ + 0.03), 0xffe6a0, 60, 0.6, 0.034); ctx.ui.card({ tag: 'اكتمل الفحص', title: 'الواقع الافتراضي خداع للحواس', body: 'المحاكاة لا تطابق الواقع، وتجربتها الحية تنشأ من خداع الحواس ومؤثرات التفاعل الرقمية.', color: 0x3d7bd8 }); ctx.ui.done(); };
+  T.at(2.4, next); const answer = (i) => { if (busy || idx < 0) return; const c = CLAIMS[ORDER[idx]], no = i === 1; kick[i] = 1; st[i].hop = 0.7; ctx.sfx.pop?.(); if (no === c.wrong) { busy = true; const l = lamps[idx]; l.on = true; l.c.set(c.wrong ? 0xff5a62 : 0x4be08e); if (c.wrong) { const q = ill[found++]; q.dead = true; shake = 1; flash = 1; fc.set(RED); ctx.sfx.good?.(); show(c.t, 2, '#ffe1e1', true); S.burst(V(0, TOP + SY, SZ + 0.03), 0xbfe6ff, 34, 0.5, 0.026); T.at(0.5, () => S.burst(V(HX[q.i], TOP + 0.045, HZ[q.i]), RED, 30, 0.42, 0.024)); ctx.ui.card({ tag: 'وهمٌ انكشف', title: 'هذه العبارة خاطئة', body: c.fix, color: RED }); T.at(5.2, next); } else { flash = 0.9; fc.set(GREEN); show(c.t, 1, '#e6fff1'); ctx.sfx.good?.(); S.burst(V(0.206, TOP + 0.07, 0.066), GREEN, 22, 0.36, 0.024); ctx.ui.toast('صحيح، عبارة سليمة'); T.at(1.7, next); } } else { shake = 0.6; flash = 0.8; fc.set(RED); ctx.sfx.bad?.(); ctx.ui.toast(c.wrong ? 'تأمّل مرة أخرى، فيها وهم' : 'هذه عبارة سليمة'); } }; [0, 1].forEach((i) => ctx.tap(zone(0.128, 0.110, 0.130, V(i ? -0.206 : 0.206, TOP + 0.044, 0.080)), () => answer(i)));
+  ctx.tap(zone(0.120, 0.170, 0.09, V(0, TOP + 0.090, -0.052)), () => { if (S.now > 3) { ctx.sfx.click?.(); ctx.ui.hud('عبارة أمامك: حقيقة أم وهم؟'); } });
+
+  S.loop((t, dt, e) => {
+    T.run(t); st.tick(t, dt, e); shake = Math.max(0, shake - dt * 1.6); flash = Math.max(0, flash - dt * 0.9); sg.material.color.copy(fc); sg.material.opacity = (0.18 + 0.45 * flash + 0.03 * Math.sin(t * 2)) * e; mon.rotation.z = shake * 0.030 * Math.sin(t * 46); mon.userData.m.emissiveIntensity = 0.66 + 0.20 * flash;
+    kick = kick.map((k) => Math.max(0, k - dt * 2.6)); bt.forEach((b, i) => { b.userData.d.scale.y = 1 - 0.5 * Math.sin(kick[i] * Math.PI); b.userData.d.material.emissiveIntensity = 0.12 + 0.10 * Math.sin(t * 2.6 + i * 2) + kick[i]; b.userData.p.position.y = 0.0560 + 0.0030 * Math.sin(t * 2 + i) + 0.012 * Math.sin(kick[i] * Math.PI); }); lamps.forEach((l, i) => { l.k = THREE.MathUtils.damp(l.k, l.on ? 1 : 0, 5, dt); l.o.material.color.lerp(l.c, l.k); l.o.material.emissive.copy(l.c).multiplyScalar(0.5 * l.k + (i === idx && !l.on ? 0.25 + 0.2 * Math.sin(t * 5) : 0)); l.o.scale.setScalar(Math.max(0.0001, easeBack(clamp01((t - 1.2 - i * 0.06) / 0.4)) * e)); });
+    ill.forEach((q) => { if (q.dead) q.gone = Math.min(1, q.gone + dt / 1.5); const v = q.gone, k = clamp01((t - 1.3 - q.i * 0.15) / 0.5) * e, j = v > 0 && v < 1 ? Math.sin(t * 70) * 0.18 * Math.sin(Math.PI * v) : 0; q.b.visible = v < 0.99; q.b.scale.set(Math.max(0.0001, q.s0 * k * (1 + j) * (1 - 0.7 * v * v)), Math.max(0.0001, q.s0 * k * (1 - j) * (1 + 0.8 * v * v)), Math.max(0.0001, q.s0 * k * (1 - 0.7 * v * v))); q.b.position.y = 0.0085 + 0.0040 * Math.abs(Math.sin(t * 2.4 + q.i * 1.3)) + 0.05 * v * v; q.b.rotation.y = q.y0 + 0.20 * Math.sin(t * 1.1 + q.i); q.b.userData.head.rotation.z = 0.10 * Math.sin(t * 2.4 + q.i * 2); q.b.userData.head.rotation.y = 0.22 * Math.sin(t * 0.9 + q.i); q.b.traverse((m) => { if (m.isMesh && m.material.transparent) m.material.opacity = (0.92 - 0.08 * Math.sin(t * 9 + q.i)) * (1 - v); }); q.gl.material.opacity = (0.30 + 0.05 * Math.sin(t * 5 + q.i)) * (1 - v) * k; q.r.material.color.set(v > 0.5 ? 0x54607f : CYAN); q.x.material.opacity = smooth(clamp01(v * 2 - 1)) * e; });
+    if (boy) { boy.g.visible = t > 0.9; const w = Math.sin(t * 1.3); boy.hs.userData.v.emissiveIntensity = 0.55 + 0.35 * Math.sin(t * 4) + flash * 0.6; boy.head.rotation.y = 0.35 * Math.sin(t * 0.7); boy.head.rotation.x = 0.04 + 0.05 * Math.sin(t * 1.1); pose(boy.as[0], -1.15 + 0.25 * w + shake * 0.5, -0.55, 0.12, dt, 6); pose(boy.as[1], -1.05 - 0.25 * w + shake * 0.5, -0.55, -0.12, dt, 6); }
   });
-
-  // ---- the two orbs
-  const mkOrb = (x, col, word) => {
-    const grp = new THREE.Group(); grp.position.set(x, 0.04, 0.27); g.add(grp);
-    const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.03, 28), goldMat()); stand.position.y = 0.012; grp.add(stand);
-    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.052, 36, 28), glossy(col, { emissive: col, emissiveIntensity: 0.55, clearcoat: 1, roughness: 0.15 })); orb.position.y = 0.07; grp.add(orb);
-    const lab = sprite(word, 0.15, { size: 60, width: 340, weight: 800, bg: 'rgba(255,253,247,.97)', color: col === RED ? '#b3202b' : '#1d7a48', radius: 36 }); lab.position.y = 0.17; grp.add(lab);
-    const gl = glow(col, 0.2, 0.0); gl.position.y = 0.07; grp.add(gl);
-    shadowed(grp); rise.add(grp, 1.5, 0.12, 0.7);
-    const hh = hal.add(grp, col, 0.22, [0, 0.07, 0], 4.2);
-    return { grp, orb, gl, hh, kick: 0 };
-  };
-  const orbNo = mkOrb(-0.2, RED, 'وهم'), orbYes = mkOrb(0.2, GREEN, 'حقيقة');
-  ctx.tap(orbNo.grp, () => answer(true)); ctx.tap(orbYes.grp, () => answer(false)); ctx.tap(lean, () => { if (now > 3) { ctx.sfx.click?.(); ctx.ui.hud('عبارة أمامك: حقيقة أم وهم؟'); } });
-
-  let idx = -1, now = 0, locked = true, nextAt = 3.2, found = 0, cracked = 0, flash = 0, flashCol = CYAN, shake = 0, solved = 0, finished = false, glitch = 0;
-  function draw(text, col = '#ffffff') {
-    vis.draw((c, w, h) => {
-      const gr = c.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#102446'); gr.addColorStop(1, '#0a1630'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
-      c.strokeStyle = 'rgba(111,212,255,.18)'; c.lineWidth = 2; for (let x = 0; x < w; x += 48) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); } for (let y = 0; y < h; y += 48) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); }
-      paintText(c, text, w / 2, h / 2, w * 0.86, h * 0.72, { size: 92, color: col, weight: 800, line: 1.25 });
-    });
-  }
-  function crackDraw(text) {
-    draw(text, '#ffd5d8');
-    const c = vis.g, w = vis.cw, h = vis.ch; c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineWidth = 5; c.beginPath();
-    const cx = w * 0.5, cy = h * 0.45; for (let k = 0; k < 9; k++) { const a = k / 9 * TAU + 0.3; let x = cx, y = cy; c.moveTo(x, y); for (let s = 0; s < 4; s++) { a; x += Math.cos(a + (s % 2 ? 0.25 : -0.2)) * (50 + k * 6); y += Math.sin(a + (s % 2 ? 0.25 : -0.2)) * (40 + k * 4); c.lineTo(x, y); } } c.stroke(); vis.tex.needsUpdate = true;
-  }
-  function nextClaim() {
-    idx++; ctx.ui.hideCard();
-    if (idx >= CLAIMS.length) return finish();
-    draw(CLAIMS[ORDER[idx]].t); locked = false; ctx.ui.hud(`عبارة ${toAr(idx + 1)} من ٧`); flash = 0.7; flashCol = CYAN; ctx.sfx.whoosh?.();
-  }
-  function answer(sayWrong) {
-    if (locked || idx < 0 || now < 3) return;
-    const cl = CLAIMS[ORDER[idx]]; const orb = sayWrong ? orbNo : orbYes; orb.kick = 1; ctx.sfx.pop?.();
-    if (sayWrong === cl.wrong) {
-      locked = true; solved++; const gm = gems[idx]; gm.state = cl.wrong ? 2 : 1;
-      if (cl.wrong) {
-        found++; crackDraw(cl.t); shake = 1; flash = 1; flashCol = RED; ctx.sfx.good?.(); ctx.fx.burst(g.position.clone().add(new THREE.Vector3(0, 0.32, 0.1)), 0xbfe6ff, 40, 0.5, 0.03); ctx.fx.burst(g.position.clone().add(new THREE.Vector3(0, 0.32, 0.1)), RED, 16, 0.3, 0.03);
-        ctx.ui.card({ tag: 'وهمٌ انكشف', title: 'هذه العبارة خاطئة', body: cl.fix, color: RED }); nextAt = now + 5.2;
-      } else { flash = 0.9; flashCol = GREEN; ctx.sfx.good?.(); ctx.fx.burst(g.position.clone().add(new THREE.Vector3(0, 0.3, 0.12)), GREEN, 20, 0.3, 0.03); ctx.ui.toast('صحيح، عبارة سليمة'); nextAt = now + 1.7; }
-    } else {
-      glitch = 1; flash = 0.8; flashCol = RED; ctx.sfx.bad?.(); ctx.ui.toast(cl.wrong ? 'تأمّل مرة أخرى، فيها وهم' : 'هذه عبارة سليمة'); ctx.fx.burst(g.position.clone().add(new THREE.Vector3(orb === orbNo ? -0.2 : 0.2, 0.12, 0.27)), RED, 8, 0.2, 0.02);
-    }
-  }
-  function finish() {
-    locked = true; if (finished) return; finished = true; draw('وجدت الأوهام الثلاثة', '#ffe6a0'); flash = 1; flashCol = 0xffd27a; ctx.ui.hud('انكشفت الأوهام الثلاثة');
-    ctx.sfx.whoosh?.(); ctx.fx.burst(g.position.clone().add(new THREE.Vector3(0, 0.3, 0)), 0xffe6a0, 50, 0.5, 0.04);
-    ctx.ui.card({ tag: 'اكتمل الفحص', title: 'الواقع الافتراضي خداع للحواس', body: 'المحاكاة لا تطابق الواقع، وتجربتها الحية تنشأ من خداع الحواس ومؤثرات التفاعل الرقمية.', color: 0x3d7bd8 }); ctx.ui.done();
-  }
-  draw('جاهز؟', '#9fdcff');
-  ctx.ui.hud('حقيقة أم وهم؟');
-  const cm = new THREE.Color();
-
-  return {
-    update(t, dt, e) {
-      now = t; rise.update(t, e); hal.update(t, e); mo.update(t, dt, e);
-      if (idx < 0 && t > nextAt) nextClaim(); else if (idx >= 0 && locked && !finished && t > nextAt) nextClaim();
-      flash = Math.max(0, flash - dt * 1.6); shake = Math.max(0, shake - dt * 1.8); glitch = Math.max(0, glitch - dt * 2.5);
-      hs.position.y = 0.29 + Math.sin(t * 1.4) * 0.012; hs.rotation.y = Math.sin(t * 0.5) * 0.18 + Math.sin(t * 60) * 0.02 * shake + (glitch ? Math.sin(t * 70) * 0.03 * glitch : 0);
-      lean.rotation.z = Math.sin(t * 55) * 0.03 * shake;
-      cm.setHex(flashCol); vglow.material.color.copy(cm); vglow.material.opacity = (0.22 + flash * 0.6) * e; vglow.scale.setScalar(0.5 + flash * 0.12);
-      ringB.rotation.z = t * 0.2; ringC.rotation.z = -t * 0.3;
-      [orbNo, orbYes].forEach((o) => { o.kick = Math.max(0, o.kick - dt * 3); o.orb.scale.setScalar(1 + o.kick * 0.25 + Math.sin(t * 2.6) * 0.02); o.grp.position.y = 0.04 + Math.sin(t * 1.8 + (o === orbNo ? 0 : 2)) * 0.004 + o.kick * 0.02; o.gl.material.opacity = (0.3 + o.kick * 0.5) * e; o.gl.scale.setScalar(0.2 + o.kick * 0.1); o.hh.on = locked ? 0.2 : 1; });
-      gems.forEach((gm, i) => {
-        gm.k = THREE.MathUtils.damp(gm.k, gm.state ? 1 : 0, 6, dt);
-        const c = gm.state === 2 ? RED : gm.state === 1 ? 0xffd27a : 0x7d8aa6; gm.m.material.color.setHex(c); gm.m.material.emissive.setHex(gm.state ? c : 0x000000); gm.m.material.emissiveIntensity = gm.state ? 0.7 : 0;
-        gm.m.rotation.y = t * 0.8 + i; gm.gl.material.color.setHex(c); gm.gl.material.opacity = gm.k * (0.5 + 0.2 * Math.sin(t * 3 + i)) * e;
-        gm.m.position.y = 0.07 + gm.k * 0.014 + Math.sin(t * 1.5 + i) * 0.003 * gm.k;
-      });
-    },
-  };
+  return { update: S.update };
 }

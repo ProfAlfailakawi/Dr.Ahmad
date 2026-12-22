@@ -1,10 +1,10 @@
-// p157 — a test bench: a prototype laptop and six chunky coins. Three coins carry false statements; tap one and it flips to the truth.
-import * as THREE from 'three';
-import { P, ease, easeBack, clamp01, stag, glow } from '../../kit.js?v=47';
-import { rb, std, lit, gloss, brass, add, grp, hit, Seq, Pulse, touch, desk, at, TAU, INK, GOLD } from '../lib/a2.js?v=47';
+// p157: the test bench. The printed page shows a laptop, a screen and tools; here they wait on the bench, and six flip signs
+// stand before them. Three say something wrong: touch one and it turns over to its correction, and a device wakes up.
+import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, picture, font, spring, toAr, TAU } from '../lib/atelier.js?v=48';
+import { props, prop } from '../lib/props.js?v=48';
+import { slab, plinth, lane, zones, timers, on, hoop, lit, TOP, paper } from '../lib/table.js?v=48';
 
 export const meta = { free: true, center: [0.5, 0.42], typeLabel: 'لعبة كشف الأخطاء' };
-
 const CL = [
   { t: 'اختبار النموذج الأولي', ok: true, msg: 'صحيحة: الهدف اختبار البرنامج بصورته الأولية' },
   { t: 'تجربة حقيقية بلا حضور المصمم', ok: false, fix: 'بإشراف المصمم، وفي ظروف غير حقيقية', title: 'التجربة ليست حقيقية', body: 'تُجرى في ظروف ليست حقيقية، مع مجموعة استطلاعية من خارج الفئة المستهدفة، وبإشراف المصمم وحضوره.' },
@@ -13,98 +13,30 @@ const CL = [
   { t: 'فريق التطبيق: معلم ومتعلم ومصمم', ok: true, msg: 'صحيحة: يضم الفريق المعلم والمتعلم ومصمم التعليم نفسه' },
   { t: 'الطباعة والتصوير تفاصيل ثانوية', ok: false, fix: 'جزئيات تضمن نجاح التطبيق', title: 'تفاصيل تضمن النجاح', body: 'قد يراها بعضهم غير مهمة، لكنها جزئيات تضمن نجاح عملية التطبيق بشكل كبير.' },
 ];
-
-function coinTex(text, c1, c2, fg) {
-  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
-  const gr = g.createRadialGradient(256, 200, 20, 256, 256, 256); gr.addColorStop(0, c1); gr.addColorStop(1, c2);
-  g.fillStyle = gr; g.beginPath(); g.arc(256, 256, 256, 0, TAU); g.fill();
-  g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 10; g.beginPath(); g.arc(256, 256, 232, 0, TAU); g.stroke();
-  g.fillStyle = fg; g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  let size = 62; g.font = `800 ${size}px Tajawal, sans-serif`;
-  const words = text.split(' '), lines = []; let cur = '';
-  words.forEach((w) => { const tt = cur ? cur + ' ' + w : w; if (g.measureText(tt).width > 340 && cur) { lines.push(cur); cur = w; } else cur = tt; });
-  lines.push(cur);
-  const lh = size * 1.25, y0 = 256 - (lines.length - 1) * lh / 2;
-  lines.forEach((l, i) => g.fillText(l, 256, y0 + i * lh));
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
-}
-function codeTex() {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 340; const g = c.getContext('2d');
-  g.fillStyle = '#4cc4b2'; g.fillRect(0, 0, 512, 340);
-  g.fillStyle = '#a8e6dc'; g.beginPath(); g.roundRect(30, 30, 452, 280, 20); g.fill();
-  g.strokeStyle = '#1b6f66'; g.lineWidth = 8; g.beginPath(); g.moveTo(90, 220); g.bezierCurveTo(90, 60, 250, 60, 250, 220); g.stroke();
-  g.fillStyle = '#ffffff'; [[90, 220], [250, 220], [170, 96]].forEach(([x, y]) => g.fillRect(x - 11, y - 11, 22, 22));
-  g.fillStyle = '#1b6f66'; g.font = 'bold 54px monospace'; g.textAlign = 'center'; g.fillText('</>', 380, 150);
-  g.fillRect(300, 190, 150, 12); g.fillRect(300, 220, 100, 12); g.fillRect(300, 250, 130, 12);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
+const TX = [0.206, 0, -0.206], TZ = [0.022, 0.158], CW = 0.190, CH = 0.086, AY = 0.046, LEAN = -0.70;
+const cut = (s) => { const w = s.split(' '); let b = 1, m = 1e9; for (let i = 1; i < w.length; i++) { const d = Math.max(w.slice(0, i).join(' ').length, w.slice(i).join(' ').length); if (d < m) { m = d; b = i; } } return [w.slice(0, b).join(' '), w.slice(b).join(' ')]; };
+const face = (t, ok) => picture(800, 356, (c, w, h) => { c.fillStyle = ok ? '#2f8a4a' : '#fffaf0'; c.fillRect(0, 0, w, h); c.strokeStyle = ok ? 'rgba(255,255,255,.55)' : '#d4ad55'; c.lineWidth = 7; c.beginPath(); c.roundRect(16, 16, w - 32, h - 32, 26); c.stroke(); c.fillStyle = ok ? '#ffffff' : '#1c140c'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; const L = cut(t); let s = 104; do { s -= 2; c.font = font(s, 800); } while (Math.max(...L.map((q) => c.measureText(q).width)) > w - 72); L.forEach((q, i) => c.fillText(q, w / 2, h / 2 + (i - 0.5) * 128 + 8)); });
 
 export default function build(ctx) {
-  const g = new THREE.Group(); g.position.copy(P(meta.center[0], meta.center[1])); ctx.stage.add(g);
-  const seq = new Seq(), pulse = new Pulse();
-  let found = 0;
-  const Y0 = 0.09;
-  const bench = desk(g, 0.88, 0.56); seq.add(bench, 0, 0.7, { rise: 0.06 });
+  const S = scene(ctx, meta), g = S.g, T = timers(S), zone = zones(g), gold = brass(), oak = wood(0x9a6136, { scale: 2.6 }), ivory = enamel(0xf7efdd, { roughness: 0.3 });
+  lay(S, sunlight(1.05, 0.95, { turn: 0.4, tile: 0.9, k: 0.8 }), { delay: 0.2 }); lay(S, contact(0.86, 0.68, 0.62), { delay: 0.1 }); S.part(slab(0.630, 0.452, 0xeec23e, { z: 0.004 }), 0, { dur: 0.8, rise: 0.04 });
 
-  // the prototype laptop, back centre
-  const lap = grp(g, 0, Y0, -0.15); lap.scale.setScalar(1.35);
-  add(lap, rb(0.27, 0.012, 0.18, 0.008, 3), std(0xe4e6e8, { metalness: 0.4 }), 0, 0.006, 0, true);
-  add(lap, new THREE.PlaneGeometry(0.24, 0.15), std(0x9aa3a8), 0, 0.0124, 0.0).rotation.x = -Math.PI / 2;
-  const hinge = grp(lap, 0, 0.012, -0.09), lid = grp(hinge, 0, 0, 0); lid.rotation.x = Math.PI / 2;
-  add(lid, rb(0.27, 0.18, 0.008, 0.008, 3), std(0x2b2e3a, { metalness: 0.4 }), 0, 0.09, 0, true);
-  const ct = codeTex();
-  add(lid, new THREE.PlaneGeometry(0.25, 0.165), new THREE.MeshStandardMaterial({ map: ct, emissiveMap: ct, emissive: 0xffffff, emissiveIntensity: 0.6 }), 0, 0.09, 0.0046);
-  const lg = glow(0x6cf0d8, 0.4, 0); lg.position.set(0, 0.1, 0.05); lid.add(lg);
-  seq.add(lap, 0.1, 0.8, { rise: 0.04 });
-  // tools of the printed picture: gear and pen nib
-  const gear = grp(g, 0.37, Y0 + 0.04, -0.18);
-  add(gear, new THREE.CylinderGeometry(0.04, 0.04, 0.014, 22), brass(), 0, 0, 0, true);
-  for (let i = 0; i < 8; i++) { const a = i * TAU / 8; add(gear, rb(0.018, 0.014, 0.018, 0.003, 1), brass(), Math.cos(a) * 0.048, 0, Math.sin(a) * 0.048).rotation.y = -a; }
-  add(gear, new THREE.CylinderGeometry(0.014, 0.014, 0.016, 14), std(0x2b2e3a), 0, 0, 0);
-  seq.add(gear, 0.4, 0.7);
-  const nib = grp(g, -0.37, Y0, -0.17);
-  add(nib, new THREE.CylinderGeometry(0.014, 0.014, 0.1, 14), std(0xef8f2a), 0, 0.05, 0, true);
-  add(nib, new THREE.ConeGeometry(0.014, 0.04, 14), brass(), 0, 0.12, 0, true);
-  seq.add(nib, 0.5, 0.7);
+  // ---------------- the big screen: the first version under test, three faults waiting to be found
+  const scr = new THREE.Group(); scr.position.set(0, TOP, -0.136); S.part(scr, 0.3, { rise: 0.06 }); const ft = lathe([[0, 0], [0.052, 0], [0.054, 0.003], [0.050, 0.009], [0.020, 0.013], [0.0085, 0.018], [0.0070, 0.048], [0, 0.048]], gold, 60), body = box(0.212, 0.136, 0.016, 0.009, enamel(0x26324a, { roughness: 0.25 })), rim = box(0.216, 0.140, 0.008, 0.004, gold), draw = (n, k) => (c, w, h) => { const q = c.createLinearGradient(0, 0, w, h); q.addColorStop(0, '#eaf6ff'); q.addColorStop(1, '#cfe6f6'); c.fillStyle = q; c.fillRect(0, 0, w, h); c.fillStyle = '#2f7fc0'; c.fillRect(0, 0, w, 62); ['#ff6a5a', '#ffc84a', '#5fd07a'].forEach((f, i) => { c.fillStyle = f; c.beginPath(); c.arc(42 + i * 40, 31, 13, 0, TAU); c.fill(); }); for (let i = 0; i < 3; i++) { const y = 104 + i * 112, ok = i < n; c.fillStyle = '#ffffff'; c.beginPath(); c.roundRect(40, y, w - 80, 88, 20); c.fill(); c.fillStyle = ok ? '#35a457' : '#e0533d'; c.beginPath(); c.arc(w - 92, y + 44, 30, 0, TAU); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 9; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); if (ok) { c.moveTo(w - 107, y + 45); c.lineTo(w - 96, y + 57); c.lineTo(w - 76, y + 32); } else { c.moveTo(w - 104, y + 32); c.lineTo(w - 80, y + 56); c.moveTo(w - 80, y + 32); c.lineTo(w - 104, y + 56); } c.stroke(); c.fillStyle = ok ? '#bfe6c8' : '#e3e8ee'; c.beginPath(); c.roundRect(70, y + 24, (w - 240) * (ok ? 1 : 0.72), 14, 7); c.roundRect(70, y + 50, (w - 240) * (ok ? 0.8 : 0.45), 14, 7); c.fill(); } }, map = picture(720, 452, draw(0)), sm = lit(map), pl = mesh(new THREE.PlaneGeometry(0.196, 0.120), sm, 0, 0.114, 0.0084), sg = glow(0x9fdcff, 0.36, 0); body.position.y = rim.position.y = 0.114; sg.position.set(0, 0.114, -0.03); sg.renderOrder = 1; scr.add(on(ft), on(body), on(rim), pl, sg);
+  const cam = mesh(new THREE.SphereGeometry(0.0030, 14, 10), gold, 0, 0.1790, 0.0085); scr.add(cam);
 
-  // six coins in two rows on the bench front
-  const pos = [[-0.27, 0.05], [0, 0.05], [0.27, 0.05], [-0.27, 0.25], [0, 0.25], [0.27, 0.25]];
-  const coins = CL.map((c, i) => {
-    const [x, z] = pos[i];
-    const s = grp(g, x, Y0, z);
-    add(s, new THREE.CylinderGeometry(0.05, 0.058, 0.018, 28), std(0xf6efe0), 0, 0.009, 0, true);
-    const tilt = grp(s, 0, 0.1, 0); tilt.rotation.x = -0.45;
-    add(s, new THREE.CylinderGeometry(0.008, 0.008, 0.09, 8), brass(), 0, 0.055, -0.01);
-    const spin = grp(tilt, 0, 0, 0), face = grp(spin, 0, 0, 0);
-    const rimMesh = add(face, new THREE.CylinderGeometry(0.078, 0.078, 0.018, 40), brass(), 0, 0, 0, true); rimMesh.rotation.x = Math.PI / 2;
-    const front = add(face, new THREE.CircleGeometry(0.07, 40), new THREE.MeshBasicMaterial({ map: coinTex(c.t, '#47485a', '#1f2030', '#ffffff'), toneMapped: false }), 0, 0, 0.0095);
-    const back = add(face, new THREE.CircleGeometry(0.07, 40), new THREE.MeshBasicMaterial({ map: coinTex(c.ok ? c.t : c.fix, '#9bbf3a', '#4d6e12', '#ffffff'), toneMapped: false }), 0, 0, -0.0095); back.rotation.y = Math.PI;
-    hit(s, 0.095, 0, 0.11, 0);
-    const pp = pulse.add(s, 0xffc94a, 0.26, 0, 0.11, 0, { op: 0.35 });
-    seq.add(s, 0.45 + i * 0.12, 0.7, { rise: 0.1 });
-    return { s, face, spin, c, i, pp, flip: -1, done: false, d: 0.45 + i * 0.12 };
+  // ---------------- three devices on the bench: each wakes when a fault is put right
+  const DV = [[0.214, -0.118, 0x4a90e2], [-0.214, -0.118, 0xf0702a], [0.118, -0.176, 0x35a457]], dev = DV.slice(0, 2).map(([x, z, c], i) => { const o = plinth(c, 0.056, 0.020, { glowSize: 0.27 }), h = new THREE.Group(); o.position.set(x, TOP, z); S.part(o, 0.5 + i * 0.12, { rise: 0.05 }); h.position.y = o.userData.top; o.add(h); const ln = lane(new THREE.CatmullRomCurve3([V(x * 0.74, TOP + 0.0010, z + 0.022), V(x * 0.50, TOP + 0.0010, z + 0.030), V(x * 0.22, TOP + 0.0010, z + 0.010)]), c); g.add(ln); return { o, h, ln, k: 0, on: false, hop: 0 }; }); props('ac').then((M) => { dev[0].h.add(prop(M, 'laptop', {}, { k: 0.92 })); dev[1].h.add(prop(M, 'phone', {}, { k: 0.92 })); });
+  const gearG = (n, R) => { const s = new THREE.Shape(), k = n * 4; for (let i = 0; i <= k; i++) { const a = (i + 0.5) / k * TAU, r = i % 4 < 2 ? R : R * 0.80; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } const h = new THREE.Path(); h.absarc(0, 0, R * 0.36, 0, TAU, true); s.holes.push(h); return new THREE.ExtrudeGeometry(s, { depth: 0.007, bevelEnabled: true, bevelSize: 0.0010, bevelThickness: 0.0010, bevelSegments: 2, curveSegments: 20 }); }, gears = [[0.128, 0.124, 12, 0.030, gold, 1], [0.1655, 0.153, 8, 0.0205, enamel(0xf0702a, { roughness: 0.2 }), -1.5], [-0.130, 0.126, 12, 0.030, enamel(0x35a457, { roughness: 0.2 }), -1]].map(([x, y, n, R, m, w]) => { const q = new THREE.Mesh(gearG(n, R), m), ax = mesh(new THREE.CylinderGeometry(R * 0.36, R * 0.36, 0.016, 26).rotateX(Math.PI / 2), oak, 0, 0, 0.003); q.position.set(x, y, -0.012); q.add(ax); scr.add(on(q)); return { q, w }; }), bar = box(0.330, 0.0060, 0.0060, 0.002, gold); bar.position.set(0.012, 0.124, -0.016); scr.add(on(bar)); let turn = 0, sp = 0.25;
+
+  // ---------------- six flip signs
+  const coins = CL.map((c, i) => { const x = TX[i % 3], z = TZ[Math.floor(i / 3)], o = new THREE.Group(); o.position.set(x, TOP, z); S.part(o, 0.7 + i * 0.09, { rise: 0.05 }); const ft2 = box(CW + 0.006, 0.0070, 0.030, 0.0030, oak), fr = box(CW + 0.0085, 0.0028, 0.0325, 0.001, gold); ft2.position.y = 0.0045; fr.position.y = 0.0016; o.add(on(ft2), on(fr)); [-1, 1].forEach((s) => { const p = lathe([[0, 0], [0.0034, 0], [0.0026, 0.003], [0.0022, AY - 0.010], [0.0036, AY - 0.004], [0.0036, AY + 0.004], [0, AY + 0.0056]], gold, 20); p.position.set(s * (CW / 2 + 0.0042), 0.004, 0); o.add(on(p)); }); const f = new THREE.Group(), bd = box(CW, CH, 0.0066, 0.0030, c.ok ? ivory : ivory), rm = box(CW + 0.0022, CH + 0.0022, 0.0034, 0.0016, gold), M = (q) => paper(q), a = mesh(new THREE.PlaneGeometry(CW - 0.004, CH - 0.004), M(face(c.t, false)), 0, 0, 0.0035); f.position.y = AY; f.rotation.x = LEAN; a.receiveShadow = true; f.add(on(bd), on(rm), a); if (!c.ok) { const b = mesh(new THREE.PlaneGeometry(CW - 0.004, CH - 0.004), M(face(c.fix, true)), 0, 0, -0.0035); b.rotation.x = Math.PI; f.add(b); } o.add(f); const gl = glow(c.ok ? 0xffd27a : 0x5fe08a, 0.30, 0); gl.position.set(0, AY, 0.01); gl.renderOrder = 1; o.add(gl); const s = { c, i, o, f, gl, x, z, sp: spring(26, 4.2, LEAN), done: false, nod: 0, k: 0 }; ctx.tap(zone(CW + 0.010, 0.080, 0.078, V(x, TOP + AY, z)), () => touch(s)); return s; });
+  let found = 0, over = false; function touch(s) { if (S.now < 2 || s.done) return; if (s.c.ok) { s.nod = 1; s.k = 1; ctx.ui.toast(s.c.msg); ctx.sfx.pop?.(); return; } s.done = true; s.sp.to = LEAN + Math.PI; found++; ctx.sfx.good?.(); ctx.sfx.whoosh?.(); S.burst(V(s.x, TOP + AY + 0.03, s.z), 0x6fe08c, 26, 0.38, 0.026); const n = found; T.at(0.5, () => { map.userData.redraw?.(draw(n)); if (dev[n - 1]) { dev[n - 1].on = true; dev[n - 1].hop = 1; } sp = 0.25 + n * 0.45; }); ctx.ui.card({ tag: 'اكشف الخطأ: مرحلة التنفيذ', title: s.c.title, body: s.c.body, color: 0x8aa51f }); if (found >= 3) { ctx.ui.hud('كشفت الأخطاء الثلاثة'); if (!over) { over = true; T.at(1.7, () => { S.burst(V(0, TOP + 0.16, -0.12), 0xffd27a, 54, 0.6, 0.034); ctx.ui.done(); }); } } else ctx.ui.hud(`${toAr(found)} من ٣ — تابع`); } ctx.ui.hud('ثلاث عبارات خاطئة: اكتشفها');
+
+  S.loop((t, dt, e) => {
+    T.run(t); turn += dt * (sp + 0.0); gears.forEach((q) => { q.q.rotation.z = turn * q.w; }); sm.emissiveIntensity = 0.58 + 0.05 * Math.sin(t * 2) + 0.05 * found; sg.material.opacity = (0.10 + 0.07 * found) * e;
+    coins.forEach((s) => { s.sp.step(dt); s.nod = Math.max(0, s.nod - dt * 1.3); s.k = Math.max(0, s.k - dt * 0.5); s.f.rotation.x = s.sp.x + Math.sin(s.nod * Math.PI * 4) * 0.10 * s.nod + Math.sin(t * 1.1 + s.i * 0.9) * 0.012; s.gl.material.opacity = ((s.done ? 0.20 : 0.0) + 0.4 * s.k) * e; });
+    dev.forEach((d, i) => { d.k = THREE.MathUtils.damp(d.k, d.on ? 1 : 0, 3, dt); d.hop = Math.max(0, d.hop - dt * 0.9); d.ln.userData.set(d.k * e, t); const h = Math.sin(d.hop * Math.PI); d.h.position.y = d.o.userData.top + 0.016 * h; d.h.rotation.y = (i ? 0.35 : -0.35) + Math.sin(t * 0.7 + i * 1.6) * 0.16; d.o.userData.glow.material.opacity = (0.08 + 0.18 * d.k + 0.3 * h) * e; d.o.userData.pad.material.emissiveIntensity = 0.06 + 0.40 * d.k; });
   });
-  coins.forEach((o) => touch(ctx, o.s, () => {
-    if (o.done) return;
-    if (o.c.ok) { ctx.ui.toast(o.c.msg); ctx.sfx.pop?.(); return; }
-    o.done = true; o.flip = 0; o.pp.visible = false; found++; ctx.sfx.good?.();
-    ctx.ui.card({ tag: 'اكشف الخطأ: مرحلة التنفيذ', title: o.c.title, body: o.c.body, color: 0x8aa51f });
-    if (found >= 3) { ctx.ui.hud('كشفت الأخطاء الثلاثة'); ctx.ui.done(); } else ctx.ui.hud(`${found} من ٣ — تابع`);
-  }, 0xe0b85e));
-
-  ctx.ui.hud('ثلاث عبارات خاطئة: اكتشفها');
-
-  return {
-    update(t, dt, e) {
-      seq.update(t, e); pulse.update(t, e);
-      lid.rotation.x = Math.PI / 2 - (Math.PI / 2 + 0.3) * ease((t - 0.2) / 1.3);
-      lg.material.opacity = e * 0.25 * ease((t - 1) / 1);
-      gear.rotation.x = Math.PI / 2; gear.rotation.z += dt * 0.9;
-      coins.forEach((o) => {
-        o.spin.rotation.y = (1 - ease((t - o.d) / 1.0)) * TAU;
-        if (o.flip >= 0) { o.flip += dt; o.face.rotation.y = Math.PI * ease(o.flip / 0.7); if (o.flip > 0.35 && o.flip - dt <= 0.35) ctx.fx.burst(at(ctx, o.s, 0.12), 0x9bbf3a, 14, 0.3, 0.03); }
-        o.face.position.y = Math.sin(t * 1.6 + o.i) * 0.003;
-      });
-    },
-  };
+  return { update: S.update };
 }

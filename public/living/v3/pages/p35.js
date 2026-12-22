@@ -46,7 +46,7 @@ export default function build(ctx) {
     ctx.ui.card({ tag: f.f.n, title: f.G.title, body: f.G.d, color: f.G.c }); ctx.ui.hud(hud());
     if (found.size === 3 && !done) { done = true; quoteAt = S.now + 0.9; setTimeout(() => { quote = words('التكنولوجيا ليست مجرد امتلاك أدوات وأجهزة،\nبل أفكار وُجدت لحلّ المشكلات', 0.5, { size: 44, dark: true }); quote.position.set(0.05, 0.52, 0); quote.scale.setScalar(0.0001); g.add(quote); S.burst(V(0, 0.36, 0), 0xffd27a, 46, 0.55, 0.036); ctx.sfx.chime?.(); ctx.ui.done(); }, 900); }
   }
-  ctx.ui.hud('اكتشف المعاني الثلاثة للتكنولوجيا: ' + hud());
+  ctx.ui.hud('اكتشف المعاني الثلاثة للتكنولوجيا');
   S.loop((t, dt, e) => {
     if (!W) return; since += dt; glad = Math.max(0, glad - dt * 0.5); const grow = stag(since, 0.05, 1.7, (x) => 1 - Math.pow(1 - clamp01(x), 3)) * e, crownK = stag(since, 0.9, 1.4, easeBack) * e;
     W.scale.set(Math.max(0.001, 0.55 + 0.45 * grow), Math.max(0.001, grow), Math.max(0.001, 0.55 + 0.45 * grow)); T.scale.copy(W.scale); Lf.scale.setScalar(Math.max(0.0001, crownK)); Lf.position.y = 0.2 * (1 - crownK); Lf.userData.time(t); T.userData.time(t); const all = done ? smooth((t - quoteAt) / 1.6) : 0; Lf.userData.gain(1.12 + 0.2 * glad + 0.2 * all + 0.05 * Math.sin(t * 1.3)); W.userData.gain(1.45 + 0.25 * all);

@@ -1,12 +1,11 @@
-// p379: the mobile phone taken apart. A landscape phone floats open into five layers + a camera module; touch a part and it lifts, lights and tells the idea it carries.
-import * as THREE from 'three';
-import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, glow } from '../../kit.js?v=48';
-import { halos, liveTag, motes, blob, dais, canvasTex, TAU } from '../lib/a4-kit.js?v=48';
+// p379: the printed telephone, taken apart. It lies closed at first, then opens like a drawn section on four brass pins: battery, board,
+// aerial, screen, and the camera at its side. Every layer tells one step in the story of the mobile phone; once all are known it closes again.
+import { THREE, scene, V, brass, enamel, glow, easeBack, clamp01, smooth, spring, contact, lay, sunlight, mesh, lathe, box, picture, many, setSpr, TAU } from '../lib/atelier.js?v=49';
+import { hexagon, zones, timers, lit, hoop, on, label, TOP } from '../lib/table.js?v=49';
+import { draw as ink } from '../lib/icons.js?v=49';
 
-export const meta = { free: true, center: [0.45, 0.5], typeLabel: 'فكّك الجهاز', title: 'فكّك الجوال: التعلّم المتنقل' };
+export const meta = { free: true, center: [0.42, 0.58], typeLabel: 'فكّك الجهاز', title: 'فكّك الجوال: التعلّم المتنقل' };
 
-const L = 0.3, W = 0.13, T = 0.008;
-const PX = -0.05; // the phone sits a little left, the camera module right
 const PARTS = [
   { id: 'battery', c: 0xf0a030, tag: 'الحجم والوزن', title: 'أصغر وأخفّ وأرخص', body: 'منذ ١٩٨٥ صغر حجم الهاتف النقال وقلّ وزنه وانخفضت أسعاره وأسعار المكالمات، فازدادت سرعة انتشاره.', y0: 0.034, y1: 0.14 },
   { id: 'board', c: 0x23a07a, tag: 'ثورة المعلومات', title: 'الثورة الإلكترونية', body: 'في أوائل الثمانينات بدأت «موتورولا» صناعة الهواتف المحمولة، مع ظهور تكنولوجيا المعلومات وعصر المعرفة.', y0: 0.046, y1: 0.24 },
@@ -14,137 +13,37 @@ const PARTS = [
   { id: 'screen', c: 0xe8453c, tag: 'الإنترنت', title: 'من الصوت إلى الإنترنت', body: 'تعددت الاستخدامات والتطبيقات: بدءاً من الصوت، ثم الصورة، ثم البلوتوث، وأخيراً الإنترنت.', y0: 0.07, y1: 0.44 },
   { id: 'camera', c: 0x3a86d6, tag: 'الصورة', title: 'ثم جاءت الصورة', body: 'بعد الصوت أضاف الهاتف المحمول الصورة، فصار أداة للتعلم أينما كان الطالب.', y0: 0.07, y1: 0.24 },
 ];
-
-const rr = (w, h, r) => { const s = new THREE.Shape(); const x = -w / 2, y = -h / 2; s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r); s.lineTo(x + w, y + h - r); s.quadraticCurveTo(x + w, y + h, x + w - r, y + h); s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r); s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y); return s; };
-// a flat rounded plate (landscape phone layer); optional window cut out
-function plate(w, d, t, r, color, o = {}) {
-  const s = rr(w, d, r);
-  if (o.hole) s.holes.push(rr(w - o.hole, d - o.hole, Math.max(0.004, r - o.hole / 2)));
-  const geo = new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: true, bevelSize: 0.0025, bevelThickness: 0.0025, bevelSegments: 2, curveSegments: 6 });
-  geo.rotateX(-Math.PI / 2); geo.translate(0, -t / 2, 0);
-  const m = new THREE.Mesh(geo, o.material || (o.glossy ? glossy(color) : mat(color, { roughness: o.rough ?? 0.5, metalness: o.metal ?? 0.05 })));
-  m.castShadow = true; return m;
-}
-const flat = (w, d, map, y, o = {}) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map, toneMapped: false, transparent: !!o.transparent })); m.rotation.x = -Math.PI / 2; m.position.y = y; return m; };
-
-const boltTex = () => canvasTex(128, 128, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#fff6df'; c.beginPath(); c.moveTo(74, 10); c.lineTo(30, 72); c.lineTo(58, 72); c.lineTo(48, 118); c.lineTo(98, 52); c.lineTo(68, 52); c.closePath(); c.fill(); });
-const boardTex = () => canvasTex(512, 256, (c, w, h) => {
-  c.fillStyle = '#19805f'; c.fillRect(0, 0, w, h);
-  c.strokeStyle = 'rgba(244,222,150,.75)'; c.lineWidth = 3; c.lineCap = 'round';
-  const rows = [30, 62, 94, 126, 158, 190, 222];
-  rows.forEach((y, i) => { c.beginPath(); c.moveTo(14, y); c.lineTo(70 + i * 18, y); c.lineTo(100 + i * 18, y + (i % 2 ? 16 : -16)); c.lineTo(190, y + (i % 2 ? 16 : -16)); c.stroke(); c.beginPath(); c.moveTo(498, y); c.lineTo(430 - i * 12, y); c.lineTo(400 - i * 12, y + (i % 2 ? -14 : 14)); c.lineTo(330, y + (i % 2 ? -14 : 14)); c.stroke(); c.fillStyle = '#f4de96'; c.beginPath(); c.arc(14, y, 5, 0, TAU); c.arc(498, y, 5, 0, TAU); c.fill(); });
-});
-const screenTex = () => canvasTex(512, 256, (c, w, h) => {
-  const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#f2564b'); g.addColorStop(1, '#c71f1b'); c.fillStyle = g; c.fillRect(0, 0, w, h);
-  // globe on books, echoing the printed phone
-  const cx = 150, cy = 118;
-  c.fillStyle = '#4aa3df'; c.beginPath(); c.arc(cx, cy, 70, 0, TAU); c.fill();
-  c.fillStyle = '#6cc58b'; c.beginPath(); c.ellipse(cx - 22, cy - 10, 26, 34, 0.3, 0, TAU); c.ellipse(cx + 30, cy + 20, 20, 26, -0.4, 0, TAU); c.fill();
-  c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 3; c.beginPath(); c.ellipse(cx, cy, 30, 70, 0, 0, TAU); c.moveTo(cx - 70, cy); c.lineTo(cx + 70, cy); c.stroke();
-  ['#f4efe3', '#4a90d9', '#f0a030'].forEach((k, i) => { c.fillStyle = k; c.fillRect(70 + i * 6, 196 + i * 18, 160 - i * 12, 14); });
-  // four service dots: voice, image, bluetooth, internet
-  [['#fff'], ['#fbd36b'], ['#8fd0ff'], ['#9be3b0']].forEach((k, i) => { const x = 300 + i * 52, y = 128; c.fillStyle = 'rgba(255,255,255,.2)'; c.beginPath(); c.arc(x, y, 22, 0, TAU); c.fill(); c.fillStyle = k[0]; c.beginPath(); c.arc(x, y, 9 + i * 1.5, 0, TAU); c.fill(); });
-});
+const PW = 0.270, PD = 0.142, UP = { battery: 0.092, board: 0.176, antenna: 0.258, screen: 0.338, camera: 0.150 }, IN = { battery: 0.0120, board: 0.0200, antenna: 0.0252, screen: 0.0280, camera: 0.0210 }, LX = { battery: 0.206, board: -0.206, antenna: 0.206, screen: -0.206, camera: 0.214 }, AR = ['', '١', '٢', '٣', '٤', '٥'], hx = (c) => '#' + new THREE.Color(c).getHexString();
 
 export default function build(ctx) {
-  const g = new THREE.Group(); g.position.copy(P(meta.center[0], meta.center[1])); ctx.stage.add(g); g.scale.setScalar(1.2);
-  const hal = halos(), mo = motes(g, 6, { r: 0.3, h: 0.5, color: 0xcfe6ff });
-  g.add(blob(0.3, 0.3));
-  const base = dais(0.23, { top: 0xcfe9e6 }); base.position.y = 0; g.add(base);
-  const turn = new THREE.Group(); g.add(turn); turn.position.y = 0.0;
+  const S = scene(ctx, meta), g = S.g, T = timers(S), gold = brass(), steel = enamel(0xcfd5dc, { roughness: 0.16 }), black = enamel(0x1d2029, { roughness: 0.22 });
+  lay(S, sunlight(1.05, 0.95, { turn: 0.4, tile: 0.9, k: 0.8 }), { delay: 0.2 }); lay(S, contact(0.86, 0.76, 0.62), { delay: 0.1 }); S.part(hexagon(0.318, 0x3f86d6, 0x2fb0b0, { sz: 0.90, z: 0.014 }), 0, { dur: 0.8, rise: 0.04 });
 
-  // ---- back shell (the floor of the stack)
-  const shell = new THREE.Group(); turn.add(shell);
-  shell.add(plate(L, W, 0.012, 0.03, 0x35b4b4, { glossy: true }));
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.003, 8, 24), goldMat()); rim.rotation.x = Math.PI / 2; rim.position.set(0.09, 0.008, 0); shell.add(rim);
-  shell.position.set(PX, 0.036, 0);
+  // ---------------- the case, the four pins, and what lies between
+  const at = new THREE.Group(); at.position.set(0, TOP, 0.030); g.add(at); const ph = new THREE.Group(); at.add(ph); const shell = new THREE.Group(), cs = box(PW + 0.014, 0.0150, PD + 0.014, 0.0072, enamel(0xe8453c, { roughness: 0.16 })), cr = box(PW + 0.0165, 0.0050, PD + 0.0165, 0.0024, gold), ci = box(PW, 0.0020, PD, 0.0009, enamel(0x2a2e3a, { roughness: 0.5 })); cs.position.y = 0.0075; cr.position.y = 0.0118; ci.position.y = 0.0150; shell.add(on(cs), on(cr), on(ci)); ph.add(shell);
+  const pins = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => { const p = mesh(new THREE.CylinderGeometry(0.0021, 0.0021, 1, 14).translate(0, 0.5, 0), gold, a * (PW / 2 - 0.010), 0.014, b * (PD / 2 - 0.010)), k = mesh(new THREE.SphereGeometry(0.0046, 20, 14), gold, p.position.x, 0, p.position.z); ph.add(on(p), on(k)); return { p, k }; });
+  const part = {}; const reg = (id, ...m) => { const o = new THREE.Group(); o.add(...m); ph.add(o); part[id] = o; return o; };
 
-  // ---- parts
-  const part = {}, own = [];
-  const mk = (id) => { const o = new THREE.Group(); turn.add(o); part[id] = o; return o; };
-  // battery
-  { const o = mk('battery'); o.add(plate(L, W, T, 0.026, 0x3b4452));
-    const b = plate(0.2, 0.09, 0.014, 0.02, 0xf0a030, { glossy: true }); b.position.y = 0.01; o.add(b);
-    const cap = plate(0.016, 0.034, 0.01, 0.006, 0xd9d3c4); cap.position.set(0.11, 0.008, 0); o.add(cap);
-    const bt = flat(0.075, 0.075, boltTex(), 0.0185, { transparent: true }); o.add(bt); }
-  // board
-  { const o = mk('board'); o.add(plate(L, W, T, 0.026, 0x14604a));
-    o.add(flat(L - 0.018, W - 0.018, boardTex(), 0.0066));
-    [[-0.07, -0.01, 0.07, 0.05], [0.05, 0.02, 0.05, 0.05], [0.07, -0.04, 0.035, 0.03]].forEach(([x, z, a, b], i) => {
-      const c = new THREE.Mesh(new THREE.BoxGeometry(a, 0.012, b), mat(i ? 0x22252b : 0x1b1f26, { metalness: 0.4, roughness: 0.35 })); c.position.set(x, 0.012, z); o.add(c);
-      const pin = new THREE.Mesh(new THREE.BoxGeometry(a * 1.12, 0.003, b * 1.12), goldMat()); pin.position.set(x, 0.0075, z); o.add(pin); }); }
-  // antenna frame + waves
-  const waves = [];
-  { const o = mk('antenna'); o.add(plate(L, W, 0.01, 0.028, 0xd4ad55, { hole: 0.034, material: goldMat() }));
-    const bar = plate(0.1, 0.012, 0.01, 0.005, 0xd4ad55, { material: goldMat() }); bar.position.set(-0.1, 0, 0); o.add(bar);
-    [0.035, 0.06, 0.085].forEach((r, i) => { const a = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0032, 8, 28, Math.PI), new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.9, toneMapped: false })); a.rotation.set(0, 0, 0); a.position.set(0.0, 0.01, 0); a.rotation.x = -Math.PI / 2; a.rotation.z = -Math.PI / 2; a.position.x = -0.1; o.add(a); waves.push(a); }); }
-  // screen
-  { const o = mk('screen'); o.add(plate(L, W, 0.01, 0.03, 0x1b2026, { glossy: true }));
-    o.add(flat(L - 0.03, W - 0.03, screenTex(), 0.0092));
-    const glass = plate(L - 0.01, W - 0.01, 0.002, 0.028, 0xffffff, { material: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.05, transparent: true, opacity: 0.12, depthWrite: false }) }); glass.castShadow = false; glass.position.y = 0.0105; o.add(glass); }
-  // camera module
-  { const o = mk('camera');
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.04, 0.034, 28), mat(0x23282f, { metalness: 0.5, roughness: 0.35 })); body.castShadow = true; o.add(body);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.004, 10, 36), goldMat()); ring.rotation.x = Math.PI / 2; ring.position.y = 0.018; o.add(ring);
-    const lens = new THREE.Mesh(new THREE.SphereGeometry(0.024, 24, 12, 0, TAU, 0, Math.PI / 2), glossy(0x1d4f9c, { emissive: 0x1d4f9c, emissiveIntensity: 0.4 })); lens.position.y = 0.017; lens.scale.y = 0.55; o.add(lens);
-    const sp = new THREE.Mesh(new THREE.SphereGeometry(0.005, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false })); sp.position.set(-0.01, 0.03, -0.008); o.add(sp); }
+  const bt = box(PW * 0.62, 0.0100, PD * 0.80, 0.0040, enamel(0xf2a62c, { roughness: 0.24 })), bc = [-1, 1].map((s) => { const c = box(0.0120, 0.0106, PD * 0.80 + 0.001, 0.0040, black); c.position.x = s * (PW * 0.31 - 0.004); return on(c); }), bf = mesh(new THREE.PlaneGeometry(PW * 0.50, PD * 0.66).rotateX(-Math.PI / 2), lit(picture(700, 480, (c, w, h) => { c.fillStyle = '#f6b13c'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(90,50,0,.35)'; c.lineWidth = 8; c.beginPath(); c.roundRect(20, 20, w - 40, h - 40, 34); c.stroke(); for (let i = 0; i < 4; i++) { c.fillStyle = i < 4 ? '#3f8f3c' : '#0003'; c.beginPath(); c.roundRect(66 + i * 84, h / 2 - 78, 62, 156, 14); c.fill(); } c.fillStyle = '#fff'; c.beginPath(); c.moveTo(566, 96); c.lineTo(478, 262); c.lineTo(540, 262); c.lineTo(512, 384); c.lineTo(624, 208); c.lineTo(556, 208); c.closePath(); c.fill(); }), 0.62), 0, 0.0054, 0), bj = box(0.0140, 0.0040, 0.0240, 0.0014, gold); bj.position.set(PW * 0.355, -0.001, 0); reg('battery', on(bt), ...bc, bf, on(bj));
+  const trace = picture(1200, 640, (c, w, h) => { const q = c.createLinearGradient(0, 0, w, h); q.addColorStop(0, '#1f9a70'); q.addColorStop(1, '#0d5f48'); c.fillStyle = q; c.fillRect(0, 0, w, h); c.strokeStyle = '#e9c566'; c.lineWidth = 6; c.lineJoin = 'round'; let s = 9; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 30; i++) { let x = r() * w, y = r() * h; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 3; k++) { const d = 40 + r() * 170; if (k % 2) y += (r() > 0.5 ? 1 : -1) * d * 0.6; else x += (r() > 0.5 ? 1 : -1) * d; c.lineTo(x, y); } c.stroke(); c.fillStyle = '#f5dc92'; c.beginPath(); c.arc(x, y, 11, 0, TAU); c.fill(); } }), bd = box(PW * 0.95, 0.0040, PD * 0.93, 0.0016, enamel(0x0f6a4e, { roughness: 0.4 })), bp = mesh(new THREE.PlaneGeometry(PW * 0.94, PD * 0.92).rotateX(-Math.PI / 2), lit(trace, 0.5), 0, 0.0022, 0), chips = [[-0.062, -0.014, 0.050, 0.044, 0], [0.020, 0.022, 0.034, 0.034, 1], [0.070, -0.024, 0.040, 0.026, 0], [0.086, 0.026, 0.022, 0.022, 2], [-0.004, -0.034, 0.028, 0.018, 2]].flatMap(([x, z, a, b, k]) => { const c = box(a, 0.0074, b, 0.0016, k === 1 ? gold : k === 2 ? steel : black), d = box(a * 0.62, 0.0014, b * 0.60, 0.0006, k ? black : enamel(0x3b4152, { roughness: 0.3 })); c.position.set(x, 0.0056, z); d.position.set(x, 0.0096, z); return [on(c), on(d)]; }), caps = many(new THREE.CylinderGeometry(0.0034, 0.0034, 0.0070, 18), steel, 8); for (let i = 0; i < 8; i++) caps.userData.put(i, -0.108 + (i % 2) * 0.009, 0.0054, -0.040 + i * 0.0115); reg('board', on(bd), bp, ...chips, caps);
+  const coil = new THREE.Group(), cf = box(PW * 0.95, 0.0022, PD * 0.93, 0.0010, new THREE.MeshPhysicalMaterial({ color: 0xf6e8c8, roughness: 0.35, transparent: true, opacity: 0.62, clearcoat: 0.6 })); coil.add(cf); [0.0540, 0.0470, 0.0400, 0.0330, 0.0260].forEach((r) => { const q = hoop(r, 0.0030, 0.0030, gold); q.position.y = 0.0022; coil.add(q); }); [[-0.098, 0], [0.098, 0]].forEach(([x]) => { const b = box(0.0220, 0.0036, PD * 0.76, 0.0014, gold); b.position.set(x, 0.0018, 0); coil.add(on(b)); }); const waves = [0, 1, 2].map((i) => { const m = new THREE.MeshBasicMaterial({ color: 0xffdf90, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }), q = mesh(new THREE.RingGeometry(0.0560, 0.0600, 60).rotateX(-Math.PI / 2), m, 0, 0.0040, 0); q.renderOrder = 6; coil.add(q); return { q, m, i }; }); reg('antenna', coil);
+  const tiles = [['book', '#ffb43a'], ['play', '#ff5a4a'], ['chat', '#35c07a'], ['wifi', '#3a9cf0'], ['people', '#a06be0'], ['pencil', '#20b8b8']], ui = picture(1280, 672, (c, w, h) => { const q = c.createLinearGradient(0, 0, w, h); q.addColorStop(0, '#ff7a5c'); q.addColorStop(0.55, '#d8324a'); q.addColorStop(1, '#6a1f5e'); c.fillStyle = q; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(255,255,255,.10)'; c.beginPath(); c.arc(w * 0.24, h * 0.52, 250, 0, TAU); c.fill(); const s = (k, x, y, z, f) => { const o = document.createElement('canvas'); o.width = o.height = 256; ink(o.getContext('2d'), k, f); c.drawImage(o, x - z / 2, y - z / 2, z, z); }; c.fillStyle = '#4fb8ea'; c.beginPath(); c.arc(w * 0.24, h * 0.42, 150, 0, TAU); c.fill(); c.fillStyle = '#7ed08a'; [[-60, -50, 72, 46], [40, 10, 62, 78], [-46, 72, 50, 30]].forEach(([x, y, a, b]) => { c.beginPath(); c.ellipse(w * 0.24 + x, h * 0.42 + y, a, b, 0.4, 0, TAU); c.fill(); }); ['#ffd36b', '#35c07a', '#f7f2e6'].forEach((f, i) => { c.fillStyle = f; c.beginPath(); c.roundRect(w * 0.24 - 170 + i * 14, h * 0.67 + i * 46, 340 - i * 28, 40, 12); c.fill(); }); tiles.forEach(([k, f], i) => { const x = w * (0.545 + (i % 3) * 0.160), y = h * (0.30 + Math.floor(i / 3) * 0.41); c.fillStyle = f; c.beginPath(); c.roundRect(x - 82, y - 82, 164, 164, 42); c.fill(); s(k, x, y, 132, '#fff'); }); }), gm = lit(ui, 0.76), gb = box(PW * 0.99, 0.0050, PD * 0.98, 0.0022, black), gp = mesh(new THREE.PlaneGeometry(PW * 0.94, PD * 0.90).rotateX(-Math.PI / 2), gm, 0, 0.0027, 0), gg = mesh(new THREE.PlaneGeometry(PW * 0.985, PD * 0.97).rotateX(-Math.PI / 2), new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.07, roughness: 0.02, clearcoat: 1, envMapIntensity: 1.6, depthWrite: false }), 0, 0.0036, 0); reg('screen', on(gb), gp, gg);
+  const cam = new THREE.Group(), cb = box(0.0440, 0.0110, 0.0440, 0.0046, black), c1 = lathe([[0, 0], [0.0180, 0], [0.0180, 0.0110], [0.0165, 0.0126], [0.0128, 0.0126], [0.0120, 0.0100], [0, 0.0100]], gold, 48), c2 = lathe([[0, 0.0098], [0.0116, 0.0104], [0.0098, 0.0116], [0.0056, 0.0126], [0, 0.0130]], new THREE.MeshPhysicalMaterial({ color: 0x23407e, roughness: 0.02, clearcoat: 1, metalness: 0.3, envMapIntensity: 1.8 }), 44), c3 = mesh(new THREE.SphereGeometry(0.0022, 14, 10), new THREE.MeshBasicMaterial({ color: 0xffffff }), -0.0038, 0.0126, -0.0034), fl = glow(0xffffff, 0.2, 0); c1.position.y = 0.0050; c2.position.y = 0.0050; c3.position.y += 0.0044; fl.position.y = 0.03; cam.add(on(cb), on(c1), c2, c3, fl); reg('camera', cam);
 
-  // vertical guide lines (exploded-view hallmark)
-  const guides = [[-0.15 + PX, -0.06], [0.15 + PX, -0.06], [-0.15 + PX, 0.06], [0.15 + PX, 0.06]].map(([x, z]) => {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.0016, 0.0016, 1, 5), new THREE.MeshBasicMaterial({ color: 0xd4ad55, transparent: true, opacity: 0.55 })); m.position.set(x, 0, z); turn.add(m); return m; });
-  const camGuide = new THREE.Mesh(new THREE.CylinderGeometry(0.0016, 0.0016, 1, 5), new THREE.MeshBasicMaterial({ color: 0xd4ad55, transparent: true, opacity: 0.55 })); turn.add(camGuide);
-
-  // ---- state
-  const hs = {}; PARTS.forEach((p) => { hs[p.id] = hal.add(part[p.id], p.c, 0.3, [0, 0.0, 0], 3.5); });
-  const found = new Set(); let focus = -1, ex = 0, exT = 1, lift = new Float32Array(PARTS.length), now = 0, finished = false;
-  const tag = liveTag(0.25, 0xd4ad55, { size: 58 }); tag.set('فكّك الجوال'); g.add(tag.sp); tag.apply(0); tag.sp.position.set(0, 0.56, 0);
-  let tagK = 0, tagT = 0, tagC = 0xd4ad55;
+  // ---------------- names, lights and touch
+  const L = PARTS.map((p, i) => { const o = part[p.id], w = p.id === 'camera' ? 0.070 : PW, d = p.id === 'camera' ? 0.070 : PD, gw = glow(p.c, p.id === 'camera' ? 0.17 : 0.34, 0), t = label(0.150, 0.046), z = mesh(new THREE.BoxGeometry(w, 0.040, d), new THREE.MeshBasicMaterial({ visible: false })); gw.position.y = 0.012; o.add(gw, z); t.userData.say(p.tag, hx(p.c)); g.add(t); const r = { p, i, o, gw, t, on: false, k: 0, up: spring(80, 9), sel: 0 }; ctx.tap(z, () => press(r)); return r; }), found = new Set();
+  let ex = 0, exT = 0, cur = null, fin = false; T.at(1.9, () => { exT = 1; ctx.sfx.whoosh?.(); });
+  function press(r) {
+    if (S.now < 3.0) return; if (fin) exT = 1; cur = r; ctx.sfx.pop?.(); r.up.v = 0.9; S.burst(V(r.o.position.x, TOP + r.o.position.y + 0.03, 0.05), r.p.c, 18, 0.30, 0.026); ctx.ui.card({ tag: `جزء ${AR[found.size + (found.has(r.p.id) ? 0 : 1)]} من ٥`, title: r.p.title, body: r.p.body, color: r.p.c }); found.add(r.p.id); r.on = true; if (r.p.id === 'camera') r.fl = 1; ctx.ui.hud(found.size < 5 ? `اكتشفت ${AR[found.size]} من ٥ أجزاء` : 'جوال كامل: فكرة في كل طبقة');
+    if (found.size === 5 && !fin) { fin = true; T.at(1.4, () => { exT = 0; cur = null; ctx.sfx.whoosh?.(); T.at(0.9, () => { ctx.sfx.good?.(); S.burst(V(0, 0.12, 0.03), 0xffd27a, 54, 0.6, 0.038); ctx.ui.done(); }); }); }
+  }
+  const cz = mesh(new THREE.BoxGeometry(PW + 0.02, 0.030, PD + 0.03), new THREE.MeshBasicMaterial({ visible: false }), 0, 0.010, 0); ph.add(cz); ctx.tap(cz, () => { if (S.now < 3.0) return; ctx.sfx.pop?.(); if (fin) exT = 1; ctx.ui.card({ tag: 'سباق المليار', title: '١٢٨ عاماً مقابل عشرين', body: 'الهواتف الثابتة احتاجت ١٢٨ عاماً لتصل إلى مليار مستخدم، والمحمول حقق ذلك في زمن لا يكاد يتجاوز عشرين عاماً.', color: 0x35b4b4 }); });
   ctx.ui.hud('المس جزءاً من الجوال');
 
-  PARTS.forEach((p, i) => {
-    ctx.tap(part[p.id], () => {
-      if (now < 4.8) return;
-      if (finished) { exT = 1; }
-      focus = i; ctx.sfx.pop?.();
-      const wp = part[p.id].getWorldPosition(new THREE.Vector3()); ctx.fx.burst(wp, p.c, 12, 0.25, 0.026);
-      tag.set(p.tag, p.c); tagT = 1;
-      ctx.ui.card({ tag: `جزء ${['', '١', '٢', '٣', '٤', '٥'][found.size + (found.has(p.id) ? 0 : 1)]} من ٥`, title: p.title, body: p.body, color: p.c });
-      found.add(p.id);
-      ctx.ui.hud(found.size < 5 ? `اكتشفت ${['', '١', '٢', '٣', '٤'][found.size]} من ٥ أجزاء` : 'جوال كامل: فكرة في كل طبقة');
-      if (found.size === 5 && !finished) {
-        finished = true;
-        setTimeout(() => { exT = 0; focus = -1; ctx.sfx.good?.(); ctx.fx.burst(g.position.clone().add(new THREE.Vector3(0, 0.15, 0)), 0xffd27a, 44, 0.5, 0.04); ctx.ui.done(); }, 1200);
-      }
-    });
+  S.loop((t, dt, e) => {
+    T.run(t); const h = Math.min(dt, 0.033), b = easeBack(clamp01((t - 0.4) / 0.8)) * e; at.scale.setScalar(Math.max(0.0001, b)); ex = THREE.MathUtils.damp(ex, exT, 3.0, dt); ph.rotation.y = 0.05 * Math.sin(t * 0.6) * ex; ph.position.y = 0.004 * Math.sin(t * 1.3) * (1 - ex);
+    let top = 0; L.forEach((r) => { const id = r.p.id; r.up.to = cur === r ? 0.014 : 0; r.up.step(h); r.k = THREE.MathUtils.damp(r.k, r.on ? 1 : 0, 3.4, dt); r.sel = THREE.MathUtils.damp(r.sel, cur === r ? 1 : 0, 5, dt); const v = smooth(clamp01(ex * 1.22 - r.i * 0.05)), y = IN[id] + (UP[id] - IN[id]) * v + r.up.x * v + 0.0025 * Math.sin(t * 1.4 + r.i * 1.3) * v; r.o.position.y = y; if (id === 'camera') { r.o.position.x = 0.098 + 0.116 * v; r.o.position.z = -0.040 + 0.036 * v; r.o.rotation.x = 0.42 * v; r.o.rotation.y = 0.35 * Math.sin(t * 0.9) * v; r.fl = Math.max(0, (r.fl || 0) - dt * 1.4); fl.material.opacity = 0.95 * r.fl; fl.scale.setScalar(0.2 + 0.3 * (1 - r.fl)); } else { r.o.position.x = 0; r.o.rotation.z = 0.05 * Math.sin(t * 3) * r.sel; top = Math.max(top, y); } r.gw.material.opacity = ((r.on ? 0.03 : 0.10 + 0.08 * Math.sin(t * 2.4 - r.i * 1.1)) + 0.16 * r.sel) * v * e; setSpr(r.t, 0.150, easeBack(clamp01(r.k * 1.1)) * smooth(v) * e); r.t.position.set(LX[id], TOP + y + (id === 'camera' ? -0.044 : 0.004), 0.030 + (id === 'camera' ? 0.030 : 0.040)); });
+    part.camera.visible = ex > 0.02; pins.forEach(({ p, k }) => { p.scale.y = Math.max(0.0001, top + 0.010 - 0.014); p.visible = k.visible = ex > 0.03; k.position.y = top + 0.012; }); gm.emissiveIntensity = 0.76 + 0.05 * Math.sin(t * 2) + 0.12 * L[3].sel; waves.forEach(({ q, m, i }) => { const u = (t * (0.5 + 0.4 * L[2].sel) + i / 3) % 1; q.scale.setScalar(1 + 0.9 * u); m.opacity = (0.30 + 0.5 * L[2].sel) * (1 - u) * ex * e; });
   });
-  ctx.tap(shell, () => { if (now < 4.8) return; ctx.sfx.pop?.(); ctx.ui.card({ tag: 'سباق المليار', title: '١٢٨ عاماً مقابل عشرين', body: 'الهواتف الثابتة احتاجت ١٢٨ عاماً لتصل إلى مليار مستخدم، والمحمول حقق ذلك في زمن لا يكاد يتجاوز عشرين عاماً.', color: 0x35b4b4 }); });
-
-  const CAMX = 0.2;
-  return {
-    update(t, dt, e) {
-      now = t; hal.update(t, e); mo.update(t, dt, e);
-      if (t > 3.2) ex = THREE.MathUtils.damp(ex, exT, 2.6, dt); else ex = 0;
-      const k0 = stag(t, 0.2, 0.7, easeBack) * e;
-      shell.scale.setScalar(Math.max(k0, 0.0001));
-      let top = 0.05;
-      PARTS.forEach((p, i) => {
-        const o = part[p.id], k = stag(t, 0.5 + i * 0.35, 0.7, easeBack) * e;
-        o.visible = k > 0.002; o.scale.setScalar(Math.max(k, 0.0001));
-        lift[i] = THREE.MathUtils.damp(lift[i], focus === i ? 0.055 : 0, 6, dt);
-        const y = THREE.MathUtils.lerp(p.y0 - 0.0, p.y1, ex) + lift[i] + Math.sin(t * 1.3 + i) * 0.004 * ex + (1 - stag(t, 0.5 + i * 0.35, 0.7)) * 0.1;
-        if (p.id === 'camera') { o.position.set(PX + 0.19 + CAMX * ex * 0.4, y, 0.0); o.rotation.y = t * 0.5 * (focus === i ? 3 : 1); }
-        else { o.position.set(PX, y, 0); o.rotation.y = focus === i ? Math.sin(t * 1.5) * 0.12 : 0; }
-        o.position.y = Math.max(o.position.y, 0.0001);
-        if (y > top) top = y;
-        const h = hs[p.id]; h.on = (focus === i ? 1.1 : 0.55) * (found.has(p.id) ? 1.0 : 1.0); h.size = focus === i ? 0.42 : 0.3;
-      });
-      waves.forEach((w, i) => { w.material.opacity = 0.35 + 0.55 * Math.max(0, Math.sin(t * 3 - i * 0.9)); w.scale.setScalar(1 + 0.06 * Math.sin(t * 3 - i * 0.9)); });
-      const gh = 0.04 + 0.42 * ex;
-      guides.forEach((m) => { m.scale.y = Math.max(0.001, gh); m.position.y = 0.036 + gh / 2; m.visible = ex > 0.05; m.material.opacity = 0.5 * ex * e; });
-      camGuide.visible = ex > 0.05; camGuide.position.set(PX + 0.19 + CAMX * ex * 0.4, 0.036 + (part.camera.position.y - 0.036) / 2, 0); camGuide.scale.y = Math.max(0.001, part.camera.position.y - 0.036); camGuide.material.opacity = 0.5 * ex * e;
-      turn.rotation.set(0, 0, 0); turn.rotateY(-0.45 + (focus >= 0 ? 0 : Math.sin(t * 0.3) * 0.12));
-      tagK = THREE.MathUtils.damp(tagK, tagT, 6, dt);
-      tag.sp.position.y = 0.52 + 0.12 * ex; tag.apply(easeBack(tagK) * e);
-    },
-  };
+  return { update: S.update };
 }

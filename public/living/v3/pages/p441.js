@@ -1,11 +1,11 @@
-// p441 — brainstorming: a glass bulb above a hex stage; six idea-gems orbit it, each rule is a gem that you send into the filament.
-import * as THREE from 'three';
-import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow } from '../../kit.js?v=48';
-import { inked } from '../../pencil.js?v=48';
-import { lightPool } from '../../v2/common.js?v=48';
-import { Seq, Hints, Tag, TAU, V, wpos, softShadow } from '../lib/a9-kit.js?v=48';
+// p441: the printed team at one long table under a big bulb. Five rules of a brainstorm stand in front as coins; each one flies up
+// into the glass, the student who sent it cheers, and the bulb burns a little brighter.
+import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, TAU } from '../lib/atelier.js?v=49';
+import { people, student, pose } from '../lib/people.js?v=49';
+import { disc, zones, timers, stations, glass, rimGlass, on, TOP } from '../lib/table.js?v=49';
+import { medallion } from '../lib/icons.js?v=49';
 
-export const meta = { free: true, center: [0.5, 0.247], typeLabel: 'مصباح الأفكار', title: 'أضئ المصباح بالأفكار' };
+export const meta = { free: true, center: [0.38, 0.34], typeLabel: 'مصباح الأفكار', title: 'أضئ المصباح بالأفكار' };
 
 const RULES = [
   { t: 'تشجيع الأفكار المغالية', tag: 'أفكار مغالية', b: 'الأفكار كالفرس الجموح: ترويضها وتهذيبها أيسر من إنتاج فكرة جديدة صالحة.', c: 0xe0562f },
@@ -14,96 +14,31 @@ const RULES = [
   { t: 'تأجيل التقويم', tag: 'أجّل التقويم', b: 'الانسياب المتدفق للأفكار يقلل الرغبة في التقويم ويساعد على فقد كوابح الأفكار.', c: 0x2a8fd0 },
   { t: 'البناء على أفكار الآخرين', tag: 'ابنِ على غيرك', b: 'الاستماع إلى آراء الآخرين بهدوء غاية الأدب، واستخدام أفكارهم للبناء عليها قمة التعقل.', c: 0x8a6fd0 },
 ];
-
-function gemMesh(i, color) {
-  const m = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.55, roughness: 0.25, metalness: 0.1 });
-  const g = new THREE.Group();
-  if (i === 0) { const k = new THREE.Mesh(new THREE.TorusKnotGeometry(0.03, 0.01, 64, 10, 2, 3), m); g.add(k); }
-  else if (i === 1) { const a = new THREE.Mesh(new THREE.DodecahedronGeometry(0.036), m); g.add(a); }
-  else if (i === 2) { for (let k = 0; k < 7; k++) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.014 + (k % 3) * 0.004, 14, 10), m); const a = k * 2.4; s.position.set(Math.cos(a) * 0.03 * (k ? 1 : 0), ((k % 3) - 1) * 0.022, Math.sin(a) * 0.03 * (k ? 1 : 0)); g.add(s); } }
-  else if (i === 3) { for (const x of [-0.016, 0.016]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.06, 0.014), m); b.position.x = x; g.add(b); } }
-  else { [[0, -0.02, 0.05], [-0.012, 0.0, 0.04], [0.012, 0.02, 0.03]].forEach(([x, y, w]) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w * 1.1, 0.02, 0.04), m); b.position.set(x, y, 0); g.add(b); }); }
-  return g;
-}
+const IC = ['spark', 'pencil', 'layers', 'loop', 'puzzle'], NAME = ['أفكار\nمغالية', 'عدّل\nالأولى', 'الكم قبل\nالكيف', 'أجّل\nالتقويم', 'ابنِ على\nغيرك'], X = [0.232, 0.120, 0, -0.120, -0.232], Z = [0.098, 0.146, 0.164, 0.146, 0.098], SX = [0.188, 0.094, 0, -0.094, -0.188], TZ = 0.012, BY = 0.262, BZ = -0.112;
 
 export default function build(ctx) {
-  const g = new THREE.Group(); g.position.copy(P(meta.center[0], meta.center[1])); ctx.stage.add(g); g.scale.setScalar(1.0);
-  const seq = new Seq(), hints = new Hints(g, 4.2), tag = new Tag(g, 0.22);
-  const brass = goldMat();
-  const BY = 0.33; // bulb centre height
+  const S = scene(ctx, meta), g = S.g, T = timers(S), zone = zones(g), gold = brass();
+  lay(S, sunlight(1.05, 0.95, { turn: 0.4, tile: 0.9, k: 0.8 }), { delay: 0.2 }); lay(S, contact(0.86, 0.74, 0.62), { delay: 0.1 }); S.part(disc(0x8ccbe8, { sz: 0.84, z: 0.014 }), 0, { dur: 0.8, rise: 0.04 });
 
-  const shadow = softShadow(0.3, 0.22, 0.3); g.add(shadow);
-  const pool = lightPool(0xffd978, 0.34, 0); pool.position.y = 0.004; g.add(pool);
-  // a slender brass pedestal: the bulb stands on it like a lamp on a desk
-  const ped = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [0.085, 0], [0.09, 0.008], [0.07, 0.02], [0.03, 0.04], [0.014, 0.07], [0.012, 0.13], [0.02, 0.15], [0.04, 0.165], [0.046, 0.18]].map(([x, y]) => new THREE.Vector2(x, y)), 40), brass); g.add(shadowed(ped));
+  // ---------------- the long table and five laptops
+  const tb = new THREE.Group(), tp = box(0.476, 0.0080, 0.0760, 0.0034, wood(0xe0a868, { scale: 3.2 })), ed = box(0.480, 0.0030, 0.0800, 0.0012, gold), fr = box(0.440, 0.0400, 0.0050, 0.0020, enamel(0xf6f1e4, { roughness: 0.3 })); tp.position.y = 0.0500; ed.position.y = 0.0462; fr.position.set(0, 0.0240, 0.0240); tb.add(on(tp), on(ed), on(fr)); [-1, 1].forEach((k) => [-1, 1].forEach((q) => tb.add(on(mesh(new THREE.CylinderGeometry(0.0036, 0.0046, 0.0460, 18), gold, k * 0.222, 0.0230, q * 0.026))))); const lit5 = SX.map((x, i) => { const o = new THREE.Group(), al = enamel(0xe3e7ec, { roughness: 0.2 }), b = box(0.0400, 0.0026, 0.0270, 0.0012, al), l = box(0.0400, 0.0280, 0.0024, 0.0011, al), c = mesh(new THREE.CircleGeometry(0.0046, 28), new THREE.MeshStandardMaterial({ color: RULES[i].c, emissive: RULES[i].c, emissiveIntensity: 0.3, roughness: 0.3 }), 0, 0.0150, 0.0016); b.position.set(0, 0.0013, 0); l.position.set(0, 0.0150, 0.0145); const h = new THREE.Group(); h.position.set(0, 0, 0.0145); l.position.z = 0; h.add(on(l), c); h.rotation.x = 0.22; o.add(on(b), h); o.position.set(x, 0.0540, 0.008); tb.add(o); return c.material; }); tb.position.set(0, TOP, TZ); S.part(tb, 0.45, { rise: 0.05 });
+  let kids = []; people().then((M) => { kids = SX.map((x, i) => { const q = student(M, [0, 1, 2, 3, 4][i], { chair: 0xf2f0ea }), h = new THREE.Group(); q.g.rotation.y = Math.PI; q.g.scale.setScalar(1.06); h.add(q.g); h.position.set(x, TOP, TZ - 0.062); g.add(h); return { ...q, h, i, joy: 0 }; }); });
 
-  // the bulb: a pear of glass on a brass collar
-  const bulb = new THREE.Group(); bulb.position.y = BY; g.add(bulb);
-  const pear = [[0.046, -0.15], [0.05, -0.13], [0.07, -0.09], [0.105, -0.04], [0.13, 0.03], [0.14, 0.1], [0.125, 0.17], [0.085, 0.215], [0.04, 0.24], [0.0, 0.248]].map(([x, y]) => new THREE.Vector2(x, y));
-  const glass = new THREE.Mesh(new THREE.LatheGeometry(pear, 56), new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.03, transparent: true, opacity: 0.3, clearcoat: 1, depthWrite: false })); glass.renderOrder = 4; bulb.add(glass);
-  const shell = new THREE.Mesh(new THREE.LatheGeometry(pear.map((v) => new THREE.Vector2(v.x * 1.02 + 0.002, v.y)), 56), new THREE.MeshBasicMaterial({ color: 0xcfe3f2, transparent: true, opacity: 0.2, side: THREE.BackSide, depthWrite: false })); shell.renderOrder = 3; bulb.add(shell);
-  const collar = new THREE.Group(); bulb.add(collar);
-  for (let k = 0; k < 3; k++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.0065, 8, 32), brass); r.rotation.x = Math.PI / 2; r.position.y = -0.165 - k * 0.014; collar.add(r); }
-  const filCurve = []; for (let i = 0; i <= 80; i++) { const u = i / 80, a = u * TAU * 7; filCurve.push(V(-0.045 + u * 0.09, 0.045 + Math.sin(a) * 0.012, Math.cos(a) * 0.012)); }
-  const fil = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(filCurve), 140, 0.0025, 6), new THREE.MeshBasicMaterial({ color: 0xffc766, toneMapped: false })); bulb.add(fil);
-  [-0.045, 0.045].forEach((x) => { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.0018, 0.0018, 0.2, 6), mat(0x8a8274)); w.position.set(x, -0.06, 0); w.rotation.z = x * 1.2; bulb.add(w); });
-  const core = glow(0xffd86b, 0.5, 0); core.position.y = 0.05; bulb.add(core);
-  const aura = glow(0xffb84a, 1.0, 0); aura.position.y = 0.05; bulb.add(aura);
-  // rays: one per rule, they take the rule's colour when it lights
-  const rays = RULES.map((r, i) => { const a = Math.PI * 0.2 + (i / 4) * Math.PI * 0.6; const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.0035, 0.03, 3, 6), new THREE.MeshBasicMaterial({ color: 0xd8d0c0, toneMapped: false, transparent: true, opacity: 0.0 })); m.userData.a = a; bulb.add(m); return m; });
-  seq.add(ped, 0.2, 0.8); seq.add(glass, 0.5, 0.9); seq.add(shell, 0.5, 0.9); seq.add(collar, 0.7, 0.7); seq.add(fil, 0.9, 0.6);
+  // ---------------- the bulb
+  const bulb = new THREE.Group(), pr = [[0.0001, 0.0860], [0.0260, 0.0820], [0.0500, 0.0680], [0.0650, 0.0440], [0.0690, 0.0180], [0.0640, -0.0100], [0.0500, -0.0360], [0.0360, -0.0560], [0.0290, -0.0720], [0.0280, -0.0800]], gm = rimGlass(0xf0a22e, 0), gb = new THREE.Mesh(new THREE.LatheGeometry(new THREE.SplineCurve(pr.map(([x, y]) => new THREE.Vector2(x, y))).getPoints(48), 80), gm), sc = new THREE.Group(); gb.renderOrder = 7; bulb.add(gb); sc.add(on(lathe([[0, -0.0780], [0.0290, -0.0780], [0.0300, -0.0800], [0.0290, -0.0850], [0.0270, -0.0860], [0.0290, -0.0880], [0.0290, -0.0920], [0.0268, -0.0935], [0.0286, -0.0955], [0.0284, -0.0995], [0.0262, -0.1010], [0.0276, -0.1030], [0.0270, -0.1070], [0.0180, -0.1130], [0.0100, -0.1170], [0, -0.1180]], gold, 60))); bulb.add(sc);
+  const fm = new THREE.MeshStandardMaterial({ color: 0xffc45a, emissive: 0xffa426, emissiveIntensity: 0.5, roughness: 0.3 }), pts = []; for (let i = 0; i <= 60; i++) { const u = i / 60; pts.push(V((u - 0.5) * 0.056, 0.006 + 0.006 * Math.cos(u * TAU * 5), 0.006 * Math.sin(u * TAU * 5))); } bulb.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 160, 0.0013, 8), fm)); [-1, 1].forEach((k) => bulb.add(mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(V(k * 0.028, 0.006, 0), V(k * 0.020, -0.030, 0), V(k * 0.007, -0.078, 0)), 20, 0.0011, 8), gold))); bulb.add(mesh(new THREE.CylinderGeometry(0.0050, 0.0080, 0.0320, 24), glass(0xffffff, 0.35), 0, -0.0640, 0)); const core = glow(0xffd27a, 0.22, 0), halo = glow(0xffc860, 0.62, 0); core.renderOrder = 6; halo.renderOrder = 1; halo.position.z = -0.05; bulb.add(core, halo); bulb.position.set(0, TOP + BY, BZ); g.add(bulb);
+  const ar = new THREE.Group(); ar.add(on(lathe([[0, 0], [0.0420, 0], [0.0440, 0.0030], [0.0400, 0.0080], [0.0120, 0.0120], [0.0070, 0.0200], [0.0060, 0.1400], [0.0100, 0.1430], [0, 0.1450]], gold, 60))); ar.position.set(0, TOP, BZ); S.part(ar, 0.3, { rise: 0.06 }); const rays = Array.from({ length: 10 }, (_, i) => { const a = (i - 4.5) * 0.335, c = RULES[Math.floor(i / 2)].c, m = new THREE.Mesh(new THREE.CapsuleGeometry(0.0032, 0.0220, 6, 12), new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.7, roughness: 0.3 })); m.position.set(Math.sin(a) * 0.104, TOP + BY + 0.012 + Math.cos(a) * 0.104, BZ); m.rotation.z = -a; g.add(m); return { m, a, k: 0, i }; }).map((r) => ({ ...r, of: 4 - Math.floor((9 - r.i) / 2) }));
 
-  const gems = RULES.map((r, i) => {
-    const m = gemMesh(i, r.c); const orb = new THREE.Group(); g.add(orb); orb.add(m);
-    const halo = glow(r.c, 0.14, 0.4); orb.add(halo);
-    const it = { r, i, orb, m, halo, state: 0, t0: 0, hint: null, ph: i * TAU / 5, tilt: (i % 2 ? 0.35 : -0.25) };
-    it.hint = hints.add(V(), r.c, 0.15);
-    seq.add(orb, 1.0 + i * 0.25, 0.8);
-    return it;
+  // ---------------- the five rules
+  const st = stations(S, g, RULES.map((r, i) => ({ x: X[i], z: Z[i], c: r.c, n: NAME[i], r: 0.039, tw: 0.108 })), { t0: 0.8, size: 86, sway: 0.18 }), q5 = RULES.map((r, i) => { const c = medallion(IC[i], r.c, 0.0265); g.add(c); return { r, i, c, st: 0, k: 0, slot: 0 }; }); let n = 0, fin = false, spurt = 0; const inC = (s, t) => V(Math.cos(s / 5 * TAU + t * 0.6) * 0.036, TOP + BY + 0.012 + 0.020 * Math.sin(s / 5 * TAU * 2 + t * 0.8), BZ + Math.sin(s / 5 * TAU + t * 0.6) * 0.030); ctx.ui.hud('أرسل الأفكار إلى المصباح');
+  const pick = (q) => { if (S.now < 2) return; ctx.sfx.pop?.(); ctx.ui.card({ tag: 'قاعدة العصف', title: q.r.t, body: q.r.b, color: q.r.c }); if (kids[q.i]) kids[q.i].joy = 1; if (q.st) { spurt = 1; return; } q.st = 1; q.slot = q.i; st[q.i].on = true; st[q.i].hop = 0.8; ctx.sfx.whoosh?.(); T.at(1.0, () => { n++; spurt = 1; q.lit = true; ctx.sfx.good?.(); S.burst(V(0, TOP + BY, BZ + 0.05), q.r.c, 30, 0.45, 0.028); if (n === 5 && !fin) { fin = true; T.at(0.9, () => { spurt = 1; kids.forEach((k) => { k.joy = 1; }); S.burst(V(0, TOP + BY, BZ + 0.05), 0xffd27a, 70, 0.8, 0.036); ctx.ui.done(); ctx.ui.hud('المصباح يضيء بأفكار الجميع'); }); } }); };
+  q5.forEach((q) => ctx.tap(zone(0.112, 0.100, 0.092, V(X[q.i], TOP + 0.045, Z[q.i] + 0.016)), () => pick(q))); ctx.tap(zone(0.150, 0.190, 0.080, V(0, TOP + BY - 0.010, BZ)), () => { if (S.now < 1.5) return; spurt = 1; ctx.sfx.pop?.(); S.burst(V(0, TOP + BY, BZ + 0.05), 0xffd27a, 36, 0.5, 0.030); ctx.ui.card({ tag: 'الفكرة', title: 'عصف ذهني', body: 'جلسات العصف الذهني تحتّم علينا أحياناً تسجيل أي أفكار غريبة، بل والاستفادة منها.', color: 0xf0b13a }); }); SX.forEach((x, i) => ctx.tap(zone(0.080, 0.110, 0.040, V(x, TOP + 0.075, TZ - 0.060)), () => pick(q5[i])));
+
+  let lv = 0; const Q = V(), H = V(); S.loop((t, dt, e) => {
+    T.run(t); st.tick(t, dt, e); spurt = Math.max(0, spurt - dt * 0.8); lv = THREE.MathUtils.damp(lv, 0.12 + n * 0.17, 3, dt); const v = easeBack(clamp01((t - 0.7) / 0.7)) * e, fl = Math.sin(spurt * Math.PI); bulb.visible = v > 0.01; bulb.scale.setScalar(Math.max(0.0001, v * (1 + 0.05 * fl))); bulb.position.y = TOP + BY + 0.003 * Math.sin(t * 1.3); fm.emissiveIntensity = 0.5 + 2.2 * lv + 1.5 * fl; core.material.opacity = (0.25 + 0.65 * lv + 0.3 * fl) * v; halo.material.opacity = (0.10 + 0.42 * lv + 0.25 * fl + 0.03 * Math.sin(t * 3)) * v; gm.userData.u.uK.value = 0.92 * v; gm.userData.u.uL.value = lv + fl * 0.5;
+    rays.forEach((r) => { const on1 = q5[r.of]?.lit ? 1 : 0; r.k = THREE.MathUtils.damp(r.k, on1, 5, dt); r.m.visible = r.k > 0.02; const s = r.k * (1 + 0.16 * Math.sin(t * 4 + r.i) + 0.4 * fl) * e; r.m.scale.set(Math.max(0.001, r.k * e), Math.max(0.001, s), Math.max(0.001, r.k * e)); });
+    q5.forEach((q) => { const i = q.i, u = q.c.userData, a = easeBack(clamp01((t - 1.2 - i * 0.09) / 0.5)) * e; H.set(X[i], TOP + st[i].o.userData.top + 0.0030 + 0.0026 * Math.sin(t * 1.9 + i), Z[i]); if (q.st) q.k = Math.min(1, q.k + dt / 1.0); const k = smooth(q.k); if (q.k > 0) { Q.copy(inC(q.slot, t)); q.c.position.lerpVectors(H, Q, k); q.c.position.z += 0.070 * Math.sin(q.k * Math.PI); q.c.position.y += 0.060 * Math.sin(q.k * Math.PI); } else q.c.position.copy(H); q.c.scale.setScalar(Math.max(0.0001, a * (1 - 0.46 * k))); u.spin.rotation.y = 0.30 * Math.sin(t * 1.1 + i) + k * TAU * 2; u.glow.material.opacity = (0.06 + 0.24 * k) * e; u.face.material.emissiveIntensity = 0.05 + 0.6 * k; lit5[i].emissiveIntensity = 0.3 + (q.lit ? 0.7 : 0) + 0.1 * Math.sin(t * 3 + i); });
+    kids.forEach((q) => { const a = easeBack(clamp01((t - 0.8 - q.i * 0.10) / 0.5)) * e; q.joy = Math.max(0, q.joy - dt * 0.55); const j = clamp01(q.joy * 2.2), w = Math.sin(t * 9 + q.i); q.h.scale.setScalar(Math.max(0.0001, a)); q.h.position.y = TOP + 0.010 * Math.abs(Math.sin(t * 7)) * j; q.head.rotation.y = 0.22 * Math.sin(t * 0.7 + q.i * 1.9) * (1 - j); q.head.rotation.x = -0.10 * j - 0.14 * lv + 0.05 * Math.sin(t * 1.2 + q.i); pose(q.as[0], -0.95 - 1.85 * j, -0.55 + 0.4 * j + 0.12 * Math.sin(t * 6 + q.i) * (1 - j), 0.10 * w * j, dt, 9); pose(q.as[1], -0.95 - 1.85 * j, -0.55 + 0.4 * j - 0.12 * Math.sin(t * 6 + q.i) * (1 - j), -0.10 * w * j, dt, 9); });
   });
-
-  let nIn = 0, finished = false, now = 0, spurt = -9;
-  const tmp = V();
-  const orbitPos = (q, t, out) => { const a = t * 0.5 + q.ph; out.set(Math.cos(a) * 0.3, BY + 0.06 + Math.sin(a * 1.0 + q.i) * 0.08 + q.tilt * Math.sin(a) * 0.16, Math.sin(a) * 0.3); return out; };
-  function pick(q) {
-    ctx.sfx.pop?.();
-    ctx.ui.card({ tag: 'قاعدة العصف', title: q.r.t, body: q.r.b, color: q.r.c });
-    tag.show(q.r.tag, q.orb.position.clone().add(V(0, 0.08, 0)), q.r.c);
-    if (!q.state) { q.state = 1; q.t0 = now; q.hint.on = false; }
-  }
-  ctx.tap(bulb, () => {
-    spurt = now; ctx.sfx.pop?.(); ctx.fx.burst(wpos(g, V(0, BY + 0.05, 0)), 0xffd27a, 36, 0.5, 0.03);
-    ctx.ui.card({ tag: 'الفكرة', title: 'عصف ذهني', body: 'جلسات العصف الذهني تحتّم علينا أحياناً تسجيل أي أفكار غريبة، بل والاستفادة منها.', color: 0xf0b13a });
-  });
-  gems.forEach((q) => ctx.tap(q.orb, () => pick(q)));
-  ctx.ui.hud('أرسل الأفكار إلى المصباح');
-
-  return {
-    update(t, dt, e) {
-      now = t;
-      seq.update(t, e); hints.update(t, e); tag.update(dt, e);
-      for (const q of gems) {
-        if (q.state === 0) orbitPos(q, t, q.orb.position);
-        else if (q.state === 1) {
-          const k = ease((t - q.t0) / 1.1); orbitPos(q, q.t0, tmp);
-          q.orb.position.set(tmp.x * (1 - k), tmp.y * (1 - k) + (BY + 0.05) * k + Math.sin(k * Math.PI) * 0.1, tmp.z * (1 - k));
-          q.orb.scale.setScalar(1 - 0.75 * k);
-          if (k >= 1) { q.state = 2; nIn++; ctx.sfx.good?.(); ctx.fx.burst(wpos(g, V(0, BY + 0.05, 0)), q.r.c, 22, 0.35, 0.03); rays[q.i].material.color.set(q.r.c); rays[q.i].userData.on = 1; q.orb.visible = false; q.hint.h.visible = false; tag.hide();
-            if (nIn === 5 && !finished) { finished = true; setTimeout(() => { ctx.fx.burst(wpos(g, V(0, BY + 0.05, 0)), 0xffd27a, 60, 0.6, 0.04); ctx.ui.done(); ctx.ui.hud('المصباح يضيء بأفكار الجميع'); }, 500); } }
-        }
-        q.m.rotation.y += dt * 1.4; q.m.rotation.x += dt * 0.6;
-        q.hint.h.position.copy(q.orb.position);
-        q.halo.scale.setScalar(0.14 + 0.02 * Math.sin(t * 3 + q.i));
-      }
-      const lit = nIn / 5 + Math.max(0, 1 - (t - spurt) / 1.0) * 0.3 * (spurt > 0);
-      const l = clamp01(lit) * e;
-      core.material.opacity = 0.2 + 0.8 * l; core.scale.setScalar(0.4 + 0.35 * l + 0.02 * Math.sin(t * 7));
-      aura.material.opacity = 0.6 * l; aura.scale.setScalar(0.9 + 0.5 * l);
-      fil.material.color.setRGB(1, 0.62 + 0.3 * l, 0.28 + 0.4 * l);
-      glass.material.opacity = 0.26 + 0.1 * l;
-      pool.material.opacity = 0.55 * l;
-      rays.forEach((r) => { const a = r.userData.a, on = r.userData.on ? 1 : 0; r.material.opacity = THREE.MathUtils.damp(r.material.opacity, on * 0.95, 4, dt); const rr = 0.2 + 0.015 * Math.sin(t * 3 + a * 3); r.position.set(Math.cos(a) * rr * 0.9, 0.05 + Math.sin(a) * rr, 0); r.rotation.z = a - Math.PI / 2; });
-      bulb.rotation.y = Math.sin(t * 0.5) * 0.2;
-    },
-  };
+  return { update: S.update };
 }

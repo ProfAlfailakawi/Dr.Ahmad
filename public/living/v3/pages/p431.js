@@ -1,9 +1,10 @@
-import * as THREE from 'three';
-import { scene, plinth, contactShadow, sign, paintTex, drawText, RB, GL, TAU, sm, mat, glossy, goldMat, shadowed, glow, ease, easeBack, clamp01, burstAt, lightPool, faceYaw, toAr } from '../lib/b7-kit.js?v=48';
-export const meta = { free: true, center: [0.48, 0.6], typeLabel: 'لعبة رهان' };
+// p431: the printed skyline by night. Before each of the five questions the learner stakes one, two or three coins on being right;
+// the coins fly into the tower and light that many of its fifteen storeys, or take the light away again.
+import { THREE, scene, V, brass, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, picture, setSpr, toAr, mergeGeometries, RoundedBox, TAU } from '../lib/atelier.js?v=49';
+import { disc, zones, timers, lane, rimGlass, hoop, on, label, para, TOP } from '../lib/table.js?v=49';
 
-// A tower of light rises from a city. Before each question you stake 1-3 gold coins on your confidence; a right answer lights that many
-// tiers, a wrong one switches them off. Five questions, fifteen tiers.
+export const meta = { free: true, center: [0.38, 0.59], typeLabel: 'لعبة رهان' };
+
 const Q = [
   { q: 'من الأولى خليجياً في استخدام الإنترنت عام ٢٠١٥؟', o: ['البحرين', 'الكويت', 'الإمارات', 'السعودية'], a: 0, why: 'جاءت البحرين في المرتبة الأولى بعد أن سجلت ٧٤٫١٥٪ في معدلات استخدام الإنترنت.' },
   { q: 'من الأعلى في انتشار الهواتف النقالة؟', o: ['البحرين', 'الكويت', 'الإمارات', 'عُمان'], a: 1, why: 'حققت الكويت أعلى نسبة في انتشار الهواتف النقالة بـ ١٩٤٫٦٢٪.' },
@@ -11,136 +12,56 @@ const Q = [
   { q: 'في دراسة روتجرز، في أي مؤشر جاءت دبي رابعة؟', o: ['الخصوصية والأمن', 'تسليم الخدمات', 'المؤشر العام', 'الاستخدام المتنقل'], a: 1, why: 'جاءت دبي رابعة في تسليم الخدمات وخامسة في الخصوصية والأمن، وتاسعة وفق المؤشر العام.' },
   { q: 'جامعة الملك عبدالعزيز سادسة عالمياً في أي فئة؟', o: ['الطب', 'الهندسة', 'الحاسبات', 'الرياضيات'], a: 3, why: 'صُنّفت جامعة الملك عبدالعزيز في المرتبة السادسة عالمياً عن فئة الرياضيات.' },
 ];
-const NT = 15, TT = 0.024, hx = (c) => '#' + c.toString(16).padStart(6, '0');
-const BLUE = 0x3b8fe0, ORG = 0xf29a2e, GRN = '#4a9a3a', RED = '#d9344b';
+const NT = 15, TH = 0.0232, TZ = -0.096, GOLD = 0xffc45a, BLUE = 0x5fb4ff, GRN = '#3c9440', RED = '#d9344b', RD = '#d4ad55';
+
+// Rows of small windows, some of them dark; laid on every wall at one scale.
+const panes = () => { const t = picture(256, 256, (c) => { c.fillStyle = '#000'; c.fillRect(0, 0, 256, 256); let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const k = r(); c.fillStyle = k < 0.16 ? '#241a10' : `rgb(255,${Math.round(214 + 30 * k)},${Math.round(150 + 90 * k)})`; c.fillRect(x * 32 + 8, y * 32 + 7, 17, 20); } }); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+const facade = (geo, s = 0.052) => { const q = geo.index ? geo.toNonIndexed() : geo, p = q.attributes.position, n = q.attributes.normal, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) if (Math.abs(n.getY(i)) < 0.7) { uv[i * 2] = (Math.abs(n.getX(i)) > Math.abs(n.getZ(i)) ? p.getZ(i) : p.getX(i)) / s + 0.5; uv[i * 2 + 1] = p.getY(i) / s; } q.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return q; };
+const wing = (i, L) => Math.max(0.018 - i * 0.0006, 0.066 - 0.0110 * (i < L ? 0 : Math.floor((i - L) / 3) + 1));
 
 export default function build(ctx) {
-  const S = scene(ctx, meta, 0.86), g = S.g, cam = ctx.camera;
-  const pad = plinth(0.37, { color: 0x23375a }); g.add(pad); S.part(pad, 0.1, { dur: 0.8, rise: 0 });
-  g.add(contactShadow(1.0, 1.0, 0.4));
-  const wash = lightPool(BLUE, 0.4, 0.0); wash.position.y = 0.027; g.add(wash);
-  const top = 0.025;
+  const S = scene(ctx, meta), g = S.g, T = timers(S), zone = zones(g), gold = brass(), win = panes();
+  lay(S, sunlight(1.05, 0.95, { turn: 0.4, tile: 0.9, k: 0.8 }), { delay: 0.2 }); lay(S, contact(0.86, 0.74, 0.62), { delay: 0.1 }); S.part(disc(0x1c3a78, { sz: 0.88, z: 0.014 }), 0, { dur: 0.8, rise: 0.04 });
 
-  // city ring
-  const city = new THREE.Group(); g.add(city);
-  const rnd = (() => { let s = 3; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; })();
-  const blocks = [];
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * TAU + 0.1, r = 0.115 + rnd() * 0.05, h = 0.025 + rnd() * 0.06;
-    const b = new THREE.Mesh(RB(0.026, h, 0.026, 0.004), new THREE.MeshStandardMaterial({ color: 0x9db4d6, emissive: i % 3 ? BLUE : ORG, emissiveIntensity: 0.28, roughness: 0.3, metalness: 0.2 }));
-    b.position.set(Math.cos(a) * r, top + h / 2, Math.sin(a) * r); b.rotation.y = -a; city.add(b); blocks.push(b);
-  }
-  shadowed(city); S.part(city, 0.5, { rise: 0.06, dur: 1.0 });
-
-  // tower tiers (hexagonal, each turned a little, like a spiralling spire)
-  const tower = new THREE.Group(); tower.position.y = top; tower.scale.setScalar(1.35); g.add(tower);
-  const tiers = [];
-  for (let i = 0; i < NT; i++) {
-    const r0 = 0.062 - (i / NT) * 0.044, r1 = 0.062 - ((i + 1) / NT) * 0.044;
-    const m = new THREE.MeshStandardMaterial({ color: 0xdfe8f4, emissive: BLUE, emissiveIntensity: 0, roughness: 0.18, metalness: 0.35, transparent: true, opacity: 0.82 });
-    const t = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, TT * 0.94, 6), m); t.position.y = TT * (i + 0.5); t.rotation.y = i * 0.35; tower.add(t);
-    const ring = new THREE.Mesh(new THREE.CylinderGeometry(r1 * 1.04, r1 * 1.04, 0.0025, 6), goldMat()); ring.position.y = TT * (i + 1); ring.rotation.y = i * 0.35; tower.add(ring);
-    tiers.push({ t, m, k: 0 });
-  }
-  const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.0015, 0.008, 0.1, 10), goldMat()); spire.position.y = TT * NT + 0.05; tower.add(spire);
-  const baseDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.014, 6), goldMat()); baseDisc.position.y = 0.007; tower.add(baseDisc);
-  const beacon = glow(0xffd27a, 0.14, 0.7); beacon.position.y = TT * NT + 0.1; tower.add(beacon);
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.02, 0.5, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0xffe3a0, transparent: true, opacity: 0, toneMapped: false, depthWrite: false, side: THREE.DoubleSide })); beam.position.y = TT * NT + 0.35; tower.add(beam);
-  shadowed(tower); S.part(tower, 0.8, { rise: 0.1, dur: 1.2 });
-
-  // option pedestals on the back arc
-  const cams = new THREE.Vector3();
-  const opts = [0, 1, 2, 3].map((i) => {
-    const ang = Math.PI + 0.35 + (i / 3) * (Math.PI - 0.7); // back arc, left to right
-    const o = new THREE.Group(); o.position.set(Math.cos(ang) * 0.28, top, Math.sin(ang) * 0.28 + 0.02); g.add(o);
-    const ped = new THREE.Group(); o.add(ped);
-    const c = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.06, 0.044, 36), glossy(0xf1ebdd, { roughness: 0.35 })); c.position.y = 0.022; ped.add(c);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.0525, 0.004, 10, 44), goldMat()); rim.rotation.x = Math.PI / 2; rim.position.y = 0.044; ped.add(rim);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.003, 8, 44), new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0, toneMapped: false })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.004; ped.add(ring);
-    shadowed(ped);
-    const sg = sign(0.17, 0.062, '', { fs: 60 }); sg.position.y = 0.092; o.add(sg);
-    const rec = { o, ped, sg, ring, i, bad: -9, ok: -9, x0: o.position.x };
-    S.part(o, 1.4 + i * 0.2, { rise: 0.08, dur: 0.9 });
-    rec.pr = S.touch(ped, () => answer(rec), { color: 0xffd27a, size: 0.16, at: new THREE.Vector3(0, 0.08, 0), wake: 4.2, quiet: true });
-    return rec;
+  // ---------------- the tower: three wings that step back in turn, as the printed one does
+  const tower = new THREE.Group(), fins = [], storeys = Array.from({ length: NT }, (_, i) => {
+    const w = 0.0300 - i * 0.0011, parts = [], plate = (r, y, h, o) => { for (let L = 0; L < 3; L++) { const R = wing(i, L) + o, q = facade(RoundedBox(R, h, w + o, 0.0022)); q.translate(R / 2, y, 0); q.rotateY(L / 3 * TAU + Math.PI / 6); r.push(q); } };
+    plate(parts, 0, TH - 0.0012, 0); plate(fins, i * TH + TH - 0.0010, 0.0016, 0.0022); const m = new THREE.MeshStandardMaterial({ color: 0x5d86bd, roughness: 0.16, metalness: 0.45, emissive: GOLD, emissiveMap: win, emissiveIntensity: 0.06 }), o = mesh(mergeGeometries(parts), m, 0, (i + 0.5) * TH, 0); tower.add(on(o)); return { o, m, c: new THREE.Color(GOLD).lerp(new THREE.Color(BLUE), smooth((i - 4) / 8)) };
   });
+  const foot = lathe([[0, 0], [0.0820, 0], [0.0840, 0.0024], [0.0790, 0.0070], [0.0750, 0.0084], [0, 0.0084]], gold, 6), spire = lathe([[0, 0], [0.0100, 0], [0.0080, 0.0100], [0.0042, 0.0140], [0.0030, 0.0360], [0.0012, 0.0420], [0.0004, 0.0820], [0, 0.0820]], gold, 26), tip = glow(0xffe2a0, 0.16, 0), halo = glow(0x7fc4ff, 0.62, 0), body = new THREE.Group(); spire.position.y = NT * TH; tip.position.y = NT * TH + 0.078; halo.position.set(0, 0.17, -0.06); halo.renderOrder = 1; body.position.y = 0.0070; tower.add(on(mesh(mergeGeometries(fins), gold)), on(spire), tip); body.add(tower); const tw = new THREE.Group(); tw.add(on(foot), body, halo); tw.position.set(0, TOP, TZ); S.part(tw, 0.35, { rise: 0.10, dur: 1.1 });
 
-  // stake stacks (front)
-  const stakes = [1, 2, 3].map((n, i) => {
-    const o = new THREE.Group(); o.position.set((i - 1) * 0.13, top, 0.29); g.add(o);
-    const inner = new THREE.Group(); o.add(inner);
-    for (let k = 0; k < n; k++) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.0075, 36), goldMat()); c.position.y = 0.004 + k * 0.0085; inner.add(c); const e = new THREE.Mesh(new THREE.TorusGeometry(0.0305, 0.0016, 6, 36), goldMat()); e.rotation.x = Math.PI / 2; e.position.y = 0.004 + k * 0.0085 + 0.004; inner.add(e); }
-    const faceT = paintTex(128, 128, (x) => { x.fillStyle = '#f0c968'; x.beginPath(); x.arc(64, 64, 62, 0, TAU); x.fill(); x.strokeStyle = '#b98a2c'; x.lineWidth = 6; x.beginPath(); x.arc(64, 64, 50, 0, TAU); x.stroke(); drawText(x, toAr(n), 64, 68, 80, 80, { size: 76, color: '#6b4a10' }); });
-    const face = new THREE.Mesh(new THREE.CircleGeometry(0.0305, 36), new THREE.MeshBasicMaterial({ map: faceT, toneMapped: false })); face.rotation.x = -Math.PI / 2; face.position.y = 0.004 + (n - 1) * 0.0085 + 0.0043; inner.add(face);
-    shadowed(inner);
-    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.0025, 8, 40), new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0, toneMapped: false })); halo.rotation.x = Math.PI / 2; halo.position.y = 0.003; o.add(halo);
-    const rec = { o, inner, halo, n, i, k: 0 };
-    S.part(o, 2.2 + i * 0.2, { rise: 0.06, dur: 0.8 });
-    rec.pr = S.touch(o, () => stake(rec), { color: 0xffd27a, size: 0.13, at: new THREE.Vector3(0, 0.03, 0), wake: 4.4, quiet: true });
-    return rec;
-  });
+  // ---------------- the city round its feet: towers, two domes and their minarets
+  let sd = 11; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, spots = [[-0.212, -0.036], [0.212, -0.036]], homes = [[], [], []];
+  for (let n = 0; n < 900 && spots.length < 40; n++) { const x = (rnd() - 0.5) * 0.50, z = -0.215 + rnd() * 0.222, d = Math.hypot(x, z - TZ); if ((x / 0.246) ** 2 + ((z - 0.014) / 0.216) ** 2 > 1 || d < 0.098 || spots.some(([a, b], i) => Math.hypot(a - x, b - z) < (i < 2 ? 0.050 : 0.033))) continue; spots.push([x, z]); const h = (0.026 + 0.075 * Math.exp(-((d - 0.09) / 0.07)) + 0.030 * rnd()) * (z > -0.05 ? 0.52 : 1), w = 0.021 + 0.007 * rnd(), q = facade(RoundedBox(w, h, w, 0.0024)); q.rotateY(rnd() * 0.5 - 0.25); q.translate(x, h / 2, z); homes[n % 3].push(q); }
+  const town = homes.map((L, i) => { const m = new THREE.MeshStandardMaterial({ color: [0x7ea3d6, 0xe9d3a4, 0x4d77b4][i], roughness: 0.34, metalness: 0.1, emissive: 0xffc870, emissiveMap: win, emissiveIntensity: 0.25 }), o = mesh(mergeGeometries(L), m, 0, TOP, 0); S.part(on(o), 0.55 + i * 0.14, { rise: 0.05 }); return m; });
+  spots.slice(0, 2).forEach(([x, z], i) => { const o = new THREE.Group(), w = enamel(0xfaf3e2, { roughness: 0.4 }), s = i ? 1 : -1; o.add(mesh(RoundedBox(0.046, 0.022, 0.040, 0.0024), w, 0, 0.011, 0)); const dm = lathe([[0.0150, 0], [0.0168, 0.0050], [0.0160, 0.0110], [0.0110, 0.0170], [0.0040, 0.0208], [0.0010, 0.0250], [0, 0.0290]], gold, 40), mt = lathe([[0, 0], [0.0052, 0], [0.0044, 0.0400], [0.0066, 0.0420], [0.0066, 0.0440], [0.0040, 0.0450], [0.0038, 0.0560], [0, 0.0560]], w, 22), cp = lathe([[0.0046, 0], [0.0050, 0.0030], [0.0014, 0.0090], [0, 0.0140]], gold, 22); dm.position.y = 0.022; mt.position.set(s * 0.030, 0, -0.006); cp.position.set(s * 0.030, 0.056, -0.006); o.add(dm, mt, cp); o.position.set(x, TOP, z); S.part(on(o), 0.95 + i * 0.1, { rise: 0.05 }); });
+  const road = lane(new THREE.EllipseCurve(0, 0, 0.100, 0.092, 0, TAU).getPoints(60).reduce((c, p) => (c.points.push(V(p.x, TOP + 0.0014, TZ + p.y)), c), new THREE.CatmullRomCurve3([], true)), 0xffd07a, { r: 0.0018 }); S.part(road, 0.8, { rise: 0 });
 
-  // question plate above the tower
-  const qp = new THREE.Group(); qp.position.set(0, top + 0.70, 0); g.add(qp);
-  const qs = sign(0.52, 0.11, '', { color: '#fff7e6', border: '#d4ad55', fs: 60 }); qp.add(qs); qp.visible = false;
+  // ---------------- four lamps for the answers, three stakes of coins, and the question above
+  const LX = [0.213, 0.071, -0.071, -0.213], lamps = LX.map((x, i) => { const z = 0.066 - 0.018 * Math.abs(x) / 0.213, o = new THREE.Group(), h = new THREE.Group(), bs = lathe([[0, 0], [0.0290, 0], [0.0310, 0.0024], [0.0280, 0.0074], [0.0150, 0.0110], [0.0120, 0.0170], [0.0180, 0.0210], [0, 0.0210]], gold, 48), col = new THREE.MeshStandardMaterial({ color: 0xfff0cc, emissive: 0xffc050, emissiveIntensity: 0.3, roughness: 0.3 }), core = mesh(new THREE.SphereGeometry(0.0112, 28, 20), col, 0, 0.0400, 0), gl = mesh(new THREE.SphereGeometry(0.0220, 36, 26), rimGlass(0xffc873, 0.9), 0, 0.0400, 0), cap = lathe([[0.0096, 0.0590], [0.0104, 0.0606], [0.0040, 0.0650], [0.0026, 0.0690], [0, 0.0700]], gold, 28), gw = glow(0xffd27a, 0.17, 0), t = label(0.138, 0.058); gl.renderOrder = 4; gw.position.y = 0.040; h.add(on(bs), core, gl, on(cap), gw); o.add(h); o.position.set(x, TOP, z); S.part(o, 1.1 + i * 0.1, { rise: 0.06 }); t.position.set(x, TOP + 0.006, z + 0.052); g.add(t); const r = { i, o, h, t, col, gw, x, z, k: 0, tone: 0, sh: 0, hop: 0, pop: 0 }; ctx.tap(zone(0.134, 0.090, 0.092, V(x, TOP + 0.036, z + 0.020)), () => answer(r)); return r; });
+  const coin = lathe([[0, 0], [0.0285, 0], [0.0300, 0.0012], [0.0300, 0.0062], [0.0285, 0.0074], [0.0252, 0.0074], [0.0244, 0.0064], [0, 0.0064]], gold, 56), face = (n) => picture(256, 256, (c) => { const q = c.createRadialGradient(100, 90, 10, 128, 128, 128); q.addColorStop(0, '#fff0c0'); q.addColorStop(1, '#dca63a'); c.fillStyle = q; c.beginPath(); c.arc(128, 128, 126, 0, TAU); c.fill(); c.fillStyle = '#5c3a0c'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '900 190px Tajawal, sans-serif'; c.fillText(toAr(n), 128, 146); });
+  const stakes = [1, 2, 3].map((n) => { const x = (2 - n) * 0.112, z = 0.196, o = new THREE.Group(), h = new THREE.Group(), pd = lathe([[0, 0], [0.0390, 0], [0.0400, 0.0014], [0.0380, 0.0034], [0, 0.0034]], enamel(0x0f2550, { roughness: 0.4 }), 56), rg = hoop(0.0385, 0.0022, 0.0018, gold), gw = glow(0xffd27a, 0.20, 0); rg.position.y = 0.0034; gw.position.y = 0.02; for (let k = 0; k < n; k++) { const c = coin.clone(); c.position.set(0.0010 * Math.sin(k * 2.2 + n), k * 0.0078, 0.0010 * Math.cos(k * 3 + n)); h.add(on(c)); } const f = mesh(new THREE.CircleGeometry(0.0246, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: face(n), toneMapped: false }), 0, (n - 1) * 0.0078 + 0.0067, 0); h.add(f); h.position.y = 0.0040; o.add(on(pd), rg, h, gw); o.position.set(x, TOP, z); S.part(o, 1.6 + n * 0.12, { rise: 0.05 }); const r = { n, o, h, gw, x, z, k: 0 }; ctx.tap(zone(0.098, 0.056, 0.078, V(x, TOP + 0.02, z)), () => stake(r)); return r; });
+  const fly = Array.from({ length: 3 }, () => { const c = coin.clone(); c.scale.setScalar(0.62); c.visible = false; g.add(c); return c; }), ask = label(0.560, 0.122, { size: 138, order: 13, round: 0.26 }); ask.position.set(0, TOP + 0.512, TZ); g.add(ask);
 
-  let phase = 'wait', round = -1, st = 0, score = 0, shown = 0, fin = false, finT = -1, tNext = 3.4, tAns = 0, qT0 = 0, tries = 0;
-  const setPhase = (p) => { phase = p; stakes.forEach((s) => { s.pr.on = p === 'stake' || p === 'answer'; }); opts.forEach((o) => { o.pr.on = p === 'answer'; }); };
-  function next() {
-    round++; if (round >= 5) { finT = S.now; setPhase('end'); return; }
-    ctx.ui.hideCard(); st = 0; qT0 = S.now; qp.visible = true;
-    qs.userData.set(Q[round].q); opts.forEach((o, i) => { o.sg.userData.set(Q[round].o[i], '#d4ad55'); o.pr.on = false; });
-    setPhase('stake'); ctx.ui.hud('راهن بثقتك: ١ أو ٢ أو ٣');
-  }
-  function stake(s) {
-    if (phase !== 'stake' && phase !== 'answer') return;
-    st = s.n; ctx.sfx.pop?.(); burstAt(S, s.o, 0xffd27a, 14, 0.25, 0.02);
-    if (phase === 'stake') { setPhase('answer'); ctx.ui.hud('الآن اختر الإجابة'); }
-  }
+  // ---------------- the wager
+  let phase = 'wait', round = -1, st = 0, score = 0, shown = 0, askK = 0, qOn = false, beam = 0, fin = false, trip = null; const setPhase = (p) => { phase = p; };
+  function next() { round++; ctx.ui.hideCard(); if (round >= 5) { qOn = false; setPhase('end'); T.at(0.6, () => { fin = true; beam = 1; [-0.16, 0.16, 0].forEach((x, i) => T.at(i * 0.25, () => S.burst(V(x, TOP + 0.36 + 0.05 * (i % 2), TZ), [GOLD, BLUE, 0xffffff][i], 44, 0.62, 0.036))); ctx.sfx.good?.(); ctx.ui.card({ tag: 'المعايرة المعرفية', title: `بُرج من ${toAr(score)} طبقة`, body: 'قارنتَ ثقتك بصحة إجابتك، فتعلّمت أن تعرف ما تعرفه وما لا تعرفه.', color: 0xd4ad55 }); ctx.ui.done(); }); return; } st = 0; qOn = true; askK = 0; ask.userData.say(Q[round].q); lamps.forEach((o, i) => { o.t.userData.say(Q[round].o[i]); o.tone = 0; o.pop = 0; }); setPhase('stake'); ctx.ui.hud('راهن بثقتك: ١ أو ٢ أو ٣'); }
+  function stake(s) { if (phase !== 'stake' && phase !== 'answer') return; st = s.n; ctx.sfx.pop?.(); S.burst(V(s.x, TOP + 0.05, s.z), 0xffd27a, 14, 0.25, 0.02); if (phase === 'stake') { setPhase('answer'); ctx.ui.hud('الآن اختر الإجابة'); } }
   function answer(o) {
-    if (phase === 'stake') { ctx.ui.toast('راهن بثقتك أولاً'); return; }
-    if (phase !== 'answer') return;
-    const q = Q[round]; setPhase('resolve');
-    const ok = o.i === q.a;
-    if (ok) { score = Math.min(NT, score + st); o.ok = S.now; o.sg.userData.set(q.o[o.i], GRN); ctx.sfx.good?.(); burstAt(S, o.sg, 0x7ab648, 30, 0.45, 0.03); }
-    else { score = Math.max(0, score - st); tries++; o.bad = S.now; o.sg.userData.set(q.o[o.i], RED); ctx.sfx.bad?.(); const c = opts[q.a]; c.ok = S.now; c.sg.userData.set(q.o[q.a], GRN); }
-    ctx.ui.card({ tag: ok ? `ربحت ${['', 'طبقة', 'طبقتين', 'ثلاث طبقات'][st]}` : `خسرت ${['', 'طبقة', 'طبقتين', 'ثلاث طبقات'][st]}`, title: q.o[q.a], body: q.why, color: ok ? 0x4a9a3a : 0xd9344b });
-    ctx.ui.hud(`البرج ${toAr(score)} من ${toAr(NT)}`);
-    tNext = S.now + 3.4; tAns = S.now;
+    if (phase === 'stake') { stakes.forEach((s) => { s.k = 0.8; }); ctx.ui.toast('راهن بثقتك أولاً'); return; } if (phase !== 'answer') return; const q = Q[round], ok = o.i === q.a, was = score; setPhase('resolve');
+    if (ok) { score = Math.min(NT, score + st); o.tone = 1; o.hop = 1; o.t.userData.say(q.o[o.i], GRN, GRN); ctx.sfx.good?.(); S.burst(V(o.x, TOP + 0.06, o.z), 0x7ae07a, 30, 0.45, 0.03); } else { score = Math.max(0, score - st); o.tone = -1; o.sh = 1; o.t.userData.say(q.o[o.i], RED, RED); ctx.sfx.bad?.(); const c = lamps[q.a]; c.tone = 1; c.hop = 1; c.t.userData.say(q.o[q.a], GRN, GRN); }
+    trip = { t0: S.now + 0.15, n: st, ok, x: (2 - st) * 0.112, y: TOP + 0.014 + Math.max(was, score) * TH }; ctx.ui.card({ tag: ok ? `ربحت ${['', 'طبقة', 'طبقتين', 'ثلاث طبقات'][st]}` : `خسرت ${['', 'طبقة', 'طبقتين', 'ثلاث طبقات'][st]}`, title: q.o[q.a], body: q.why, color: ok ? 0x4a9a3a : 0xd9344b }); ctx.ui.hud(`البرج ${toAr(score)} من ${toAr(NT)}`); T.at(3.4, next);
   }
-  ctx.ui.hud('مؤشرات رقمية عربية');
-  const beamK = { v: 0 };
+  ctx.ui.hud('مؤشرات رقمية عربية'); lamps.forEach((o) => o.t.userData.say('')); T.at(3.2, next); const A = new THREE.Color();
 
   S.loop((t, dt, e) => {
-    wash.material.opacity = 0.5 * ease((t - 0.4) / 1.2) * e;
-    const yaw = faceYaw(g, cam);
-    qp.rotation.y = yaw; opts.forEach((o) => { o.sg.rotation.y = yaw; });
-    if (round < 0 && t > tNext) { next(); tNext = 1e9; }
-    if (phase === 'resolve' && t > tNext) { next(); tNext = 1e9; if (round >= 5) return; }
-    blocks.forEach((b, i) => { b.material.emissiveIntensity = 0.25 + 0.2 * Math.sin(t * 1.6 + i) + 0.5 * (shown / NT); });
-    // tiers
-    shown = THREE.MathUtils.damp(shown, score, 3, dt);
-    tiers.forEach((x, i) => {
-      const k = clamp01(shown - i); x.k = k;
-      x.m.emissiveIntensity = k * (1.1 + 0.25 * Math.sin(t * 2.4 + i * 0.5));
-      x.m.emissive.setHex(i < 5 ? 0xf29a2e : BLUE); x.m.opacity = 0.82 + 0.18 * k;
-      x.t.scale.setScalar(1 + 0.04 * Math.max(0, Math.sin(t * 3 - i * 0.6)) * k);
-    });
-    beacon.material.opacity = 0.25 + 0.55 * (shown / NT) + 0.1 * Math.sin(t * 3);
-    tower.rotation.y = t * 0.12;
-    // options
-    opts.forEach((o) => {
-      const bd = clamp01(1 - (t - o.bad) / 0.5); o.o.position.x = o.x0 + Math.sin((t - o.bad) * 55) * 0.008 * bd;
-      const live = o.pr.on; const okk = clamp01(1 - (t - o.ok) / 2.6);
-      o.ring.material.opacity = o.ok > 0 && t - o.ok < 3 ? 0.8 * okk : (o.bad > 0 && t - o.bad < 1 ? 0.7 * (1 - (t - o.bad)) : 0);
-      o.ring.material.color.setHex(o.bad > 0 && t - o.bad < 1 ? 0xd9344b : 0x7ab648);
-    });
-    stakes.forEach((s) => { const sel = st === s.n; s.k = THREE.MathUtils.damp(s.k, sel ? 1 : 0, 6, dt); s.inner.position.y = 0.012 * s.k + 0.002 * Math.sin(t * 2 + s.i); s.halo.material.opacity = 0.75 * s.k; s.inner.rotation.y = t * (0.4 + 2.5 * s.k); });
-    if (qp.visible) { const u = easeBack((t - qT0) / 0.7); qp.scale.setScalar(Math.max(0.0001, u)); qp.position.y = top + 0.78 + 0.008 * Math.sin(t * 1.6); }
-    if (finT > 0) {
-      const u = clamp01((t - finT) / 1.4); beam.material.opacity = 0.35 * u * (0.7 + 0.3 * Math.sin(t * 4)); qp.visible = false; opts.forEach((o) => { o.o.visible = true; });
-      if (!fin && t - finT > 0.6) { fin = true; burstAt(S, beacon, 0xffd27a, 60, 0.7, 0.04); ctx.sfx.good?.(); ctx.ui.card({ tag: 'المعايرة المعرفية', title: `بُرج من ${toAr(score)} طبقة`, body: 'قارنتَ ثقتك بصحة إجابتك، فتعلّمت أن تعرف ما تعرفه وما لا تعرفه.', color: 0xd4ad55 }); ctx.ui.done(); }
-    }
+    T.run(t); if (!trip || t > trip.t0 + 0.45) shown = THREE.MathUtils.damp(shown, score, 3.4, dt); const f = shown / NT; tower.rotation.y = t * 0.10; beam = fin ? Math.min(1.2, beam + dt * 0.1) : 0;
+    storeys.forEach((s, i) => { const k = clamp01(shown - i), w = Math.max(0, Math.sin(t * 2.6 - i * 0.55)); s.m.emissive.copy(A.setHex(0xffc870).lerp(s.c, k)); s.m.emissiveIntensity = 0.22 + k * (1.15 + 0.35 * w * (fin ? 2 : 1)); }); town.forEach((m, i) => { m.emissiveIntensity = (0.46 + 0.10 * Math.sin(t * 1.4 + i * 2) + 0.60 * f) * e; });
+    tip.material.opacity = (0.35 + 0.35 * f + 0.20 * Math.max(0, Math.sin(t * 3))) * e; tip.scale.setScalar(0.16 + 0.12 * f + 0.10 * beam); halo.material.opacity = (0.10 + 0.26 * f + 0.10 * beam) * e; road.userData.set(smooth((t - 1) / 1.2) * e * (0.35 + 0.65 * f), t);
+    lamps.forEach((o, i) => { o.pop = Math.min(1, o.pop + dt * (qOn ? 2.2 : 0)); o.sh = Math.max(0, o.sh - dt * 1.6); o.hop = Math.max(0, o.hop - dt * 1.5); const live = phase === 'answer' ? 1 : 0; o.k = THREE.MathUtils.damp(o.k, o.tone ? 1 : live * 0.55, 5, dt); A.setHex(o.tone > 0 ? 0x54e07a : o.tone < 0 ? 0xff4a5a : 0xffc050); o.col.emissive.lerp(A, 1 - Math.exp(-7 * dt)); o.col.emissiveIntensity = 0.30 + 0.9 * o.k; o.gw.material.color.copy(o.col.emissive); o.gw.material.opacity = (0.12 + 0.42 * o.k + 0.08 * Math.sin(t * 3 + i)) * e; o.h.position.y = 0.022 * Math.sin(o.hop * Math.PI); o.h.position.x = 0.007 * o.sh * Math.sin(t * 50); setSpr(o.t, 0.138, easeBack(clamp01(o.pop * 1.5 - i * 0.12)) * (phase === 'end' ? 0 : 1) * e); });
+    stakes.forEach((s, i) => { const sel = st === s.n && phase !== 'end', call = phase === 'stake' ? 0.35 + 0.25 * Math.sin(t * 4 - i * 0.9) : 0; s.k = THREE.MathUtils.damp(s.k, sel ? 1 : 0, 6, dt); s.h.position.y = 0.0040 + 0.014 * s.k + 0.004 * Math.max(0, call); s.h.rotation.y = 0.10 * Math.sin(t * 1.1 + i); s.gw.material.opacity = (0.45 * s.k + 0.4 * Math.max(0, call)) * e; s.h.visible = !(trip && sel && trip.ok && t > trip.t0 && t < trip.t0 + 1.6); });
+    fly.forEach((c, i) => { const u = trip && i < trip.n ? (t - trip.t0 - i * 0.16) / 0.75 : -1; c.visible = u > 0 && u < 1; if (!c.visible) return; const v = smooth(trip.ok ? u : 1 - u); c.position.set(trip.x * (1 - v), TOP + 0.02 + (trip.y - TOP - 0.02) * v + 0.13 * Math.sin(v * Math.PI), 0.196 + (TZ + 0.03 - 0.196) * v); c.rotation.set(u * 9, 0, u * 4); });
+    askK = Math.min(1, askK + dt * 1.7); setSpr(ask, 0.560, qOn ? easeBack(askK) * e : 0); ask.position.y = TOP + 0.512 + 0.005 * Math.sin(t * 1.5);
   });
   return { update: S.update };
 }

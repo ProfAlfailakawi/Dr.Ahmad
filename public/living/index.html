@@ -176,6 +176,8 @@
   #slider { position: absolute; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 21; width: min(calc(100% - 32px), 420px);
     display: flex; align-items: center; gap: 14px; padding: 12px 18px; border-radius: 18px; background: rgba(31,27,22,.84); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); color: #fff; font-weight: 800; --v: 0%; }
   /* a short, wide screen (Duo opened flat, a phone on its side): the slider sits beside the bar, not over the model */
+  /* On a wide, short screen the hint sits at the side, so that it never covers a tall model. */
+  @media (max-height: 540px) and (min-width: 620px) { #hud { left: 16px; transform: none; max-width: calc(50% - 132px); white-space: normal; border-radius: 18px; line-height: 1.5; } }
   @media (max-height: 540px) and (min-width: 620px) { #slider { left: 16px; bottom: calc(18px + env(safe-area-inset-bottom)); transform: none; width: calc(50% - 132px); padding: 10px 14px; gap: 10px; } }
   #slider input { flex: 1; -webkit-appearance: none; appearance: none; height: 8px; border-radius: 99px; background: linear-gradient(to left, #e0453c var(--v), rgba(255,255,255,.22) var(--v)); outline: none; direction: rtl; }
   #slider input::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fbe7ad, #b88b33); box-shadow: 0 4px 12px rgba(0,0,0,.35); }
@@ -248,7 +250,7 @@
   "mindar-image-three": "https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js"
 } }
 </script>
-<script type="module" async src="/living/boot.js?v=48"></script>
+<script type="module" async src="/living/boot.js?v=49"></script>
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/controller-mGt1s8dJ.js">
 </head>
@@ -353,6 +355,6 @@
 <div id="remote" class="hidden"></div>
 <div id="stampFx"><div class="big"><div class="disc">✦</div><div class="lbl" id="stampLbl"></div></div></div>
 
-<script type="module" src="/living/app.js?v=48"></script>
+<script type="module" src="/living/app.js?v=49"></script>
 </body>
 </html>

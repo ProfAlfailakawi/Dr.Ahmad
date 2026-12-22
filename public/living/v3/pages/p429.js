@@ -1,9 +1,11 @@
-import * as THREE from 'three';
-import { mat, glossy, goldMat, shadowed, glow, stag, ease, easeBack, clamp01 } from '../../kit.js?v=48';
-import { scene, RoundedBox, TAU, contactShadow, lightPool } from '../lib/a8-kit.js?v=48';
-export const meta = { free: true, center: [0.48, 0.575], typeLabel: 'مجسّم تفاعلي' };
+// p429: the printed hands that close a puzzle. Five thick pieces hover round their tray, each with its own carved emblem; a tapped piece
+// turns, drops into its seat and the seam beside it fills with light, until the gap is closed and a star rises from the middle.
+import { THREE, scene, V, brass, enamel, wood, glow, easeBack, clamp01, smooth, spring, contact, lay, sunlight, mesh, lathe, picture, setSpr, jewel, TAU } from '../lib/atelier.js?v=49';
+import { disc, zones, timers, lane, hoop, on, label, TOP } from '../lib/table.js?v=49';
+import { props, prop } from '../lib/props.js?v=49';
 
-const GL = (c, i = 1) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: i, roughness: 0.3 });
+export const meta = { free: true, center: [0.49, 0.63], typeLabel: 'مجسّم تفاعلي' };
+
 const PC = [
   { n: 'محو الأمية الإلكترونية', c: 0x3b8fe0, body: 'من أهداف الجهد المطلوب العمل على محو الأمية الإلكترونية، وتنمية روح البحث والتطوير.' },
   { n: 'إنتاج عربي حقيقي', c: 0xf29a2e, body: 'يحتاج العالم العربي إلى إنتاج عربي حقيقي فيما يتعلق بتكنولوجيا الاتصالات والحاسبات الآلية.' },
@@ -11,85 +13,56 @@ const PC = [
   { n: 'ربط مراكز البحث', c: 0xd9344b, body: 'العمل على ربط شبكات مراكز البحث العلمي بالمحيط المتوسطي والعالمي.' },
   { n: 'ربط الاستثمار بالبحث', c: 0x2c5aa0, body: 'ربط الاستثمار الصناعي والتكنولوجي بخطط قابلة للتطبيق في البحث العلمي سيقلل من الفجوة الرقمية بين العالم العربي والعالم.' },
 ];
-const RI = 0.06, RO = 0.31, KC = 0.023, KR = 0.03, KW = Math.sqrt(KR * KR - KC * KC);
-const sA = Math.PI + Math.atan(KC / KW), sB = -Math.atan(KC / KW);
-function pieceShape(a0, a1) {
-  const rm = (RI + RO) / 2;
-  const P2 = (a, x, y) => new THREE.Vector2(Math.cos(a) * x - Math.sin(a) * y, Math.sin(a) * x + Math.cos(a) * y);
-  const pts = [];
-  const gap = 0.012; a0 += gap; a1 -= gap;
-  pts.push(P2(a0, RI, 0), P2(a0, rm - KW, 0));
-  for (let i = 1; i < 14; i++) { const u = i / 14, th = sA + (sB - sA) * u; pts.push(P2(a0, rm + KR * Math.cos(th), KC + KR * Math.sin(th))); }
-  pts.push(P2(a0, rm + KW, 0), P2(a0, RO, 0));
-  for (let i = 1; i < 22; i++) { const a = a0 + (a1 - a0) * (i / 22); pts.push(new THREE.Vector2(Math.cos(a) * RO, Math.sin(a) * RO)); }
-  pts.push(P2(a1, RO, 0), P2(a1, rm + KW, 0));
-  for (let i = 1; i < 14; i++) { const u = i / 14, th = sB + (sA - sB) * u; pts.push(P2(a1, rm + KR * Math.cos(th), KC + KR * Math.sin(th))); }
-  pts.push(P2(a1, rm - KW, 0), P2(a1, RI, 0));
-  for (let i = 1; i < 10; i++) { const a = a1 - (a1 - a0) * (i / 10); pts.push(new THREE.Vector2(Math.cos(a) * RI, Math.sin(a) * RI)); }
-  return new THREE.Shape(pts);
+const RI = 0.050, RO = 0.226, KR = 0.0215, KC = 0.0165, KW = Math.sqrt(KR * KR - KC * KC), sA = Math.PI + Math.atan(KC / KW), sB = -Math.atan(KC / KW), CZ = 0.010, SEAT = TOP + 0.0016, A0 = 0.2;
+const EMB = [['book', { 0: 0xffd98a }, 0.98], ['chip', {}, 1.05], ['campus', {}, 1.02], ['globe', { 0: 0x4aa8e0 }, 0.86], ['bank', { 0: 0xf0b43c }, 0.90]];
+
+// One fifth of the ring, a knob on its far edge and the matching bay on the near one. o: how much smaller than its seat.
+function piece(a0, a1, o = 0) {
+  const rm = (RI + RO) / 2, pt = [], P2 = (a, x, y) => pt.push(new THREE.Vector2(Math.cos(a) * x - Math.sin(a) * y, Math.sin(a) * x + Math.cos(a) * y)), r0 = RI + o, r1 = RO - o, bay = KR + o, kn = KR - o, w = (q) => Math.sqrt(q * q - KC * KC);
+  P2(a0, r0, o); P2(a0, rm - w(bay), o); for (let i = 1; i < 18; i++) { const th = sA + (sB - sA) * i / 18; P2(a0, rm + bay * Math.cos(th), KC + bay * Math.sin(th)); } P2(a0, rm + w(bay), o); P2(a0, r1, o);
+  const e0 = Math.atan2(o, r1), n = 30; for (let i = 1; i < n; i++) { const a = a0 + e0 + (a1 - a0 - 2 * e0) * i / n; pt.push(new THREE.Vector2(Math.cos(a) * r1, Math.sin(a) * r1)); }
+  P2(a1, r1, -o); P2(a1, rm + w(kn), -o); for (let i = 1; i < 18; i++) { const th = sB + (sA - sB) * i / 18; P2(a1, rm + kn * Math.cos(th), KC + kn * Math.sin(th)); } P2(a1, rm - w(kn), -o); P2(a1, r0, -o);
+  const f0 = Math.atan2(o, r0); for (let i = 1; i < 14; i++) { const a = a1 - f0 - (a1 - a0 - 2 * f0) * i / 14; pt.push(new THREE.Vector2(Math.cos(a) * r0, Math.sin(a) * r0)); } return new THREE.Shape(pt);
 }
-function icon(i, c) {
-  const g = new THREE.Group();
-  if (i === 0) { [-1, 1].forEach((s) => { const p = new THREE.Mesh(new RoundedBox(0.04, 0.006, 0.05, 0.002), glossy(0xf6efdf)); p.position.set(s * 0.021, 0.012, 0); p.rotation.z = s * -0.25; g.add(p); }); const sp = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.012, 0.05), GL(c, 0.6)); sp.position.y = 0.007; g.add(sp); const fl = glow(0xffe3a0, 0.07, 0.8); fl.position.y = 0.03; g.add(fl); }
-  else if (i === 1) { const sh = new THREE.Shape(); for (let k = 0; k < 32; k++) { const a = (k / 32) * TAU, rr = Math.floor(k / 2) % 2 ? 0.02 : 0.026; k ? sh.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : sh.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); } sh.holes.push(new THREE.Path().absarc(0, 0, 0.008, 0, TAU, true)); const m = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.012, bevelEnabled: false }), glossy(0xf6efdf)); m.rotation.x = -Math.PI / 2; g.add(m); g.userData.spin = m; }
-  else if (i === 2) { const ch = new THREE.Mesh(new RoundedBox(0.04, 0.008, 0.04, 0.003), glossy(0x2b2f3a)); ch.position.y = 0.006; g.add(ch); const co = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.003, 0.02), GL(0xffe3a0, 0.9)); co.position.y = 0.011; g.add(co); for (let k = -2; k <= 2; k++) [[1, 0], [0, 1]].forEach(([a, b]) => { [-1, 1].forEach((s) => { const pin = new THREE.Mesh(new THREE.BoxGeometry(a ? 0.008 : 0.003, 0.002, a ? 0.003 : 0.008), goldMat()); pin.position.set(a ? s * 0.024 : k * 0.008, 0.006, a ? k * 0.008 : s * 0.024); g.add(pin); }); }); }
-  else if (i === 3) { const P = [[0, 0.01, -0.022], [-0.024, 0.01, 0.016], [0.024, 0.01, 0.016]]; P.forEach((p) => { const n = new THREE.Mesh(new THREE.SphereGeometry(0.009, 14, 10), GL(0xffe3a0, 0.9)); n.position.set(...p); g.add(n); }); [[0, 1], [1, 2], [2, 0]].forEach(([a, b]) => { const va = new THREE.Vector3(...P[a]), vb = new THREE.Vector3(...P[b]); const l = new THREE.Mesh(new THREE.CylinderGeometry(0.0013, 0.0013, va.distanceTo(vb), 6), goldMat()); l.position.copy(va).lerp(vb, 0.5); l.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), vb.clone().sub(va).normalize()); g.add(l); }); }
-  else { for (let k = 0; k < 4; k++) { const cn = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.005, 24), goldMat()); cn.position.set(k % 2 * 0.004 - 0.01, 0.004 + k * 0.0055, k % 2 * 0.003); g.add(cn); } }
-  return shadowed(g);
-}
+const slabOf = (sh, d, b, m, y) => { const q = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelOffset: -b, bevelSegments: 3 }).rotateX(-Math.PI / 2), m); q.position.y = y + b; return q; };
 
 export default function build(ctx) {
-  const S = scene(ctx, meta), g = S.g;
-  const pool = lightPool(0x3b8fe0, 0.4, 0.0); pool.position.y = 0.002; g.add(pool); const shd = contactShadow(0.7, 0.7, 0.4); g.add(shd);
-  const pieces = PC.map((p, i) => {
-    const a0 = (i / 5) * TAU + 0.2, a1 = ((i + 1) / 5) * TAU + 0.2, am = (a0 + a1) / 2;
-    const grp = new THREE.Group(); g.add(grp);
-    const m = new THREE.Mesh(new THREE.ExtrudeGeometry(pieceShape(a0, a1), { depth: 0.026, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.0035, bevelSegments: 2, curveSegments: 1 }), glossy(p.c, { roughness: 0.28 }));
-    m.rotation.x = -Math.PI / 2; m.position.y = 0.026; grp.add(m);
-    const ic = icon(i, p.c); const dir = new THREE.Vector3(Math.cos(am), 0, -Math.sin(am)); ic.position.copy(dir).multiplyScalar(0.19).setY(0.062); grp.add(ic);
-    const lamp = glow(p.c, 0.26, 0); lamp.position.copy(dir).multiplyScalar(0.19).setY(0.07); grp.add(lamp);
-    shadowed(grp);
-    const out = dir.clone().multiplyScalar(0.09).setY(0.06);
-    const tg = S.tag(p.n, p.c, 0.13, { ppu: 2200 }); tg.delay = 2.8 + i * 0.2;
-    return { grp, dir, out, p, ic, lamp, tg, i, on: false, k: 0, ph: i * 1.3, shake: -9, born: 0.3 + i * 0.22 };
+  const S = scene(ctx, meta), g = S.g, T = timers(S), zone = zones(g), gold = brass(), ivory = wood(0xc79a62, { scale: 2.8 });
+  lay(S, sunlight(1.05, 0.95, { turn: 0.4, tile: 0.9, k: 0.8 }), { delay: 0.2 }); lay(S, contact(0.86, 0.80, 0.62), { delay: 0.1 }); S.part(disc(0x3a3158, { sz: 0.92, z: 0.014 }), 0, { dur: 0.8, rise: 0.04 });
+
+  // ---------------- the tray: five empty seats drawn in the colours they wait for
+  const seat = picture(1200, 1200, (c, w) => { c.clearRect(0, 0, w, w); c.translate(w / 2, w / 2); c.scale(w / 0.50, -w / 0.50); PC.forEach((p, i) => { const L = piece(A0 + i / 5 * TAU, A0 + (i + 1) / 5 * TAU, 0.0035).getPoints(); c.beginPath(); L.forEach((q, k) => c[k ? 'lineTo' : 'moveTo'](q.x, q.y)); c.closePath(); c.fillStyle = 'rgba(16,10,34,.50)'; c.fill(); c.strokeStyle = '#' + new THREE.Color(p.c).lerp(new THREE.Color(0xffffff), 0.35).getHexString(); c.lineWidth = 0.0026; c.setLineDash([0.011, 0.007]); c.stroke(); }); });
+  const base = new THREE.Group(), pic = mesh(new THREE.PlaneGeometry(0.50, 0.50).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: seat, transparent: true, depthWrite: false }), 0, 0.0012, 0), rim = hoop(RO + 0.0065, 0.0060, 0.0072, gold), well = hoop(RI - 0.0030, 0.0046, 0.0060, gold); rim.position.y = 0.0036; well.position.y = 0.0030; base.add(pic, on(rim), on(well)); base.position.set(0, TOP, CZ); S.part(base, 0.35, { rise: 0.01 });
+
+  // ---------------- the pieces
+  const L = PC.map((p, i) => {
+    const a0 = A0 + i / 5 * TAU, a1 = a0 + TAU / 5, am = (a0 + a1) / 2, d = V(Math.cos(am), 0, -Math.sin(am)), h = new THREE.Group(), o = new THREE.Group(), sh = piece(a0, a1, 0.0016), top = enamel(p.c, { roughness: 0.22 }), gw = glow(p.c, 0.30, 0), em = new THREE.Group(), t = label(0.158, 0.060);
+    o.add(on(slabOf(sh, 0.0076, 0.0014, ivory, 0)), on(slabOf(piece(a0, a1, 0.0008), 0.0008, 0.0006, gold, 0.0104)), on(slabOf(sh, 0.0050, 0.0022, top, 0.0124))); em.position.copy(d).multiplyScalar(0.140).setY(0.0218); em.position.z -= 0.012; o.add(em); gw.position.copy(d).multiplyScalar(0.14).setY(0.05); o.add(gw); h.add(o); h.position.set(0, SEAT, CZ); g.add(h); t.userData.say(p.n, '#' + new THREE.Color(p.c).getHexString()); g.add(t);
+    const r = { i, p, d, h, o, em, gw, t, top, y: spring(120, 13, 1), out: spring(70, 13, 1), on: false, k: 0, hop: 0, ph: i * 1.3 }; ctx.tap(zone(0.150, 0.110, 0.130, V(d.x * 0.185, TOP + 0.055, CZ + d.z * 0.185)), () => press(r)); return r;
   });
-  // the seal that rises when the gaps are closed
-  const seal = new THREE.Group(); seal.position.y = 0.05; g.add(seal);
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, 0.024, 40), goldMat()); hub.position.y = 0.0; seal.add(hub);
-  const rosette = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.007, 10, 40), goldMat()); rosette.rotation.x = Math.PI / 2; rosette.position.y = 0.013; seal.add(rosette);
-  const core = new THREE.Mesh(new THREE.SphereGeometry(0.022, 20, 14), GL(0xffe3a0, 0.8)); core.position.y = 0.022; seal.add(core);
-  const sh = glow(0xffd27a, 0.3, 0); sh.position.y = 0.03; seal.add(sh);
-  shadowed(seal);
-  seal.scale.setScalar(0.0001);
-  let lit = 0, fin = -1;
-  const scat = (p, t) => { const r = 1; return r; };
-  pieces.forEach((pc) => {
-    S.touch(pc.grp, () => {
-      if (!pc.on) { pc.on = true; lit++; pc.t0 = S.now; ctx.sfx.good?.(); S.burst(pc.dir.clone().multiplyScalar(0.16).setY(0.08), pc.p.c, 28, 0.5); pc.lamp.material.opacity = 0.6; if (lit === 5) { fin = S.now + 1.2; } }
-      else { ctx.sfx.pop?.(); }
-      ctx.ui.card({ tag: 'نحو إنتاج عربي للتقنية', title: pc.p.n, body: pc.p.body, color: pc.p.c });
-      ctx.ui.hud(lit < 5 ? `${['', 'قطعة', 'قطعتان', 'ثلاث قطع', 'أربع قطع'][lit]} في مكانها` : 'اكتملت الصورة');
-    }, { color: pc.p.c, size: 0.3, at: pc.dir.clone().multiplyScalar(0.19).setY(0.07), wake: 3.4 });
-  });
+  props('ac').then((M) => L.forEach((r) => { const [n, c, k] = EMB[r.i], q = prop(M, n, c, { k }); r.em.add(q); })).catch(() => {});
+  const seams = L.map((r) => { const a = A0 + (r.i + 1) / 5 * TAU, l = lane(new THREE.LineCurve3(V(Math.cos(a) * RI, 0, -Math.sin(a) * RI), V(Math.cos(a) * RO, 0, -Math.sin(a) * RO)), 0xffdc8a, { groove: false, r: 0.0036, seg: 20 }); l.position.set(0, TOP + 0.0180, CZ); g.add(l); return { l, k: 0 }; }), ringL = lane(new THREE.CatmullRomCurve3(Array.from({ length: 48 }, (_, i) => V(Math.cos(i / 48 * TAU) * (RO + 0.0065), 0, Math.sin(i / 48 * TAU) * (RO + 0.0065))), true), 0xffdc8a, { groove: false, r: 0.0034 }); ringL.position.set(0, TOP + 0.0076, CZ); g.add(ringL);
+
+  // ---------------- the star that rises when the gap is closed
+  const star = new THREE.Group(), pts = new THREE.Shape(); for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, r = i % 2 ? 0.0310 : 0.0430; pts[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } pts.closePath(); const st = slabOf(pts, 0.0060, 0.0020, gold, 0), cup = lathe([[0, 0], [0.0230, 0], [0.0240, 0.0030], [0.0130, 0.0080], [0.0100, 0.0180], [0.0170, 0.0240], [0, 0.0240]], gold, 44), gem = jewel([[0, 0.0020], [0.0180, 0.0190], [0.0300, 0.0200], [0.0420, 0.0110]], 0xffb52e, { sides: 8 }), sg = glow(0xffd27a, 0.42, 0), hub = lathe([[0, 0], [RI - 0.007, 0], [RI - 0.006, 0.0030], [RI - 0.012, 0.0046], [0, 0.0046]], enamel(0x241c3e, { roughness: 0.3 }), 56); cup.position.y = 0.0090; gem.position.y = 0.0340; sg.position.y = 0.055; star.add(on(st), on(cup), gem, sg); star.position.set(0, TOP, CZ); g.add(star); star.scale.setScalar(0.0001); hub.position.set(0, TOP, CZ); S.part(on(hub), 0.5, { rise: 0.01 });
+
+  let n = 0, fin = 0, up = 0, seen = null;
+  function press(r) {
+    if (S.now < 1.4) return; seen = r; if (!r.on) { r.on = true; n++; r.y.to = 0; r.out.to = 0; r.y.v = 6; ctx.sfx.whoosh?.(); T.at(0.42, () => { ctx.sfx.good?.(); S.burst(V(r.d.x * 0.15, TOP + 0.05, CZ + r.d.z * 0.15), r.p.c, 30, 0.5, 0.030); }); if (n === 5) T.at(1.5, () => { fin = 1; ctx.sfx.whoosh?.(); T.at(1.2, () => { S.burst(V(0, 0.14, CZ), 0xffd27a, 60, 0.7, 0.040); ctx.sfx.good?.(); ctx.ui.card({ tag: 'اكتملت الصورة', title: 'فجوة أقل', body: 'ربط الاستثمار الصناعي والتكنولوجي بخطط قابلة للتطبيق في البحث العلمي يقلل الفجوة الرقمية بين العالم العربي والعالم.', color: 0xd4ad55 }); ctx.ui.done(); }); }); } else { r.hop = 1; ctx.sfx.pop?.(); }
+    ctx.ui.card({ tag: 'نحو إنتاج عربي للتقنية', title: r.p.n, body: r.p.body, color: r.p.c }); ctx.ui.hud(n < 5 ? `${['', 'قطعة', 'قطعتان', 'ثلاث قطع', 'أربع قطع'][n]} في مكانها` : 'اكتملت الصورة');
+  }
   ctx.ui.hud('ركّب القطع لتسدّ الفجوة');
 
   S.loop((t, dt, e) => {
-    pool.material.opacity = 0.5 * ease((t - 0.2) / 1.0) * e;
-    pieces.forEach((pc) => {
-      const b = easeBack((t - pc.born) / 0.9) * e;
-      pc.k = THREE.MathUtils.damp(pc.k, pc.on ? 1 : 0, 3.2, dt);
-      const open = 1 - pc.k, sh = clamp01(1 - (t - pc.shake) / 0.5) * Math.sin((t - pc.shake) * 55) * 0.01;
-      pc.grp.position.set(pc.out.x * open, 0.0, pc.out.z * open).addScaledVector(pc.dir, 0).setY(pc.out.y * open + (pc.on ? 0 : Math.sin(t * 1.6 + pc.ph) * 0.006) + (1 - b) * 0.15);
-      pc.grp.rotation.y = open * Math.sin(t * 0.7 + pc.ph) * 0.08; pc.grp.scale.setScalar(Math.max(0.0001, b));
-      if (pc.ic.userData.spin) pc.ic.userData.spin.rotation.z = t * (pc.on ? 1.4 : 0.3);
-      pc.ic.rotation.y = pc.on ? t * 0.8 : 0;
-      pc.lamp.material.opacity = (pc.on ? 0.5 + 0.15 * Math.sin(t * 2 + pc.ph) : t > 3.4 ? 0.25 + 0.1 * Math.sin(t * 2.4 + pc.ph) : 0) * b;
-      pc.tg.s.position.copy(pc.grp.position).addScaledVector(pc.dir, 0.15).setY(pc.grp.position.y + 0.14);
+    T.run(t); up = THREE.MathUtils.damp(up, fin, 2.6, dt);
+    L.forEach((r) => {
+      const b = easeBack(clamp01((t - 0.7 - r.i * 0.13) / 0.7)) * e, h = Math.min(dt, 0.033); r.y.step(h); r.out.step(h); r.k = THREE.MathUtils.damp(r.k, r.on ? 1 : 0, 3, dt); r.hop = Math.max(0, r.hop - dt * 1.6); const u = r.y.x, q = r.out.x;
+      r.h.position.set(r.d.x * 0.050 * q, SEAT + Math.max(0, 0.042 * u + (r.on ? 0 : 0.005 * Math.sin(t * 1.7 + r.ph))) + 0.10 * (1 - clamp01(b)), CZ + r.d.z * 0.044 * q); r.h.scale.setScalar(Math.max(0.0001, b)); r.h.rotation.set(-0.10 * r.d.z * u + 0.02 * Math.sin(t * 1.3 + r.ph) * u, 0.05 * Math.sin(t * 0.8 + r.ph) * u, 0.10 * r.d.x * u);
+      r.em.rotation.y = (r.p === PC[3] ? t * 0.5 : 0.16 * Math.sin(t * 0.8 + r.ph)) + smooth(1 - r.hop) * TAU * (r.hop > 0 ? 1 : 0); r.em.position.y = 0.0218 + 0.022 * Math.sin(r.hop * Math.PI); r.top.emissive?.setHex(r.p.c); r.top.emissiveIntensity = 0.05 + 0.16 * r.k + 0.10 * up * (1 + Math.sin(t * 2.4 - r.i * 1.2)); r.gw.material.opacity = (0.10 + 0.06 * Math.sin(t * 2.2 + r.ph) + 0.12 * r.k) * b;
+      setSpr(r.t, 0.158, easeBack(clamp01((t - 1.6 - r.i * 0.1) / 0.5)) * e); r.t.position.set(r.h.position.x + r.d.x * 0.150, r.h.position.y + 0.016, r.h.position.z + r.d.z * 0.140 + 0.052);
     });
-    if (fin > 0 && t > fin) {
-      const u = easeBack((t - fin) / 1.1); seal.scale.setScalar(Math.max(0.0001, u)); seal.position.y = 0.05 + 0.02 * u; seal.rotation.y = t * 1.0; sh.material.opacity = 0.6 * u;
-      if (!S.finished && t - fin > 1.4) { S.finished = true; S.burst(new THREE.Vector3(0, 0.12, 0), 0xffd27a, 60, 0.7, 0.045); ctx.ui.card({ tag: 'اكتملت الصورة', title: 'فجوة أقل', body: 'ربط الاستثمار الصناعي والتكنولوجي بخطط قابلة للتطبيق في البحث العلمي يقلل الفجوة الرقمية بين العالم العربي والعالم.', color: 0xd4ad55 }); ctx.ui.done(); }
-    }
+    seams.forEach((s, i) => { s.k = THREE.MathUtils.damp(s.k, L[i].on && L[(i + 1) % 5].on ? 1 : 0, 2.2, dt); s.l.userData.set(s.k * (0.75 + 0.25 * Math.sin(t * 2.6 + i)), t); }); ringL.userData.set(up, t);
+    const v = easeBack(clamp01(up * 1.15)); star.scale.setScalar(Math.max(0.0001, v)); star.position.y = TOP + 0.0048 + 0.012 * up + 0.003 * Math.sin(t * 1.7) * up; star.rotation.y = t * 0.6; gem.userData.glowTo(0.5 + 0.4 * Math.sin(t * 2)); sg.material.opacity = 0.5 * up * (0.85 + 0.15 * Math.sin(t * 2.2));
   });
   return { update: S.update };
 }

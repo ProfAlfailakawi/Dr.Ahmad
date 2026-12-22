@@ -1,6 +1,6 @@
 // Six roles, six steps. The teacher climbs to every role you open; at the top the light goes on.
-import { THREE, scene, V, picture, font, spring, stag, easeBack, clamp01, smooth, glow, toAr, contact, lay, sunlight, TAU, brass, enamel, detail, box, mesh, plaque, setSpr, RoundedBox } from '../lib/atelier.js?v=44';
-import { people, teacher, pose } from '../lib/people.js?v=44';
+import { THREE, scene, V, picture, font, spring, stag, easeBack, clamp01, smooth, glow, toAr, contact, lay, sunlight, TAU, brass, enamel, detail, box, mesh, plaque, setSpr, RoundedBox } from '../lib/atelier.js?v=45';
+import { people, teacher, pose } from '../lib/people.js?v=45';
 
 export const meta = { free: true, center: [0.5, 0.69], typeLabel: 'إنفوجرافيك حيّ' };
 const ROLES = [

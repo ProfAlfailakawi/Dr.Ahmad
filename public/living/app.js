@@ -2,13 +2,13 @@
 // with a phone remote, a field-test mode and a few keepsakes (stamps, certificates, photos).
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { environment } from './look.js?v=50';
-import { EXPERIENCES, PAGES, PACKS, toAr } from './experiences.js?v=50';
-import { PAGE_H, FX, sweepBand, ease, easeBack, fontsReady, syncLines } from './kit.js?v=50';
-import { sfx, unlockAudio, isMuted, setMuted } from './sound.js?v=50';
-import { bumpVisit, memory, bridge, isFacing, paperVideo, roomLight, liftOff } from './extras.js?v=50';
-import { captureWorkers, installFast, stopPack } from './fast.js?v=50';
-import { isCode, makeCode, peerName, readCommand, readState } from './remote-link.js?v=50';
+import { environment } from './look.js?v=51';
+import { EXPERIENCES, PAGES, PACKS, toAr } from './experiences.js?v=51';
+import { PAGE_H, FX, sweepBand, ease, easeBack, fontsReady, syncLines } from './kit.js?v=51';
+import { sfx, unlockAudio, isMuted, setMuted } from './sound.js?v=51';
+import { bumpVisit, memory, bridge, isFacing, paperVideo, roomLight, liftOff } from './extras.js?v=51';
+import { captureWorkers, installFast, stopPack } from './fast.js?v=51';
+import { isCode, makeCode, peerName, readCommand, readState } from './remote-link.js?v=51';
 
 const $ = (id) => document.getElementById(id);
 const asset = (path) => new URL(path, import.meta.url).href;

@@ -1,9 +1,11 @@
-import * as THREE from 'three';
-import { scene, plinth, contactShadow, sign, RB, GL, TAU, sm, mat, glossy, goldMat, shadowed, glow, ease, easeBack, clamp01, burstAt, lightPool, shuffle, faceYaw } from '../lib/b7-kit.js?v=46';
-export const meta = { free: true, center: [0.5, 0.65], typeLabel: 'أسئلة تطبيقية' };
+// p401: three ways to teach thinking. A mind alone under glass; a lamp whose light goes through every school subject; and
+// between them two halves that lock together. Each situation flies to the trend it belongs to.
+import { THREE, scene, V, brass, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, words, setSpr, TAU } from '../lib/atelier.js?v=47';
+import { props, prop } from '../lib/props.js?v=47';
+import { shuffle } from '../lib/b7-kit.js?v=47';
+import { round, plinth, lane, zones, timers, on, hoop, TOP } from '../lib/table.js?v=47';
 
-// Three ways to teach thinking, as three physical stations: a lone orb (independent), an orb inside a row of books (including),
-// a gold arch joining the two (merging). A scenario card hovers: tap the station it describes.
+export const meta = { free: true, center: [0.5, 0.65], typeLabel: 'أسئلة تطبيقية' };
 const ST = [
   { n: 'الاستقلال', c: 0x3b8fe0, why: 'أصحاب توجّه الاستقلال ينادون بتنمية المهارات العليا من خلال دروس وبرامج خاصة ومحددة.' },
   { n: 'التضمين', c: 0xf29a2e, why: 'التضمين يطوّر مهارات التفكير من خلال حصص المواد الدراسية المختلفة بخبرات تضع المتعلم في مواقف تستدعيها.' },
@@ -14,130 +16,35 @@ const Q = [
   { t: 'معلّم علوم يبني أنشطته على مواقف تفكير', a: 1 },
   { t: 'برامج مستقلة مع مناهج تطبّق عملياً', a: 2 },
 ];
-
-function orb(c, r = 0.042) {
-  const g = new THREE.Group();
-  const core = new THREE.Mesh(new THREE.SphereGeometry(r * 0.5, 20, 14), GL(0xfff0c8, 1.1)); g.add(core);
-  const shell = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 22), new THREE.MeshPhysicalMaterial({ color: c, transparent: true, opacity: 0.38, roughness: 0.05, clearcoat: 1, depthWrite: false })); g.add(shell);
-  const rings = [0, 1, 2].map((i) => { const t = new THREE.Mesh(new THREE.TorusGeometry(r * 1.32, r * 0.04, 8, 48), goldMat()); t.rotation.set(i * 1.05, i * 0.6, 0); g.add(t); return t; });
-  const h = glow(c, r * 5, 0.55); g.add(h);
-  g.userData = { core, rings, h, shell };
-  return g;
-}
+const two = (s) => { const a = s.split(' '); let b = 1, d = 1e9; for (let i = 1; i < a.length; i++) { const q = Math.abs(a.slice(0, i).join(' ').length - a.slice(i).join(' ').length); if (q < d) { d = q; b = i; } } return a.slice(0, b).join(' ') + '\n' + a.slice(b).join(' '); };
+const AT = [[0.186, -0.052], [-0.186, -0.052], [0, 0.086]], QP = V(0, TOP + 0.262, -0.150), QW = 0.440;
 
 export default function build(ctx) {
-  const S = scene(ctx, meta, 1.2), g = S.g;
-  const pad = plinth(0.31, { color: 0x3a3350 }); g.add(pad); S.part(pad, 0.1, { dur: 0.8, rise: 0 });
-  g.add(contactShadow(0.8, 0.8, 0.4));
-  const wash = lightPool(0xf29a2e, 0.3, 0.0); wash.position.y = 0.027; g.add(wash);
-  const top = 0.025;
-  const cam = ctx.camera, cv = new THREE.Vector3(), gv = new THREE.Vector3();
-  const stn = [];
+  const S = scene(ctx, meta), g = S.g, T = timers(S), zone = zones(g), gold = brass();
+  lay(S, sunlight(1.05, 0.95, { turn: 0.4, tile: 0.9, k: 0.8 }), { delay: 0.2 }); lay(S, contact(0.86, 0.70, 0.62), { delay: 0.1 }); S.part(round(0.310, 0x2b4a86, { sz: 0.84, z: 0.020 }), 0, { dur: 0.8, rise: 0.04 });
+  const deco = [0.232, 0.224].map((r) => { const q = hoop(r, 0.0016, 0.0014, gold); q.scale.z = 0.84; q.position.set(0, TOP + 0.0002, 0.020); return q; }); deco.forEach((q) => S.part(q, 0.3, { rise: 0 })); const lanes = [0, 1].map((i) => { const s = i ? -1 : 1, l = lane(new THREE.CatmullRomCurve3([V(s * 0.176, TOP + 0.001, 0.016), V(s * 0.166, TOP + 0.001, 0.068), V(s * 0.120, TOP + 0.001, 0.094), V(s * 0.064, TOP + 0.001, 0.092)]), ST[i].c, { speed: 0.9 }); S.part(l, 0.5, { rise: 0 }); return l; });
 
-  // 0 independence: island + orb
-  {
-    const o = new THREE.Group(); o.position.set(-0.17, top, -0.02); g.add(o);
-    const isl = new THREE.Group(); o.add(isl);
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.07, 0.04, 44), glossy(0xe9f1fb, { roughness: 0.3 })); body.position.y = 0.02; isl.add(body);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.0045, 10, 56), goldMat()); rim.rotation.x = Math.PI / 2; rim.position.y = 0.04; isl.add(rim);
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.022, 0.08, 20), glossy(0xf1ebdd)); col.position.y = 0.08; isl.add(col);
-    shadowed(isl);
-    const ob = orb(ST[0].c, 0.056); ob.position.y = 0.19; o.add(ob);
-    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.0022, 8, 80), new THREE.MeshBasicMaterial({ color: ST[0].c, transparent: true, opacity: 0, toneMapped: false })); halo.rotation.x = Math.PI / 2; halo.position.y = 0.045; o.add(halo);
-    stn.push({ o, ob, halo, wrongX: o, at: new THREE.Vector3(0, 0.15, 0), i: 0, lit: false, k: 0 });
-  }
-  // 1 including: books with an orb among them
-  {
-    const o = new THREE.Group(); o.position.set(0.17, top, -0.02); g.add(o);
-    const row = new THREE.Group(); o.add(row);
-    const cols = [0xd9344b, 0x3b8fe0, 0xf29a2e, 0x3aa6a0, 0x8a63c9, 0xe0b85e, 0x7ab648];
-    const hts = [0.13, 0.15, 0.12, 0, 0.14, 0.12, 0.15];
-    let x = -0.1;
-    cols.forEach((c, i) => {
-      if (i === 3) { x += 0.048; return; }
-      const b = new THREE.Mesh(RB(0.022, hts[i] * 1.2, 0.075, 0.004), glossy(c, { roughness: 0.38 })); b.position.set(x, 0.012 + hts[i] * 0.6, 0); b.rotation.z = i === 4 ? -0.07 : 0; b.rotation.y = (i % 2 ? 0.04 : -0.03); row.add(b);
-      const sp = new THREE.Mesh(RB(0.0215, 0.006, 0.0765, 0.002), goldMat()); sp.position.set(x, 0.012 + hts[i] * 0.84, 0); row.add(sp);
-      x += 0.025;
-    });
-    const shelf = new THREE.Mesh(RB(0.27, 0.016, 0.1, 0.006), glossy(0xe0b85e, { roughness: 0.35 })); shelf.position.y = 0.008; row.add(shelf);
-    shadowed(row);
-    const ob = orb(ST[1].c, 0.042); ob.position.set(0.0, 0.085, 0); o.add(ob);
-    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.0022, 8, 80), new THREE.MeshBasicMaterial({ color: ST[1].c, transparent: true, opacity: 0, toneMapped: false })); halo.rotation.x = Math.PI / 2; halo.position.y = 0.02; o.add(halo);
-    stn.push({ o, ob, halo, at: new THREE.Vector3(0, 0.1, 0.02), i: 1, lit: false, k: 0 });
-  }
-  // 2 merging: gold arch over both
-  {
-    const o = new THREE.Group(); o.position.set(0, top, -0.13); g.add(o);
-    const arch = new THREE.Group(); o.add(arch);
-    const cur = new THREE.CatmullRomCurve3(Array.from({ length: 17 }, (_, k) => { const a = Math.PI - (k / 16) * Math.PI; return new THREE.Vector3(Math.cos(a) * 0.17, 0.02 + Math.sin(a) * 0.2, 0); }));
-    const tube = new THREE.Mesh(new THREE.TubeGeometry(cur, 60, 0.011, 12), new THREE.MeshStandardMaterial({ color: 0xe0b85e, roughness: 0.25, metalness: 0.85 })); arch.add(tube);
-    const light = new THREE.Mesh(new THREE.TubeGeometry(cur, 60, 0.0045, 8), new THREE.MeshBasicMaterial({ color: ST[2].c, transparent: true, opacity: 0.0, toneMapped: false })); light.position.z = 0.007; arch.add(light);
-    [-1, 1].forEach((s) => { const f = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.026, 0.02, 24), goldMat()); f.position.set(s * 0.17, 0.01, 0); arch.add(f); });
-    shadowed(arch);
-    const ob = orb(ST[2].c, 0.045); ob.position.set(0, 0.235, 0); o.add(ob); ob.scale.setScalar(0.0001);
-    stn.push({ o, ob, light, at: new THREE.Vector3(0, 0.19, 0), i: 2, lit: false, k: 0, arch });
-  }
-  stn.forEach((s, k) => { S.part(s.o, 0.5 + k * 0.4, { rise: 0.1, dur: 0.9 }); s.pr = S.touch(s.o, () => pick(s), { color: ST[s.i].c, size: 0.2, at: s.at, wake: 3.4 }); });
+  // ---------------- three stations
+  const stn = ST.map((d, i) => { const o = plinth(d.c, 0.070, 0.036, { glowSize: 0.34 }), [x, z] = AT[i]; o.position.set(x, TOP, z); S.part(o, 0.4 + i * 0.16, { rise: 0.07 }); const h = new THREE.Group(); h.position.y = o.userData.top; o.add(h); const w = 0.158, tag = words(d.n, w, { border: d.c, size: 92, px: 560 }); tag.position.set(x, TOP + 0.006, z + 0.092); g.add(tag); const s = { i, d, o, h, x, z, tag, w, lit: false, k: 0, bad: 0, hop: 0 }; ctx.tap(zone(0.156, 0.17, 0.13, V(x, TOP + 0.075, z + 0.02)), () => pick(s)); return s; });
+  // a mind on its own, under a glass bell
+  const gm = (o) => new THREE.MeshPhysicalMaterial({ color: 0xf0fbff, transparent: true, roughness: 0.03, clearcoat: 1, envMapIntensity: 1.7, depthWrite: false, ...o }), bell = new THREE.LatheGeometry(new THREE.SplineCurve([[0.0560, 0], [0.0565, 0.045], [0.0530, 0.082], [0.0400, 0.106], [0.0200, 0.117], [0.0001, 0.119]].map(([a, b]) => new THREE.Vector2(a, b))).getPoints(40), 64), g1 = new THREE.Mesh(bell, gm({ opacity: 0.24, side: THREE.BackSide })), g2 = new THREE.Mesh(bell, gm({ opacity: 0.13 })), knob = lathe([[0, 0.118], [0.006, 0.119], [0.0045, 0.122], [0.0075, 0.128], [0.0050, 0.133], [0, 0.135]], gold, 26), rim = hoop(0.0570, 0.003, 0.004, gold); g1.renderOrder = 2; g2.renderOrder = 6; rim.position.y = 0.002; const mind = new THREE.Group(); mind.position.y = 0.006; stn[0].h.add(mind, g1, g2, knob, rim);
+  // a lamp in the middle of the school subjects
+  const post = lathe([[0, 0], [0.018, 0], [0.019, 0.003], [0.007, 0.008], [0.006, 0.024], [0.014, 0.029], [0.015, 0.033], [0, 0.033]], gold, 36), lamp = new THREE.Group(), orb = new THREE.Group(), lg = glow(0xffd27a, 0.15, 0); lamp.position.y = 0.032; lg.position.y = 0.078; lg.renderOrder = 5; stn[1].h.add(on(post), lamp, orb, lg); const ray = [0, 1, 2, 3].map((i) => { const a = i / 4 * TAU, m = lane(new THREE.QuadraticBezierCurve3(V(0, 0.062, 0), V(Math.cos(a) * 0.040, 0.066, Math.sin(a) * 0.040), V(Math.cos(a) * 0.050, 0.030, Math.sin(a) * 0.050)), 0xffc861, { groove: false, r: 0.0013, speed: 1.4, seg: 24 }); orb.add(m); return m; });
+  // two halves that lock
+  const pa = new THREE.Group(), pb = new THREE.Group(), pg = glow(0xc9ff9a, 0.20, 0); pg.position.y = 0.050; pg.renderOrder = 5; stn[2].h.add(pa, pb, pg);
+  props('abc').then((M) => { mind.add(prop(M, 'brain', {}, { k: 0.98 })); lamp.add(prop(M, 'bulb', { 1: 0xffe7a6 }, { k: 0.74, roughness: 0.12 })); ['globe', 'scope', 'book', 'blocks'].forEach((n, i) => { const p = prop(M, n, {}, { k: 0.50 }), a = i / 4 * TAU; p.position.set(Math.cos(a) * 0.050, 0, Math.sin(a) * 0.050); p.userData.a = a; orb.add(p); orb.userData.L = [...(orb.userData.L || []), p]; }); pa.add(prop(M, 'jiga', { 0: ST[0].c }, { k: 0.58 })); pb.add(prop(M, 'jigb', { 0: ST[1].c }, { k: 0.58 })); });
 
-  // station name plates (billboards on the plinth front)
-  const plates = ST.map((d, i) => { const p = sign(0.2, 0.054, d.n, { fs: 70, border: '#' + d.c.toString(16).padStart(6, '0') }); const px = [-0.17, 0.17, 0][i]; p.position.set(px, top + 0.03, [0.115, 0.115, -0.02][i]); if (i === 2) p.position.set(0, top + 0.03, 0.105); g.add(p); S.part(p, 1.6 + i * 0.2, { rise: 0.04 }); return p; });
-
-  // scenario card
-  const card = new THREE.Group(); card.position.set(0, top + 0.47, 0.12); g.add(card);
-  const cs = sign(0.42, 0.1, '', { color: '#fff7e6', border: '#d4ad55', fs: 64 }); card.add(cs);
-  const cg = glow(0xffd27a, 0.5, 0.35); cs.add(cg);
-  card.visible = false;
-  const order = shuffle([0, 1, 2], 5);
-  let round = -1, flight = null, nextAt = 3.3, pend = 0, wig = -9, solved = 0, tries = 0, fin = false, finT = -1, t0c = 0;
-  function next() { round++; if (round >= 3) { finT = S.now; return; } cs.userData.set(Q[order[round]].t); card.visible = true; t0c = S.now; ctx.ui.hud('أي توجّه يمثّله الموقف؟'); }
-  function pick(s) {
-    if (round < 0) return;
-    if (round >= 3 || flight) { if (s.lit) ctx.ui.card({ tag: 'توجّه', title: ST[s.i].n, body: ST[s.i].why, color: ST[s.i].c }); return; }
-    const q = Q[order[round]];
-    if (s.i === q.a) {
-      s.lit = true; s.litT = S.now; s.pr.on = false; solved++; ctx.sfx.good?.(); burstAt(S, s.ob.parent === s.o ? s.ob : s.o, ST[s.i].c, 32, 0.5, 0.03);
-      flight = { t0: S.now, from: card.position.clone(), s };
-      ctx.ui.card({ tag: 'توجّه', title: ST[s.i].n, body: ST[s.i].why, color: ST[s.i].c });
-    } else { tries++; ctx.sfx.bad?.(); wig = S.now; s.bad = S.now; ctx.ui.toast('ليس هذا التوجّه، فكّر مرة أخرى'); }
-  }
-  const crown = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.003, 8, 100), new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0, toneMapped: false })); crown.rotation.x = Math.PI / 2; crown.position.y = top + 0.02; g.add(crown);
-  ctx.ui.hud('كيف نعلّم التفكير؟');
+  const cards = Q.map((q) => { const s = words(two(q.t), QW, { border: 0xd4ad55, size: 88, px: 1000 }); s.visible = false; g.add(s); return s; }), order = shuffle([0, 1, 2], 5); let round_ = -1, fly = null, wig = 0, t0c = 0, solved = 0, fin = false;
+  function next() { round_++; if (round_ >= 3) { T.at(0.5, () => { fin = true; stn.forEach((s) => { s.hop = 1; }); S.burst(V(0, TOP + 0.14, 0.086), 0xffd27a, 56, 0.55, 0.036); ctx.sfx.good?.(); ctx.ui.card({ tag: 'ثلاثة توجّهات', title: 'كيف نعلّم التفكير؟', body: 'استقلال ببرامج خاصة، أو تضمين في المواد الدراسية، أو دمج يجمع بينهما بمناهج تطبيقية.', color: 0xd4ad55 }); ctx.ui.done(); }); return; } t0c = S.now; const c = cards[order[round_]]; c.position.copy(QP); c.visible = true; ctx.ui.hud('أي توجّه يمثّله الموقف؟'); }
+  function pick(s) { if (round_ < 0) return; const info = () => ctx.ui.card({ tag: 'توجّه', title: s.d.n, body: s.d.why, color: s.d.c }); if (round_ >= 3 || fly || S.now - t0c < 0.3) { if (s.lit) { s.hop = 1; info(); } return; } const q = Q[order[round_]]; if (s.i === q.a) { s.lit = true; s.hop = 1; solved++; ctx.sfx.good?.(); S.burst(V(s.x, TOP + 0.12, s.z), s.d.c, 32, 0.45, 0.028); fly = { t0: S.now, c: cards[order[round_]], s }; info(); } else { ctx.sfx.bad?.(); wig = 1; s.bad = 1; ctx.ui.toast('ليس هذا التوجّه، فكّر مرة أخرى'); } }
+  T.at(2.9, next); ctx.ui.hud('كيف نعلّم التفكير؟'); const to = V();
 
   S.loop((t, dt, e) => {
-    wash.material.opacity = 0.25 * ease((t - 0.4) / 1.2) * e;
-    const yaw = faceYaw(g, cam);
-    plates.forEach((p) => { p.rotation.y = yaw; });
-    if (round < 0 && t > nextAt) { next(); nextAt = 1e9; }
-    stn.forEach((s, k) => {
-      const lit = s.lit; s.k = THREE.MathUtils.damp(s.k, lit ? 1 : 0, 3, dt);
-      const u = s.ob.userData; const ob = s.ob;
-      if (s.i === 2) ob.scale.setScalar(lit ? Math.max(0.0001, easeBack((t - s.litT) / 0.9)) : 0.0001);
-      u.rings.forEach((r, i) => { r.rotation.x += dt * (0.3 + i * 0.2) * (1 + 2 * s.k); r.rotation.y += dt * (0.5 - i * 0.15) * (1 + 2 * s.k); });
-      u.core.material.emissiveIntensity = 0.7 + 0.5 * s.k + 0.2 * Math.sin(t * 3 + k);
-      u.h.material.opacity = 0.35 + 0.35 * s.k + 0.08 * Math.sin(t * 2.4 + k);
-      if (s.i === 0) ob.position.y = 0.2 + 0.012 * Math.sin(t * 1.4) + 0.02 * s.k;
-      if (s.i === 1) ob.position.y = 0.085 + 0.006 * Math.sin(t * 1.4 + 1);
-      if (s.halo) { s.halo.material.opacity = 0.55 * s.k; s.halo.scale.setScalar(1 + 0.05 * Math.sin(t * 2)); }
-      if (s.light) { s.light.material.opacity = 0.9 * s.k; }
-      const bd = clamp01(1 - (t - (s.bad || -9)) / 0.5); s.o.position.x = [-0.17, 0.17, 0][k] + Math.sin((t - (s.bad || -9)) * 55) * 0.008 * bd;
-    });
-    if (card.visible) {
-      card.rotation.y = yaw;
-      if (flight) {
-        const u = sm((t - flight.t0) / 0.8); const tp = flight.s.o.position;
-        card.position.set(THREE.MathUtils.lerp(flight.from.x, tp.x, u), THREE.MathUtils.lerp(flight.from.y, top + 0.16, u) + Math.sin(u * Math.PI) * 0.05, THREE.MathUtils.lerp(flight.from.z, tp.z, u));
-        card.scale.setScalar(Math.max(0.05, 1 - u * 0.92));
-        if (u >= 1) { card.visible = false; flight = null; pend = t + 0.6; }
-      } else {
-        card.position.set(Math.sin((t - wig) * 55) * 0.012 * clamp01(1 - (t - wig) / 0.5), top + 0.47 + 0.01 * Math.sin(t * 2), 0.12); card.scale.setScalar(Math.max(0.0001, easeBack((t - t0c) / 0.7)));
-        cg.material.opacity = 0.3 + 0.12 * Math.sin(t * 3);
-      }
-    }
-    if (pend && t > pend) { pend = 0; next(); }
-    if (finT > 0) {
-      const u = clamp01((t - finT) / 1.2); crown.material.opacity = 0.9 * u; crown.rotation.z = t * 0.4;
-      if (!fin && t - finT > 0.4) { fin = true; burstAt(S, pad, 0xffd27a, 60, 0.7, 0.045); ctx.sfx.good?.(); ctx.ui.card({ tag: 'ثلاثة توجّهات', title: 'كيف نعلّم التفكير؟', body: 'استقلال ببرامج خاصة، أو تضمين في المواد الدراسية، أو دمج يجمع بينهما بمناهج تطبيقية.', color: 0xd4ad55 }); ctx.ui.done(); }
-    }
+    T.run(t); wig = Math.max(0, wig - dt * 1.8); if (round_ >= 0 && round_ < 3 && !fly) { const c = cards[order[round_]], k = easeBack(clamp01((t - t0c) / 0.5)) * e; if (c.visible) { setSpr(c, QW, Math.max(0.001, k)); c.position.set(QP.x + Math.sin(wig * 32) * 0.014 * wig, QP.y + Math.sin(t * 1.5) * 0.004, QP.z); } }
+    if (fly) { const u = (t - fly.t0) / 0.9, k = smooth(u); to.set(fly.s.x, TOP + 0.10, fly.s.z); fly.c.position.lerpVectors(QP, to, k); fly.c.position.y += Math.sin(Math.PI * k) * 0.05; setSpr(fly.c, QW, Math.max(0.001, (1 - 0.92 * k) * e)); if (u >= 1) { fly.c.visible = false; S.burst(to, 0xffe3a0, 16, 0.3, 0.022); fly = null; T.at(0.7, next); } }
+    stn.forEach((s, i) => { s.k = THREE.MathUtils.damp(s.k, s.lit ? 1 : 0, 3, dt); s.bad = Math.max(0, s.bad - dt * 1.8); s.hop = Math.max(0, s.hop - dt * 1.1); const h = Math.sin(s.hop * Math.PI); s.h.position.y = s.o.userData.top + 0.014 * h; s.h.rotation.z = Math.sin(s.bad * 30) * 0.07 * s.bad; s.o.userData.glow.material.opacity = (0.08 + 0.05 * Math.sin(t * 2.2 + i * 2) + 0.24 * s.k + 0.3 * h) * e; s.o.userData.pad.material.emissiveIntensity = 0.08 + 0.45 * s.k; const q = easeBack(clamp01((t - 1.3 - i * 0.12) / 0.5)) * e; s.tag.visible = q > 0.02; setSpr(s.tag, s.w, Math.max(0.001, q)); });
+    mind.rotation.y = Math.sin(t * 0.6) * 0.5; mind.position.y = 0.010 + 0.004 * Math.sin(t * 1.6); mind.scale.setScalar(1 + 0.03 * Math.sin(t * 3.2) * (0.4 + stn[0].k)); orb.rotation.y = t * (0.22 + 0.4 * stn[1].k); (orb.userData.L || []).forEach((p, i) => { p.rotation.y = -orb.rotation.y + Math.sin(t + i) * 0.25; p.position.y = 0.003 * Math.max(0, Math.sin(t * 2.2 + i * 1.6)); }); ray.forEach((r) => r.userData.set(stn[1].k * e, t)); lg.material.opacity = (0.16 + 0.05 * Math.sin(t * 3) + 0.32 * stn[1].k) * e;
+    const j = smooth(clamp01(stn[2].k * 1.1)), gap = 0.013 * (1 - j) * (1 + 0.35 * Math.sin(t * 1.7)); pa.position.x = 0.0253 + gap; pb.position.x = -0.0253 - gap; pa.rotation.z = -0.06 * (1 - j); pb.rotation.z = 0.06 * (1 - j); pg.material.opacity = (0.05 + 0.20 * j) * e; lanes.forEach((l, i) => l.userData.set((fin ? 1 : stn[i].k * (0.45 + 0.55 * stn[2].k)) * e, t));
   });
   return { update: S.update };
 }

@@ -1,6 +1,6 @@
 // ADDIE as a sheet of paper. Every stage you place correctly folds it once more, until it is a crane and flies.
-import { THREE, scene, V, picture, font, stag, easeBack, clamp01, smooth, glow, toAr, contact, lay, sunlight, TAU, card, brass, mesh, mergeGeometries, detail } from '../lib/atelier.js?v=46';
-import { shuffled } from '../lib/a2.js?v=46';
+import { THREE, scene, V, picture, font, stag, easeBack, clamp01, smooth, glow, toAr, contact, lay, sunlight, TAU, card, brass, mesh, mergeGeometries, detail } from '../lib/atelier.js?v=47';
+import { shuffled } from '../lib/a2.js?v=47';
 
 export const meta = { flat: true, free: true, center: [0.5, 0.54], typeLabel: 'لعبة ترتيب' };
 const PH = [

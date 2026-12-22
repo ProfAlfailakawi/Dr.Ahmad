@@ -1,106 +1,53 @@
-// p299 (round 4): one claim floats above a table at a time; tap the coin jar (material saving) or the orbit globe (beyond place, time and age).
-// The claim drops into the vessel you chose: coins pile up in the jar, satellites join the globe's rings.
-import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { P, ease, easeBack, clamp01, stag, mat, glossy, goldMat, shadowed, glow } from '../../kit.js?v=46';
-import { rising, halos, motes, blob, dais, screen, paintText, TAU, toAr } from '../lib/b4-kit.js?v=46';
+// p299: twelve gifts of the virtual classroom and two places to keep them. What saves money becomes a coin in the glass jar;
+// what lifts a limit becomes one more learner walking round the globe.
+import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, words, setSpr, picture, many, band, toAr, TAU } from '../lib/atelier.js?v=47';
+import { props, prop } from '../lib/props.js?v=47';
 
 export const meta = { free: true, center: [0.5, 0.4], typeLabel: 'لعبة فرز', title: 'صنّف مزايا الفصول الافتراضية' };
-
 const ITEMS = [
   ['طلاب من أماكن مختلفة', 1], ['بلا قاعات دراسية', 0], ['دراسة في أوقات مختلفة', 1], ['بلا مواصلات', 0], ['بلا ساحات مدرسية', 0], ['بلا قيود عمرية', 1],
   ['تجهيزات أقل بكثير', 0], ['تعليم مستمر للأفراد', 1], ['بلا أدوات مكلفة', 0], ['صفّ يتسع للكثيرين', 1], ['بلا أعباء إدارية', 0], ['الأمثل للمتباعدين', 1],
 ];
-const ORANGE = 0xf7871b, TEAL = 0x2fb5a8;
-const JAR = new THREE.Vector3(-0.2, 0, 0.14), GLB = new THREE.Vector3(0.2, 0, 0.14);
+const ORANGE = 0xf7871b, TEAL = 0x2fb5a8, TOP = 0.024, JX = -0.150, GX = 0.150, JZ = 0.048, BIG = 1.36, CARD = V(0, TOP + 0.212, -0.122), CW = 0.306, CH = 0.126, FOLK = [0xe0453c, 0x2f8fd6, 0xf2b630, 0x4aa84f, 0x8d5fd3, 0xef7a2a];
 
 export default function build(ctx) {
-  const g = new THREE.Group(); g.position.copy(P(meta.center[0], meta.center[1])); ctx.stage.add(g);
-  const rise = rising(), hal = halos(), mo = motes(g, 18, { r: 0.4, h: 0.55 });
-  const sh = blob(0.42, 0.3); sh.position.y = -0.02; g.add(sh);
-  const base = dais(0.4, { top: 0xffcf96, under: 0x7a4a22 }); rise.add(base, 0.05, 0.1, 0.9); g.add(base);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.005, 8, 96), new THREE.MeshBasicMaterial({ color: 0xe8700a, toneMapped: false })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.034; g.add(ring);
-  ctx.tap(base, () => ctx.ui.card({ tag: 'قاعدة الفرز', title: 'ضع الميزة حيث تنتمي', body: 'إمّا وفرٌ في الموارد، وإمّا تجاوزٌ لقيود المكان والزمن والعمر.', color: ORANGE }));
+  const S = scene(ctx, meta), g = S.g, gold = brass(), pale = brass(0xf0ddb0), walnut = wood(0x6b3f24, { scale: 2.2 }), oak = wood(0x9a6136, { scale: 2.6 }), hoop = (...q) => { const b = band(...q); b.rotation.x = Math.PI / 2; return b; };
+  lay(S, sunlight(1.05, 0.95, { turn: 0.4, tile: 0.9, k: 0.8 }), { delay: 0.2 }); lay(S, contact(0.84, 0.64, 0.62), { delay: 0.1 });
+  const on = (o) => { o.traverse((m) => { if (m.isMesh && !m.material.transparent) m.castShadow = m.receiveShadow = true; }); return o; }, zone = (w, h, d, p) => { const m = mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ visible: false }), p.x, p.y, p.z); g.add(m); return m; };
+  const base = new THREE.Group(), slab = lathe([[0, 0], [0.295, 0], [0.307, 0.004], [0.311, 0.011], [0.307, 0.018], [0.299, 0.022], [0, 0.022]], walnut, 96), felt = lathe([[0, 0.022], [0.281, 0.022], [0.281, 0.0234], [0, 0.0234]], enamel(0xc85a12, { roughness: 0.8, clearcoat: 0 }), 96), r0 = hoop(0.285, 0.005, 0.004, gold); r0.position.y = 0.0236; base.add(slab, felt, r0); base.scale.z = 0.76; base.position.z = 0.004; S.part(on(base), 0, { dur: 0.8, rise: 0.04 });
 
-  // ---- coin jar (material saving)
-  const jar = new THREE.Group(); jar.position.copy(JAR); jar.position.y = 0.03; jar.scale.setScalar(1.12); g.add(jar);
-  const jf = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.022, 40), goldMat()); jf.position.y = 0.011; jar.add(jf);
-  const jg = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.078, 0.24, 40, 1, true), new THREE.MeshPhysicalMaterial({ color: 0xf3ecd9, transparent: true, opacity: 0.2, roughness: 0.05, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false })); jg.position.y = 0.14; jar.add(jg);
-  const jc = new THREE.Mesh(new THREE.TorusGeometry(0.078, 0.006, 8, 40), goldMat()); jc.rotation.x = Math.PI / 2; jc.position.y = 0.26; jar.add(jc);
-  const coins = []; for (let i = 0; i < 6; i++) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.066, 0.016, 36), goldMat()); c.position.y = 0.032 + i * 0.0175; c.rotation.y = i * 0.8; c.scale.setScalar(0.0001); c.visible = false; jar.add(c); const e = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.0022, 6, 30), goldMat()); e.rotation.x = Math.PI / 2; e.position.y = 0.008; c.add(e); coins.push({ m: c, k: 0, y: c.position.y }); }
-  const jp = screen(0.17, 0.065, 384); jp.draw((c, w, h) => { c.fillStyle = '#2b2620'; c.beginPath(); c.roundRect(3, 3, w - 6, h - 6, 28); c.fill(); paintText(c, 'الوفر المادي', w / 2, h / 2 + 2, w - 36, h - 18, { size: 72, color: '#f6e6b8' }); });
-  jp.mesh.position.set(0, 0.012, 0.14); jp.mesh.rotation.x = -0.95; jar.add(jp.mesh); jp.mesh.renderOrder = 6;
-  shadowed(jar); rise.add(jar, 0.6, 0.12, 0.8);
-  const jarGlow = glow(0xffd27a, 0.3, 0); jarGlow.position.y = 0.16; jar.add(jarGlow);
-  hal.add(jar, 0xffe0a0, 0.3, [0, 0.14, 0.02], 4.2);
+  // ---------------- the reading stand: every gift is read here first
+  const stand = new THREE.Group(); stand.position.set(0, TOP, CARD.z); S.part(stand, 0.2, { rise: 0.06 }); const foot = lathe([[0, 0], [0.044, 0], [0.047, 0.003], [0.045, 0.008], [0.022, 0.013], [0.010, 0.020], [0.0068, 0.032], [0.0060, 0.090], [0.0092, 0.096], [0.0092, 0.101], [0.0056, 0.106], [0.0052, 0.140], [0, 0.140]], gold, 48); stand.add(on(foot)); const arm = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(-0.118, 0.158, 0), V(-0.080, 0.132, 0), V(0, 0.142, 0), V(0.080, 0.132, 0), V(0.118, 0.158, 0)]), 50, 0.0042, 10), gold); arm.castShadow = true; stand.add(arm); [-1, 1].forEach((s) => { const k = mesh(new THREE.SphereGeometry(0.0072, 20, 14), gold, s * 0.120, 0.160, 0); stand.add(k); }); const rest = new THREE.Group(); rest.position.set(0, 0.150, 0.006); const lip = box(0.200, 0.006, 0.016, 0.002, oak); rest.add(on(lip)); stand.add(rest);
+  let text = '...'; const FT = '800 92px Tajawal, "Reem Kufi", sans-serif', face = (c, w, h) => { const q = c.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#fffdf6'); q.addColorStop(1, '#f7e9cf'); c.fillStyle = q; c.fillRect(0, 0, w, h); c.strokeStyle = '#e0a24a'; c.lineWidth = 5; c.beginPath(); c.roundRect(24, 24, w - 48, h - 48, 30); c.stroke(); c.fillStyle = '#2b2620'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.font = FT; const W = text.split(' '); let L = [text]; if (c.measureText(text).width > w - 110 && W.length > 1) { let b = 1e9; for (let i = 1; i < W.length; i++) { const p = W.slice(0, i).join(' '), z = W.slice(i).join(' '), m = Math.max(c.measureText(p).width, c.measureText(z).width); if (m < b) { b = m; L = [p, z]; } } } L.forEach((s, i) => c.fillText(s, w / 2, h / 2 + 8 + (i - (L.length - 1) / 2) * 112)); }, page = picture(864, 356, face), tile = new THREE.Group(); g.add(tile); const tb = box(CW, CH, 0.010, 0.005, oak), te = box(CW + 0.006, CH + 0.006, 0.006, 0.004, gold), tf = mesh(new THREE.PlaneGeometry(CW - 0.012, CH - 0.012), new THREE.MeshStandardMaterial({ map: page, roughness: 0.6 }), 0, 0, 0.0056), tg = glow(0xffe0a0, 0.5, 0); te.position.z = -0.001; tf.receiveShadow = true; tg.position.z = -0.02; tg.renderOrder = 1; tile.add(on(te), on(tb), tf, tg); const write = (s) => { text = s; page.userData.redraw(face); };
 
-  // ---- orbit globe (beyond place, time, age)
-  const glb = new THREE.Group(); glb.position.copy(GLB); glb.position.y = 0.03; glb.scale.setScalar(1.12); g.add(glb);
-  const gf = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 0.03, 36), goldMat()); gf.position.y = 0.015; glb.add(gf);
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.06, 14), goldMat()); stem.position.y = 0.06; glb.add(stem);
-  const gc = new THREE.Group(); gc.position.y = 0.17; glb.add(gc);
-  const core = new THREE.Mesh(new THREE.SphereGeometry(0.058, 36, 28), glossy(0x2f78c8, { clearcoat: 0.8, emissive: 0x153f7a, emissiveIntensity: 0.5 })); gc.add(core);
-  const shell = new THREE.Mesh(new THREE.SphereGeometry(0.082, 36, 28), new THREE.MeshPhysicalMaterial({ color: 0xe6f4f6, transparent: true, opacity: 0.18, roughness: 0.05, clearcoat: 1, depthWrite: false })); gc.add(shell);
-  const rings = [0, 1, 2].map((i) => { const r = new THREE.Mesh(new THREE.TorusGeometry(0.108 + i * 0.008, 0.0035, 8, 64), goldMat()); r.rotation.set(0.6 + i * 0.5, i * 1.1, 0); gc.add(r); return r; });
-  const sats = []; for (let i = 0; i < 6; i++) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.015, 16, 12), glossy([0xef8f2a, 0x35b5a8, 0x3a86d6][i % 3], { emissive: [0xef8f2a, 0x35b5a8, 0x3a86d6][i % 3], emissiveIntensity: 0.4 })); s.scale.setScalar(0.0001); s.visible = false; gc.add(s); sats.push({ m: s, k: 0, ring: i % 3, ph: i * 1.3, sp: 0.8 + i * 0.12 }); }
-  const gp = screen(0.19, 0.065, 384); gp.draw((c, w, h) => { c.fillStyle = '#2b2620'; c.beginPath(); c.roundRect(3, 3, w - 6, h - 6, 28); c.fill(); paintText(c, 'تجاوز القيود', w / 2, h / 2 + 2, w - 36, h - 18, { size: 72, color: '#f6e6b8' }); });
-  gp.mesh.position.set(0, 0.014, 0.14); gp.mesh.rotation.x = -0.95; glb.add(gp.mesh); gp.mesh.renderOrder = 6;
-  shadowed(glb); rise.add(glb, 0.8, 0.12, 0.8);
-  const glbGlow = glow(0x9fdcff, 0.34, 0); glbGlow.position.y = 0.17; glb.add(glbGlow);
-  hal.add(glb, 0xbfe6ff, 0.3, [0, 0.17, 0.02], 4.4);
+  // ---------------- the jar: six coins, one for every saving
+  const jar = new THREE.Group(); jar.position.set(JX, TOP, JZ); jar.scale.setScalar(BIG); S.part(jar, 0.4, { rise: 0.05 }); const jf = lathe([[0, 0], [0.064, 0], [0.067, 0.003], [0.065, 0.009], [0.056, 0.013], [0.055, 0.017], [0, 0.017]], oak, 64), jr = hoop(0.0565, 0.004, 0.003, gold); jr.position.y = 0.0172; jar.add(on(jf), jr); const pr = [[0.050, 0.018], [0.0545, 0.024], [0.0555, 0.060], [0.0545, 0.092], [0.0470, 0.108], [0.0400, 0.116], [0.0395, 0.124]].map(([x, y]) => new THREE.Vector2(x, y)), jg = new THREE.LatheGeometry(new THREE.SplineCurve(pr).getPoints(40), 64), glassM = (o) => new THREE.MeshPhysicalMaterial({ color: 0xf2fbff, transparent: true, roughness: 0.03, clearcoat: 1, envMapIntensity: 1.7, depthWrite: false, ...o }), j1 = new THREE.Mesh(jg, glassM({ opacity: 0.28, side: THREE.BackSide })), j2 = new THREE.Mesh(jg, glassM({ opacity: 0.16 })), jt = lathe([[0.0385, 0.120], [0.0435, 0.120], [0.0450, 0.123], [0.0435, 0.128], [0.0385, 0.128]], gold, 64); j1.renderOrder = 2; j2.renderOrder = 9; jar.add(j1, j2, on(jt)); const jglow = glow(0xffc65a, 0.26, 0); jglow.position.y = 0.06; jglow.renderOrder = 7; jar.add(jglow);
+  const coinG = new THREE.LatheGeometry([[0, 0], [0.0285, 0], [0.0302, 0.0014], [0.0302, 0.0074], [0.0285, 0.0088], [0.0250, 0.0088], [0.0238, 0.0072], [0, 0.0072]].map(([x, y]) => new THREE.Vector2(x, y)), 52), star = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU + Math.PI / 2, r = i % 2 ? 0.0074 : 0.0168; star[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } const starG = new THREE.ExtrudeGeometry(star, { depth: 0.0012, bevelEnabled: true, bevelSize: 0.0008, bevelThickness: 0.0008, bevelSegments: 2 }).rotateX(-Math.PI / 2).translate(0, 0.0068, 0), coins = Array.from({ length: 6 }, (_, i) => { const c = new THREE.Group(); c.add(new THREE.Mesh(coinG, gold), new THREE.Mesh(starG, gold)); on(c); c.visible = false; jar.add(c); return { c, f: 0, up: false, y: 0.0195 + i * 0.0118, x: Math.sin(i * 2.2) * 0.012, z: Math.cos(i * 1.7) * 0.010, rx: Math.sin(i * 3.1) * 0.10, rz: Math.cos(i * 2.3) * 0.11 }; });
 
-  // ---- the claim token
-  const tok = new THREE.Group(); tok.position.set(0, 0.32, -0.06); tok.scale.setScalar(1.25); g.add(tok);
-  const tl = new THREE.Group(); tl.rotation.x = -0.5; tok.add(tl);
-  const tb = new THREE.Mesh(new RoundedBoxGeometry(0.3, 0.13, 0.02, 4, 0.016), glossy(0xfffdf7, { clearcoat: 0.6 })); tl.add(tb);
-  const te = new THREE.Mesh(new RoundedBoxGeometry(0.31, 0.14, 0.012, 3, 0.018), goldMat()); te.position.z = -0.008; tl.add(te);
-  const ts = screen(0.28, 0.11, 640); ts.mesh.position.z = 0.0115; tl.add(ts.mesh);
-  const tg = glow(0xffe0a0, 0.5, 0.0); tg.position.z = 0.03; tl.add(tg);
-  shadowed(tok); rise.add(tok, 1.4, 0.15, 0.8);
-  hal.add(tl, 0xffe0a0, 0.4, [0, 0, 0.03], 4);
-  const drawTok = (text) => ts.draw((c, w, h) => { paintText(c, text, w / 2, h / 2, w * 0.88, h * 0.7, { size: 96, color: '#2b2620', weight: 800, line: 1.2 }); });
+  // ---------------- the globe and the people who walk round it
+  const wld = new THREE.Group(); wld.position.set(GX, TOP, JZ); wld.scale.setScalar(BIG); S.part(wld, 0.5, { rise: 0.05 }); const gf = lathe([[0, 0], [0.068, 0], [0.071, 0.003], [0.069, 0.009], [0.063, 0.012], [0.063, 0.017], [0, 0.017]], oak, 64), gb = hoop(0.0645, 0.004, 0.003, gold), track = lathe([[0.042, 0.017], [0.060, 0.017], [0.060, 0.0185], [0.042, 0.0185]], enamel(0x14686a, { roughness: 0.6, clearcoat: 0.1 }), 64); gb.position.y = 0.0172; wld.add(on(gf), gb, track); const wglow = glow(0x7fe8ff, 0.28, 0); wglow.position.y = 0.075; wglow.renderOrder = 1; wld.add(wglow); const rings = [[0.056, 0.5, 0.2], [0.060, -0.6, 1.0]].map(([r, x, z]) => { const m = band(r, 0.0026, 0.0026, gold), o = new THREE.Group(); o.add(m); o.rotation.set(Math.PI / 2 + x, 0, z); o.position.y = 0.082; wld.add(o); return { o, m }; }); let earth = null;
+  const folk = FOLK.map((c, i) => { const o = new THREE.Group(), body = lathe([[0, 0], [0.0088, 0], [0.0094, 0.0014], [0.0082, 0.0034], [0.0056, 0.0100], [0.0044, 0.0165], [0.0058, 0.0182], [0.0038, 0.0196], [0, 0.0198]], enamel(c, { roughness: 0.26 }), 30), hd = mesh(new THREE.SphereGeometry(0.0062, 22, 16), enamel([0xf0c49c, 0xc98a5c, 0xf4d0ac, 0x8f5a38, 0xe0aa7c, 0xb87850][i], { roughness: 0.4 }), 0, 0.0246, 0), cap = band(0.0050, 0.0016, 0.0016, gold); cap.rotation.x = Math.PI / 2; cap.position.y = 0.0190; o.add(body, hd, cap); on(o); o.visible = false; wld.add(o); return { o, k: 0, up: false, a: i / 6 * TAU }; });
+  props('a').then((M) => { earth = prop(M, 'globe', {}, { k: 1.16 }); earth.position.y = 0.018; wld.add(earth); });
 
-  ctx.tap(jar, () => choose(0)); ctx.tap(glb, () => choose(1)); ctx.tap(tok, () => { tokK.shim = 1; ctx.sfx.click?.(); });
+  const tagJ = words('الوفر المادي', 0.162, { border: ORANGE, size: 84 }), tagG = words('تجاوز القيود', 0.162, { border: TEAL, size: 84 }); tagJ.position.set(JX, TOP + 0.008, JZ + 0.112); tagG.position.set(GX, TOP + 0.008, JZ + 0.112); g.add(tagJ, tagG); const comet = glow(0xffd27a, 0.12, 0); comet.renderOrder = 9; g.add(comet);
 
-  let idx = -1, now = 0, locked = true, nextAt = 3.2, fly = null, mistakes = 0, shake = 0, finished = false, nj = 0, ng = 0, tokK = { show: 0, shim: 0 };
-  const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3();
-  function nextItem() { idx++; if (idx >= ITEMS.length) return finish(); drawTok(ITEMS[idx][0]); locked = false; tokK.show = 0; ctx.ui.hud(`${toAr(idx + 1)} من ١٢`); ctx.sfx.whoosh?.(); }
-  function choose(bin) {
-    if (locked || idx < 0 || fly || now < 3) return;
-    if (ITEMS[idx][1] === bin) {
-      locked = true; ctx.sfx.good?.();
-      fly = { t: 0, bin, from: tok.position.clone() };
-    } else { mistakes++; shake = 1; ctx.sfx.bad?.(); ctx.ui.toast('جرّب الوعاء الآخر'); }
-  }
-  function land(bin) {
-    if (bin === 0) { const c = coins[nj++]; if (c) { c.k = 0.001; c.m.visible = true; } ctx.fx.burst(g.position.clone().add(tmpA.copy(JAR).setY(0.2)), 0xffd27a, 18, 0.3, 0.03); jarGlow.userData.p = 1; }
-    else { const s = sats[ng++]; if (s) { s.k = 0.001; s.m.visible = true; } ctx.fx.burst(g.position.clone().add(tmpA.copy(GLB).setY(0.2)), 0x9fdcff, 18, 0.3, 0.03); glbGlow.userData.p = 1; }
-    fly = null; tokK.show = 0; tok.visible = false; nextAt = now + 0.9;
-  }
-  function finish() {
-    finished = true; locked = true; tok.visible = true; drawTok('كل ميزة في مكانها'); ctx.ui.hud(mistakes ? `أخطأت ${toAr(mistakes)} مرات` : 'بلا أخطاء'); ctx.sfx.whoosh?.();
-    ctx.fx.burst(g.position.clone().add(new THREE.Vector3(0, 0.32, 0)), 0xffe6a0, 50, 0.5, 0.04);
-    ctx.ui.card({ tag: 'اكتمل الفرز', title: 'وفرٌ مادي وتحرّر من القيود', body: 'الفصل الافتراضي يوفّر القاعات والمواصلات والتجهيزات، ويتجاوز قيود المكان والزمن والعمر.', color: ORANGE }); ctx.ui.done();
-  }
-  drawTok('...'); ctx.ui.hud('اختر الوعاء المناسب');
+  let idx = -1, locked = true, nextAt = 2.8, fly = null, miss = 0, over = false, nj = 0, ng = 0, show = 0, shim = 0, shake = 0, pj = 0, pg = 0; const later = [], at = (d, f) => later.push([S.now + d, f]), to = V();
+  function next() { idx++; if (idx >= ITEMS.length) return end(); write(ITEMS[idx][0]); locked = false; show = 0; ctx.ui.hud(`${toAr(idx + 1)} من ١٢`); ctx.sfx.whoosh?.(); }
+  function choose(bin) { if (locked || idx < 0 || fly || S.now < 2.6) return; if (ITEMS[idx][1] === bin) { locked = true; ctx.sfx.good?.(); fly = { t: 0, bin }; } else { miss++; shake = 1; ctx.sfx.bad?.(); ctx.ui.toast('جرّب الوعاء الآخر'); } }
+  function land(bin) { if (bin === 0) { coins[nj++].up = true; pj = 1; S.burst(V(JX, TOP + 0.135, JZ), 0xffd27a, 16, 0.28, 0.024); } else { folk[ng++].up = true; pg = 1; S.burst(V(GX, TOP + 0.10, JZ + 0.05), 0x9fdcff, 16, 0.28, 0.024); } fly = null; show = -1; nextAt = S.now + 0.75; }
+  function end() { over = true; locked = true; write('كل ميزة في مكانها'); show = 0; ctx.ui.hud(miss ? `أخطأت ${toAr(miss)} مرات` : 'بلا أخطاء'); ctx.sfx.whoosh?.(); S.burst(CARD.clone().add(V(0, 0.04, 0.02)), 0xffe6a0, 46, 0.5, 0.034); ctx.ui.card({ tag: 'اكتمل الفرز', title: 'وفرٌ مادي وتحرّر من القيود', body: 'الفصل الافتراضي يوفّر القاعات والمواصلات والتجهيزات، ويتجاوز قيود المكان والزمن والعمر.', color: ORANGE }); ctx.ui.done(); }
+  ctx.tap(zone(0.21, 0.20, 0.20, V(JX, TOP + 0.09, JZ + 0.02)), () => choose(0)); ctx.tap(zone(0.21, 0.20, 0.20, V(GX, TOP + 0.09, JZ + 0.02)), () => choose(1)); ctx.tap(zone(CW, CH, 0.03, CARD), () => { shim = 1; ctx.sfx.click?.(); });
+  ctx.tap(zone(0.22, 0.012, 0.16, V(0, TOP + 0.002, 0.15)), () => ctx.ui.card({ tag: 'قاعدة الفرز', title: 'ضع الميزة حيث تنتمي', body: 'إمّا وفرٌ في الموارد، وإمّا تجاوزٌ لقيود المكان والزمن والعمر.', color: ORANGE })); ctx.ui.hud('اختر الوعاء المناسب');
 
-  return {
-    update(t, dt, e) {
-      now = t; rise.update(t, e); hal.update(t, e); mo.update(t, dt, e);
-      if (!finished && !fly && t > nextAt && (idx < 0 || locked)) { tok.visible = true; nextItem(); }
-      shake = Math.max(0, shake - dt * 2.2); tokK.shim = Math.max(0, tokK.shim - dt * 2); tokK.show = Math.min(1, tokK.show + dt * 2.4);
-      if (fly) {
-        fly.t = Math.min(1, fly.t + dt / 0.75); const k = ease(fly.t);
-        tmpB.copy(fly.bin ? GLB : JAR); tmpB.y = 0.24; tmpB.z += 0.0;
-        tok.position.lerpVectors(fly.from, tmpB, k); tok.position.y += Math.sin(Math.PI * k) * 0.06; tok.scale.setScalar(Math.max(0.0001, 1.25 * (1 - 0.8 * k))); 
-        if (fly.t >= 1) { tok.scale.setScalar(1.25); tok.position.set(0, 0.32, -0.06); land(fly.bin); }
-      } else { tok.position.set(Math.sin(t * 60) * 0.006 * shake, 0.32 + Math.sin(t * 1.5) * 0.012, -0.06); tok.scale.setScalar(Math.max(0.0001, easeBack(tokK.show)) * e * 1.25); }
-      tl.rotation.z = Math.sin(t * 55) * 0.05 * shake; tg.material.opacity = (0.12 + tokK.shim * 0.5) * e;
-      coins.forEach((c) => { c.k = c.k > 0 ? Math.min(1, c.k + dt * 3) : 0; c.m.scale.setScalar(Math.max(0.0001, easeBack(c.k))); c.m.position.y = c.y + (1 - ease(c.k)) * 0.1 * (c.k > 0 ? 1 : 0); });
-      jarGlow.userData.p = Math.max(0, (jarGlow.userData.p || 0) - dt * 1.2); jarGlow.material.opacity = jarGlow.userData.p * 0.6 * e;
-      gc.rotation.y = t * 0.25; rings.forEach((r, i) => { r.rotation.z = t * (0.4 + i * 0.15); });
-      sats.forEach((s) => { s.k = s.k > 0 ? Math.min(1, s.k + dt * 3) : 0; const a = t * s.sp + s.ph, R = 0.108 + s.ring * 0.008; tmpA.set(Math.cos(a) * R, Math.sin(a) * R, 0); tmpA.applyEuler(rings[s.ring].rotation); s.m.position.copy(tmpA); s.m.scale.setScalar(Math.max(0.0001, easeBack(s.k))); });
-      glbGlow.userData.p = Math.max(0, (glbGlow.userData.p || 0) - dt * 1.2); glbGlow.material.opacity = glbGlow.userData.p * 0.6 * e;
-    },
-  };
+  S.loop((t, dt, e) => {
+    for (let i = later.length - 1; i >= 0; i--) if (t >= later[i][0]) { const f = later[i][1]; later.splice(i, 1); f(); }
+    if (!over && !fly && locked && t > nextAt) next(); if (show >= 0) show = Math.min(1, show + dt * 2.2); shim = Math.max(0, shim - dt * 1.2); shake = Math.max(0, shake - dt * 1.7); pj = Math.max(0, pj - dt); pg = Math.max(0, pg - dt);
+    const s0 = idx < 0 ? 0 : easeBack(clamp01(show)); let k = s0; tile.position.copy(CARD); tile.position.y += Math.sin(t * 1.5) * 0.0026 + (1 - clamp01(show)) * 0.05; tile.position.x += Math.sin(shake * 34) * 0.010 * shake; tile.rotation.set(-0.20 + Math.sin(shim * Math.PI) * 0.18, Math.sin(t * 0.8) * 0.03, Math.sin(shake * 30) * 0.05 * shake); comet.material.opacity = 0;
+    if (fly) { fly.t = Math.min(1, fly.t + dt / 0.85); const f = smooth(fly.t); to.set(fly.bin ? GX : JX, TOP + (fly.bin ? 0.12 : 0.20), JZ); tile.position.lerpVectors(CARD, to, f); tile.position.y += Math.sin(Math.PI * f) * 0.05; tile.rotation.y = f * TAU; tile.rotation.x = -0.2 - f * 0.9; k = 1 - 0.94 * smooth((fly.t - 0.1) / 0.85); comet.position.copy(tile.position); comet.material.opacity = Math.sin(Math.PI * fly.t) * 0.9; comet.material.color.setHex(fly.bin ? 0x7fe8ff : 0xffc65a); if (fly.t >= 1) land(fly.bin); }
+    tile.scale.setScalar(Math.max(0.0001, k * e)); tile.visible = k > 0.01 && idx >= 0; tg.material.opacity = (0.05 + 0.02 * Math.sin(t * 2) + 0.15 * shim) * e;
+    coins.forEach((c, i) => { if (!c.up) return; c.f = Math.min(1, c.f + dt / 0.55); const f = c.f, b = f < 0.7 ? (f / 0.7) ** 2 : 1 - Math.sin((f - 0.7) / 0.3 * Math.PI) * 0.06 * (1 - f); c.c.visible = true; c.c.position.set(c.x * f, 0.150 + (c.y - 0.150) * b, c.z * f); c.c.rotation.set(c.rx * f + (1 - b) * 1.2, i * 1.1, c.rz * f); }); jglow.material.opacity = (0.06 + 0.02 * nj + 0.5 * pj) * e;
+    folk.forEach((p, i) => { if (p.up) p.k = Math.min(1, p.k + dt * 1.8); p.o.visible = p.k > 0.01; const a = p.a + t * 0.32, h = Math.abs(Math.sin(t * 4.2 + i)) * 0.0032; p.o.position.set(Math.sin(a) * 0.0515, 0.0186 + h + (1 - easeBack(p.k)) * 0.05, Math.cos(a) * 0.0515); p.o.rotation.set(0, a + Math.PI / 2, Math.sin(t * 4.2 + i) * 0.08); p.o.scale.setScalar(Math.max(0.0001, easeBack(p.k)) * 1.12); }); if (earth) earth.rotation.y = -t * (0.22 + 0.05 * ng) - smooth(pg) * 0.8; rings.forEach((r, i) => { r.o.rotation.z += dt * (i ? -0.25 : 0.2) * (1 + pg * 4); }); wglow.material.opacity = (0.10 + 0.03 * ng + 0.5 * pg) * e;
+    const kk = clamp01((t - 1.4) * 2.2) * e; tagJ.visible = tagG.visible = kk > 0.02; setSpr(tagJ, 0.162 * (1 + 0.05 * Math.sin(pj * Math.PI)), kk); setSpr(tagG, 0.162 * (1 + 0.05 * Math.sin(pg * Math.PI)), kk);
+  });
+  return { update: S.update };
 }

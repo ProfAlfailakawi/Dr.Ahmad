@@ -1,139 +1,41 @@
-import * as THREE from 'three';
-import { scene, contactShadow, paintTex, rr, RB, GL, TAU, sm, mat, glossy, goldMat, shadowed, glow, ease, easeBack, clamp01, burstAt, lightPool, drawText } from '../lib/b7-kit.js?v=46';
+// p384: a message crosses the exchange. The lecturer sends from one phone; an envelope or a framed picture climbs to the
+// brass mast, is stamped by the light on its top, and lands in the student's phone.
+import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, words, setSpr, picture, band, TAU } from '../lib/atelier.js?v=47';
+import { people, student, teacher, pose } from '../lib/people.js?v=47';
+import { slab, plinth, zones, timers, on, hoop, TOP } from '../lib/table.js?v=47';
+
 export const meta = { free: true, center: [0.52, 0.26], typeLabel: 'مجسّم تفاعلي' };
-
-// A message travels phone -> relay tower -> phone. Two discs choose what it carries: bare text (SMS) or text + picture (MMS).
-const INK = '#2b2620', BLUE = 0x3b8fe0, GOLD = 0xd4ad55, ORG = 0xf29a2e;
-
-function lines(x, px, py, w, n, col = '#8a8176', h = 12, gap = 24) { for (let i = 0; i < n; i++) { rr(x, px, py + i * gap, i === n - 1 ? w * 0.6 : w, h, 6); x.fillStyle = col; x.fill(); } }
-function photo(x, px, py, w, h) {
-  const gr = x.createLinearGradient(0, py, 0, py + h); gr.addColorStop(0, '#79bdf0'); gr.addColorStop(1, '#e9f3fb');
-  rr(x, px, py, w, h, 14); x.fillStyle = gr; x.fill();
-  x.save(); x.beginPath(); x.roundRect(px, py, w, h, 14); x.clip();
-  x.fillStyle = '#ffd27a'; x.beginPath(); x.arc(px + w * 0.74, py + h * 0.32, h * 0.14, 0, TAU); x.fill();
-  x.fillStyle = '#3f8f6a'; x.beginPath(); x.moveTo(px, py + h); x.lineTo(px + w * 0.34, py + h * 0.42); x.lineTo(px + w * 0.58, py + h * 0.74); x.lineTo(px + w * 0.78, py + h * 0.5); x.lineTo(px + w, py + h * 0.88); x.lineTo(px + w, py + h); x.closePath(); x.fill();
-  x.fillStyle = '#2f6f52'; x.beginPath(); x.moveTo(px, py + h); x.lineTo(px + w * 0.2, py + h * 0.66); x.lineTo(px + w * 0.46, py + h); x.closePath(); x.fill();
-  x.restore();
-}
-const phoneTex = (mode) => paintTex(240, 480, (x) => {
-  rr(x, 0, 0, 240, 480, 30); x.fillStyle = '#f5f1e8'; x.fill();
-  x.fillStyle = mode ? (mode === 'sms' ? '#3b8fe0' : '#f29a2e') : '#2b3a52'; x.fillRect(0, 0, 240, 62);
-  rr(x, 90, 16, 60, 12, 6); x.fillStyle = 'rgba(0,0,0,.35)'; x.fill();
-  if (mode === 'sms') { rr(x, 22, 110, 196, 112, 24); x.fillStyle = '#ffffff'; x.fill(); x.strokeStyle = '#d9d2c3'; x.lineWidth = 3; x.stroke(); lines(x, 44, 138, 150, 3); }
-  else if (mode === 'mms') { rr(x, 22, 96, 196, 238, 24); x.fillStyle = '#ffffff'; x.fill(); x.strokeStyle = '#d9d2c3'; x.lineWidth = 3; x.stroke(); photo(x, 38, 112, 164, 120); lines(x, 44, 254, 150, 2); }
-  else { x.fillStyle = 'rgba(0,0,0,.05)'; for (let i = 0; i < 3; i++) { rr(x, 22, 110 + i * 90, 150, 60, 20); x.fill(); } }
-});
-const packTex = (mode) => paintTex(256, mode === 'mms' ? 256 : 160, (x, w, h) => {
-  rr(x, 6, 6, w - 12, h - 12, 34); x.fillStyle = '#ffffff'; x.fill(); x.lineWidth = 8; x.strokeStyle = mode === 'mms' ? '#f29a2e' : '#3b8fe0'; x.stroke();
-  if (mode === 'mms') { photo(x, 28, 28, 200, 128); lines(x, 36, 176, 184, 2, '#8a8176', 14, 30); } else lines(x, 36, 44, 184, 3, '#8a8176', 16, 36);
-});
-const discTex = (mode) => paintTex(256, 256, (x) => {
-  const c = mode === 'sms' ? ['#ffffff', '#e7efff'] : ['#ffe3b3', '#ffc269'];
-  const gr = x.createRadialGradient(100, 90, 10, 128, 128, 140); gr.addColorStop(0, c[0]); gr.addColorStop(1, c[1]);
-  x.fillStyle = gr; x.beginPath(); x.arc(128, 128, 126, 0, TAU); x.fill();
-  if (mode === 'sms') { x.fillStyle = '#2b2620'; x.font = '800 44px Tajawal'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('SMS', 128, 70); lines(x, 62, 118, 132, 3, '#3b8fe0', 13, 28); }
-  else { x.fillStyle = '#2b2620'; x.font = '800 44px Tajawal'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('MMS', 128, 56); photo(x, 62, 86, 132, 96); lines(x, 66, 198, 124, 1, '#8a5a12', 12, 20); }
-});
-
-function phoneMesh(texIdle, ry) {
-  const g = new THREE.Group(); const pw = 0.1, ph = 0.2, pd = 0.012;
-  const b = new THREE.Mesh(RB(pw, ph, pd, 0.016), glossy(0xe9e2d2, { roughness: 0.25 })); b.position.y = ph / 2 + 0.01; g.add(b);
-  const e = new THREE.Mesh(RB(pw + 0.003, ph + 0.003, pd * 0.3, 0.017), goldMat()); e.position.y = ph / 2 + 0.01; g.add(e);
-  const scr = new THREE.Mesh(new THREE.PlaneGeometry(pw * 0.93, ph * 0.955), new THREE.MeshBasicMaterial({ map: texIdle, toneMapped: false })); scr.position.set(0, ph / 2 + 0.01, pd / 2 + 0.0008); g.add(scr);
-  const bk = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.003, 28), goldMat()); bk.rotation.x = Math.PI / 2; bk.position.set(0, ph / 2 + 0.03, -pd / 2 - 0.0016); g.add(bk);
-  const foot = new THREE.Mesh(RB(0.07, 0.01, 0.05, 0.005), goldMat()); foot.position.y = 0.005; g.add(foot);
-  g.scale.setScalar(1.25); g.userData.scr = scr; g.userData.top = ph + 0.01; g.rotation.x = -0.1; g.rotation.y = ry;
-  b.castShadow = true; return g;
-}
+const BLUE = 0x3b8fe0, GOLD = 0xd4ad55, ORG = 0xf29a2e, PX = 0.196, PZ = -0.030, MASTZ = -0.088, MH = 0.300;
+const rr = (c, x, y, w, h, r, f) => { c.fillStyle = f; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); }, land = (c, x, y, w, h) => { c.save(); c.beginPath(); c.roundRect(x, y, w, h, 14); c.clip(); const q = c.createLinearGradient(0, y, 0, y + h); q.addColorStop(0, '#6fbdf5'); q.addColorStop(1, '#fdf0d2'); c.fillStyle = q; c.fillRect(x, y, w, h); c.fillStyle = '#ffd05a'; c.beginPath(); c.arc(x + w * 0.72, y + h * 0.34, h * 0.15, 0, TAU); c.fill(); [['#5aa86f', 0, 0.36, 0.42, 0.62], ['#3f8a5f', 0.30, 0.68, 0.52, 1.02], ['#2f6f52', -0.2, 0.16, 0.66, 0.50]].forEach(([k, a, m, t, b]) => { c.fillStyle = k; c.beginPath(); c.moveTo(x + w * a, y + h); c.lineTo(x + w * m, y + h * t); c.lineTo(x + w * b, y + h); c.closePath(); c.fill(); }); c.restore(); };
 
 export default function build(ctx) {
-  const S = scene(ctx, meta, 0.98), g = S.g;
-  // tray
-  const tray = new THREE.Group(); g.add(tray);
-  const slab = new THREE.Mesh(RB(0.64, 0.02, 0.28, 0.05), glossy(0x24405f, { roughness: 0.4, clearcoat: 0.5 })); slab.position.y = 0.01; tray.add(slab);
-  const trim = new THREE.Mesh(RB(0.648, 0.006, 0.288, 0.052), goldMat()); trim.position.y = 0.011; tray.add(trim);
-  const foot = new THREE.Mesh(RB(0.54, 0.012, 0.2, 0.04), mat(0x3a332b)); foot.position.y = -0.002; tray.add(foot);
-  slab.castShadow = true; S.part(tray, 0.1, { rise: 0.0, dur: 0.8 });
-  g.add(Object.assign(contactShadow(0.95, 0.5, 0.4), {}));
-  const wash = lightPool(0x5aa8ff, 0.4, 0.0); wash.scale.set(0.9, 0.9, 1); wash.position.y = 0.023; g.add(wash);
-  const top = 0.022;
+  const S = scene(ctx, meta), g = S.g, T = timers(S), zone = zones(g), gold = brass(), oak = wood(0x9a6136, { scale: 2.6 }), pearl = enamel(0xfbf7ee, { roughness: 0.28 });
+  lay(S, sunlight(1.05, 0.95, { turn: 0.4, tile: 0.9, k: 0.8 }), { delay: 0.2 }); lay(S, contact(0.86, 0.62, 0.62), { delay: 0.1 }); S.part(slab(0.632, 0.408, 0x2a8fae, { z: 0.020 }), 0, { dur: 0.8, rise: 0.04 }); const rays = new THREE.Mesh(new THREE.PlaneGeometry(0.60, 0.376).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, opacity: 0.5, map: picture(1024, 640, (c, w, h) => { c.clearRect(0, 0, w, h); c.strokeStyle = 'rgba(255,255,255,.55)'; for (let i = 1; i < 9; i++) { c.lineWidth = 5 - i * 0.4; c.beginPath(); c.arc(w / 2, h * 0.21, i * 66, 0, TAU); c.stroke(); } }) })); rays.position.set(0, TOP - 0.0006, 0.020); S.part(rays, 0.4, { rise: 0 });
 
-  const T = { idle: phoneTex(null), sms: phoneTex('sms'), mms: phoneTex('mms') };
-  const snd = phoneMesh(T.idle, 0.38); snd.position.set(-0.22, top, 0.0); g.add(snd); S.part(snd, 0.8, { rise: 0.1 });
-  const rcv = phoneMesh(T.idle, -0.38); rcv.position.set(0.22, top, 0.0); g.add(rcv); S.part(rcv, 1.0, { rise: 0.1 });
+  // ---------------- the mast: four legs, crossed bars, two dishes and a lamp
+  const mast = new THREE.Group(); mast.position.set(0, TOP, MASTZ); S.part(mast, 0.3, { rise: 0.08 }); const foot = plinth(0xffd27a, 0.062, 0.018, { glowSize: 0.2 }); mast.add(foot); const rod = (a, b, r, m = gold) => { const d = b.clone().sub(a), q = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 10), m); q.position.copy(a).add(b).multiplyScalar(0.5); q.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); mast.add(on(q)); }, w = (y) => 0.036 - 0.029 * (y / MH), C = [[-1, -1], [1, -1], [1, 1], [-1, 1]], at = (i, y) => V(C[i][0] * w(y), 0.020 + y, C[i][1] * w(y)), LV = [0, 0.052, 0.100, 0.144, 0.184, 0.220, 0.252]; for (let i = 0; i < 4; i++) { rod(at(i, 0), at(i, 0.262), 0.0024); LV.forEach((y, k) => { const j = (i + 1) % 4; if (k) rod(at(i, y), at(j, y), 0.0013); if (k < 6) { rod(at(i, y), at(j, LV[k + 1]), 0.0010); rod(at(j, y), at(i, LV[k + 1]), 0.0010); } }); }
+  const head = lathe([[0, 0], [0.013, 0], [0.014, 0.003], [0.008, 0.007], [0.0052, 0.012], [0.0052, 0.020], [0.010, 0.024], [0.011, 0.028], [0, 0.028]], gold, 36); head.position.y = 0.280; mast.add(on(head)); const bulbM = new THREE.MeshPhysicalMaterial({ color: 0xffe6a0, emissive: 0xffb93a, emissiveIntensity: 0.9, roughness: 0.08, clearcoat: 1 }), bulb = mesh(new THREE.SphereGeometry(0.0135, 30, 22), bulbM, 0, 0.320, 0), bg = glow(0xffd27a, 0.13, 0); bg.position.y = 0.320; bg.renderOrder = 7; mast.add(bulb, bg); [-1, 1].forEach((s) => { const d = new THREE.Group(), b = lathe([[0, 0], [0.008, 0.0008], [0.016, 0.0034], [0.0225, 0.0080], [0.0215, 0.0088], [0.015, 0.0046], [0.007, 0.0020], [0, 0.0014]], pearl, 40), n = mesh(new THREE.CylinderGeometry(0.0008, 0.0008, 0.014, 6), gold, 0, 0.008, 0), t = mesh(new THREE.SphereGeometry(0.0022, 12, 10), enamel(0xe0463a), 0, 0.0155, 0), r = hoop(0.0222, 0.0016, 0.0018, gold); r.position.y = 0.0084; d.add(b, n, t, r); d.rotation.z = -s * 1.15; d.rotation.y = 0.0; d.position.set(s * 0.013, 0.232, 0.010); mast.add(on(d)); }); const waves = [0, 1, 2].map(() => { const m = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.0015, 8, 70).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffe6a0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); m.position.y = 0.320; m.renderOrder = 7; mast.add(m); return m; });
 
-  // relay tower (centre)
-  const tw = new THREE.Group(); tw.position.y = top; g.add(tw);
-  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.02, 0.3, 16), glossy(0xe9e2d2, { roughness: 0.35 })); mast.position.y = 0.15; tw.add(mast);
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.02, 28), goldMat()); base.position.y = 0.01; tw.add(base);
-  [0.09, 0.17, 0.24].forEach((y, i) => { const r = new THREE.Mesh(new THREE.TorusGeometry(0.034 - i * 0.009, 0.003, 8, 36), goldMat()); r.rotation.x = Math.PI / 2; r.position.y = y; tw.add(r); });
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.019, 22, 16), GL(0xffe3a0, 0.9)); ball.position.y = 0.32; tw.add(ball);
-  const bglow = glow(0xffd27a, 0.15, 0.7); bglow.position.y = 0.32; tw.add(bglow);
-  mast.castShadow = true; base.castShadow = true;
-  const twHit = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.4, 0.16), new THREE.MeshBasicMaterial({ visible: false })); twHit.position.y = 0.18; tw.add(twHit);
-  S.part(tw, 1.2, { rise: 0.1 });
-  const sig = [0, 1].map((i) => { const r = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.0015, 8, 48), new THREE.MeshBasicMaterial({ color: 0xffc860, transparent: true, opacity: 0, toneMapped: false, depthWrite: false })); r.position.y = top + 0.32; g.add(r); return r; });
+  // ---------------- two phones
+  const face = (m) => (c, W, H) => { c.fillStyle = '#f4efe4'; c.fillRect(0, 0, W, H); const k = m === 'sms' ? '#3b8fe0' : m === 'mms' ? '#f29a2e' : '#2b3a52'; c.fillStyle = k; c.fillRect(0, 0, W, 86); rr(c, W / 2 - 60, 34, 120, 18, 9, 'rgba(255,255,255,.65)'); if (m === 'sms') { rr(c, 34, 150, W - 68, 190, 34, '#3b8fe0'); [0, 1, 2].forEach((i) => rr(c, 70 + (i === 2 ? 90 : 0), 190 + i * 42, W - 140 - (i === 2 ? 90 : 0), 20, 10, 'rgba(255,255,255,.92)')); } else if (m === 'mms') { rr(c, 34, 130, W - 68, 350, 34, '#ffffff'); land(c, 56, 152, W - 112, 200); [0, 1].forEach((i) => rr(c, 60 + i * 90, 384 + i * 42, W - 120 - i * 90, 20, 10, '#f29a2e')); } else [0, 1, 2].forEach((i) => rr(c, 34 + (i % 2) * 74, 140 + i * 124, W - 142, 86, 26, i % 2 ? '#dfe9f2' : '#e9dfcb')); rr(c, 34, H - 92, W - 140, 56, 28, '#ffffff'); c.fillStyle = k; c.beginPath(); c.arc(W - 62, H - 64, 28, 0, TAU); c.fill(); }, phone = (x, col) => { const o = new THREE.Group(); o.position.set(x, TOP, PZ); const pl = plinth(col, 0.058, 0.022, { glowSize: 0.34 }); o.add(pl); const b = new THREE.Group(); b.position.y = pl.userData.top; b.rotation.set(-0.12, -x * 0.9, 0); o.add(b); const W = 0.106, H = 0.190, c = box(W, H, 0.012, 0.011, enamel(0x1c2029, { roughness: 0.18 })), e = box(W + 0.003, H + 0.003, 0.0052, 0.004, gold), map = picture(400, 720, face(null)), sm = new THREE.MeshStandardMaterial({ map, roughness: 0.2, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.28 }), s = mesh(new THREE.PlaneGeometry(W - 0.010, H - 0.020), sm, 0, H / 2 + 0.003, 0.0064), cr = box(0.050, 0.010, 0.026, 0.003, gold); c.position.y = e.position.y = H / 2 + 0.003; cr.position.y = 0.003; b.add(on(c), on(e), s, on(cr)); S.part(o, 0.45, { rise: 0.06 }); return { o, b, pl, sm, set: (m) => map.userData.redraw(face(m)), k: 0 }; }, snd = phone(PX, BLUE), rcv = phone(-PX, ORG); snd.set('sms');
+  let tch = null, std = null; people().then((P) => { tch = teacher(P); tch.g.position.set(PX - 0.086, TOP, PZ + 0.060); tch.g.rotation.y = 0.35; tch.g.scale.setScalar(0.94); g.add(tch.g); std = student(P, 1); std.g.position.set(-PX + 0.084, TOP, PZ + 0.066); std.g.rotation.y = Math.PI + 0.35; std.g.scale.setScalar(1.0); g.add(std.g); });
 
-  // mode discs (front of the tray)
-  const mkDisc = (mode, x, col) => {
-    const o = new THREE.Group(); o.position.set(x, top, 0.2); g.add(o); const d = new THREE.Group(); o.add(d);
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.056, 0.018, 48), glossy(0xf6efdf, { roughness: 0.3 })); body.position.y = 0.009; d.add(body);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.0525, 0.004, 10, 56), goldMat()); rim.rotation.x = Math.PI / 2; rim.position.y = 0.018; d.add(rim);
-    const face = new THREE.Mesh(new THREE.CircleGeometry(0.047, 48), new THREE.MeshBasicMaterial({ map: discTex(mode), toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); face.rotation.x = -Math.PI / 2; face.position.y = 0.0186; d.add(face);
-    body.castShadow = true;
-    const dHit = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.06, 12), new THREE.MeshBasicMaterial({ visible: false })); dHit.position.y = 0.02; o.add(dHit);
-    S.part(o, 2.0 + (mode === 'mms' ? 0.2 : 0), { rise: 0.06 });
-    return { o, d, mode, col };
-  };
-  const dSms = mkDisc('sms', -0.1, BLUE), dMms = mkDisc('mms', 0.1, ORG);
+  // ---------------- what a message can carry: an envelope, or a framed picture
+  const envelope = () => { const o = new THREE.Group(), b = box(0.052, 0.036, 0.006, 0.003, pearl), s = new THREE.Shape(); s.moveTo(-0.0245, 0.0165); s.lineTo(0.0245, 0.0165); s.lineTo(0, -0.0035); s.closePath(); const f = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.0012, bevelEnabled: true, bevelSize: 0.0007, bevelThickness: 0.0006, bevelSegments: 2 }), enamel(BLUE, { roughness: 0.3 })), k = lathe([[0, 0], [0.0052, 0], [0.0058, 0.0012], [0, 0.0024]], enamel(0xe0463a, { roughness: 0.2 }), 24); f.position.z = 0.0034; k.rotation.x = Math.PI / 2; k.position.set(0, -0.0028, 0.0050); o.add(b, f, k); return on(o); }, framed = () => { const o = new THREE.Group(), b = box(0.060, 0.046, 0.006, 0.003, enamel(ORG, { roughness: 0.3 })), r = box(0.054, 0.040, 0.0072, 0.002, gold), p = mesh(new THREE.PlaneGeometry(0.049, 0.035), new THREE.MeshStandardMaterial({ roughness: 0.4, map: picture(392, 280, (c, w, h) => land(c, 0, 0, w, h)) }), 0, 0, 0.0038); o.add(b, r, p); return on(o); };
+  const keys = [['sms', BLUE, 0.088, envelope()], ['mms', ORG, -0.088, framed()]].map(([m, c, x, it]) => { const o = plinth(c, 0.052, 0.024, { glowSize: 0.26 }); o.position.set(x, TOP, 0.126); S.part(o, 0.7, { rise: 0.04 }); it.position.y = o.userData.top + 0.030; it.rotation.x = -0.35; it.scale.setScalar(1.32); o.add(it); const w = 0.112, tag = words(m.toUpperCase(), w, { border: c, size: 92, px: 420 }); tag.position.set(x, TOP + 0.004, 0.196); g.add(tag); return { m, c, x, o, it, tag, w, hit: 0 }; }), fly = { sms: envelope(), mms: framed() }; Object.values(fly).forEach((o) => { o.visible = false; g.add(o); }); const tail = Array.from({ length: 10 }, () => { const s = glow(BLUE, 0.030, 0); s.renderOrder = 8; g.add(s); return s; });
+  const A = V(PX, TOP + 0.150, PZ + 0.02), M = V(0, TOP + 0.345, MASTZ + 0.012), B = V(-PX, TOP + 0.140, PZ + 0.02), c1 = new THREE.QuadraticBezierCurve3(A, V(PX * 0.62, TOP + 0.35, PZ + 0.01), M), c2 = new THREE.QuadraticBezierCurve3(M, V(-PX * 0.62, TOP + 0.35, PZ + 0.01), B), pos = (u, o) => (u < 0.5 ? c1.getPoint(u * 2, o) : c2.getPoint(u * 2 - 1, o));
 
-  // packets
-  const mkPack = (mode, w, h) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: packTex(mode), transparent: true, side: THREE.DoubleSide, toneMapped: false })); m.visible = false; m.renderOrder = 7; g.add(m); return m; };
-  const pk = { sms: mkPack('sms', 0.056, 0.035), mms: mkPack('mms', 0.07, 0.07) };
-  const trail = glow(0xffd27a, 0.08, 0); g.add(trail);
-  const A = new THREE.Vector3(-0.22, top + 0.17, 0.03), Tp = new THREE.Vector3(0, top + 0.32, 0.01), R = new THREE.Vector3(0.22, top + 0.17, 0.03);
-  const c1 = new THREE.QuadraticBezierCurve3(A, new THREE.Vector3(-0.13, top + 0.4, 0.04), Tp), c2 = new THREE.QuadraticBezierCurve3(Tp, new THREE.Vector3(0.13, top + 0.4, 0.04), R);
-
-  let mode = 'sms', sent = 0, lastLaunch = 3.0, flying = null, arrivedMode = null, seen = { sms: false, mms: false, tower: false }, fin = false;
-  const press = { sms: 0, mms: 0 };
-  const upd = () => { snd.userData.scr.material.map = T[mode]; };
-  function pick(m) {
-    mode = m; seen[m] = true; press[m] = 1; upd(); (m === 'sms' ? dSms : dMms).d.userData.k = 1;
-    burstAt(S, (m === 'sms' ? dSms : dMms).o, m === 'sms' ? BLUE : ORG, 22, 0.35, 0.028); lastLaunch = Math.min(lastLaunch, S.now - 1.0);
-    if (m === 'sms') ctx.ui.card({ tag: 'رسائل نصية قصيرة', title: 'SMS', body: 'رسائل نصية قصيرة بين المشتركين في شبكة الهاتف النقال، ويمكن بها نقل البيانات ودخول صفحات الواب WAP.', color: BLUE });
-    else ctx.ui.card({ tag: 'وسائط متعددة', title: 'MMS', body: 'خدمة إرسال الوسائط المتعددة، تدمج النص المرسَل بالرسوم والجرافيك والصور.', color: ORG });
-    ctx.ui.hud(seen.sms && seen.mms && !seen.tower ? 'المس برج الإرسال' : (m === 'sms' ? 'نص مجرّد' : 'نص وصورة'));
-    check();
-  }
-  function check() { if (!fin && seen.sms && seen.mms && seen.tower) { fin = true; ctx.ui.done(); } }
-  S.touch(dSms.o, () => pick('sms'), { color: BLUE, size: 0.15, wake: 3.2 });
-  S.touch(dMms.o, () => pick('mms'), { color: ORG, size: 0.15, wake: 3.4 });
-  S.touch(tw, () => {
-    seen.tower = true; burstAt(S, ball, 0xffd27a, 30, 0.5, 0.03); sigK = 1;
-    ctx.ui.card({ tag: 'مركز الإرسال', title: 'الرسالة تعبر المركز', body: 'تعبر الرسائل مركز الإرسال الرئيس الذي يعالجها ويديرها قبل أن تصل إلى المستلم.', color: GOLD }); check();
-  }, { color: 0xffd27a, size: 0.2, at: new THREE.Vector3(0, 0.28, 0), wake: 3.6 });
-  S.touch(rcv, () => { burstAt(S, rcv, 0xffd27a, 18, 0.3, 0.025); ctx.ui.card({ tag: 'التواصل', title: 'محاضر وطالب', body: 'تقدم الرسائل النصية والوسائط المتعددة فرصاً جيدة للتواصل بين المحاضرين والطلاب.', color: GOLD }); }, { color: 0xffd27a, size: 0.17, at: new THREE.Vector3(0, 0.12, 0.02), wake: 4.0 });
-  let sigK = 0;
-  ctx.ui.hud('اختر ما تحمله الرسالة');
+  let mode = 'sms', last = 0.6, air = null, sig = 0, over = false; const seen = { sms: false, mms: false, tower: false }, check = () => { if (!over && seen.sms && seen.mms && seen.tower) { over = true; T.at(1.4, () => { S.burst(V(0, TOP + 0.33, MASTZ), 0xffd27a, 46, 0.5, 0.034); ctx.ui.done(); }); } };
+  const pick = (k) => { if (S.now < 1.8) return; const m = k.m; mode = m; seen[m] = true; k.hit = 1; snd.set(m); ctx.sfx.pop?.(); S.burst(V(k.x, TOP + 0.07, 0.14), k.c, 18, 0.3, 0.024); last = Math.min(last, S.now - 2.9); if (m === 'sms') ctx.ui.card({ tag: 'رسائل نصية قصيرة', title: 'SMS', body: 'رسائل نصية قصيرة بين المشتركين في شبكة الهاتف النقال، ويمكن بها نقل البيانات ودخول صفحات الواب WAP.', color: BLUE }); else ctx.ui.card({ tag: 'وسائط متعددة', title: 'MMS', body: 'خدمة إرسال الوسائط المتعددة، تدمج النص المرسَل بالرسوم والجرافيك والصور.', color: ORG }); ctx.ui.hud(seen.sms && seen.mms && !seen.tower ? 'المس برج الإرسال' : (m === 'sms' ? 'نص مجرّد' : 'نص وصورة')); check(); };
+  keys.forEach((k) => ctx.tap(zone(0.13, 0.09, 0.12, V(k.x, TOP + 0.04, 0.140)), () => pick(k))); ctx.tap(zone(0.11, 0.33, 0.08, V(0, TOP + 0.17, MASTZ)), () => { seen.tower = true; sig = 1; ctx.sfx.good?.(); S.burst(V(0, TOP + 0.32, MASTZ), 0xffd27a, 30, 0.45, 0.028); ctx.ui.card({ tag: 'مركز الإرسال', title: 'الرسالة تعبر المركز', body: 'تعبر الرسائل مركز الإرسال الرئيس الذي يعالجها ويديرها قبل أن تصل إلى المستلم.', color: GOLD }); check(); }); ctx.tap(zone(0.14, 0.22, 0.08, V(-PX, TOP + 0.11, PZ)), () => { rcv.k = 1; ctx.sfx.pop?.(); ctx.ui.card({ tag: 'التواصل', title: 'محاضر وطالب', body: 'تقدم الرسائل النصية والوسائط المتعددة فرصاً جيدة للتواصل بين المحاضرين والطلاب.', color: GOLD }); }); ctx.ui.hud('اختر ما تحمله الرسالة'); const p0 = V();
 
   S.loop((t, dt, e) => {
-    wash.material.opacity = 0.4 * ease((t - 0.5) / 1.2) * e;
-    bglow.material.opacity = 0.55 + 0.25 * Math.sin(t * 3);
-    sigK = Math.max(0, sigK - dt * 0.6);
-    sig.forEach((r, i) => { const u = (t * 0.6 + i * 0.5) % 1; r.rotation.x = Math.PI / 2; r.scale.setScalar(0.4 + u * 1.5); r.material.opacity = (0.4 + sigK * 0.5) * (1 - u) * ease((t - 1.5) / 1) * e; r.visible = r.material.opacity > 0.01; });
-    [dSms, dMms].forEach((d) => { const on = mode === d.mode; const k = d.d.userData.k || 0; d.d.userData.k = Math.max(0, k - dt * 3); d.d.position.y = (on ? -0.004 : 0) - 0.006 * Math.sin(Math.min(1, d.d.userData.k) * Math.PI); d.d.scale.setScalar(on ? 1.06 : 0.95); });
-    // flight
-    if (!flying && t - lastLaunch > 3.4 && t > 3.0) { flying = { t0: t, mode }; lastLaunch = t; sent++; }
-    if (flying) {
-      const u = (t - flying.t0) / 3.0, P_ = pk[flying.mode], o = pk[flying.mode === 'sms' ? 'mms' : 'sms']; o.visible = false;
-      if (u >= 1) { P_.visible = false; trail.material.opacity = 0; rcv.userData.scr.material.map = T[flying.mode]; arrivedMode = flying.mode; burstAt(S, rcv, flying.mode === 'sms' ? BLUE : ORG, flying.mode === 'sms' ? 8 : 30, 0.3, 0.022); flying = null; }
-      else {
-        const k = sm(u); const pos = k < 0.5 ? c1.getPoint(k * 2) : c2.getPoint((k - 0.5) * 2);
-        P_.visible = true; P_.position.copy(pos); P_.rotation.z = Math.sin(u * 8) * 0.1; const pop = u < 0.12 ? sm(u / 0.12) : 1; P_.scale.setScalar(1.7 * pop * (0.9 + 0.1 * Math.sin(u * 20))); P_.position.y += 0.002;
-        trail.position.copy(pos); trail.material.opacity = 0.5; trail.material.color.setHex(flying.mode === 'sms' ? BLUE : ORG);
-        if (u > 0.47 && u < 0.53) { sigK = Math.max(sigK, 0.5); }
-      }
-    }
+    T.run(t); sig = Math.max(0, sig - dt * 0.6); snd.k = Math.max(0, snd.k - dt * 1.2); rcv.k = Math.max(0, rcv.k - dt * 1.2); if (!air && t - last > 3.4 && t > 2.4) { air = { t0: t, m: mode, st: false }; last = t; snd.k = 1; ctx.sfx.whoosh?.(); }
+    if (air) { const u = (t - air.t0) / 2.8, o = fly[air.m]; if (u >= 1) { o.visible = false; rcv.set(air.m); rcv.k = 1; S.burst(B, air.m === 'sms' ? BLUE : ORG, air.m === 'sms' ? 12 : 28, 0.3, 0.024); air = null; last = t; } else { const f = smooth(u); if (!air.st && f > 0.5) { air.st = true; sig = Math.max(sig, 0.75); } o.visible = e > 0.3; pos(f, o.position); const k = Math.min(1, u * 7, (1 - u) * 7); o.scale.setScalar(1.18 * k); o.rotation.set(-0.15, Math.sin(u * 7) * 0.5, Math.sin(u * 9) * 0.10); tail.forEach((s, i) => { const q = f - 0.016 * (i + 1); s.material.color.setHex(air.m === 'sms' ? 0x7fc8ff : 0xffc878); s.material.opacity = q > 0 ? 0.55 * (1 - i / 10) * k * e : 0; if (q > 0) { pos(q, s.position); s.position.z -= 0.008; } }); } } else tail.forEach((s) => { s.material.opacity = 0; });
+    bulbM.emissiveIntensity = 0.8 + 0.3 * Math.sin(t * 4) + 1.6 * sig; bg.material.opacity = (0.26 + 0.06 * Math.sin(t * 4) + 0.4 * sig) * e; foot.userData.glow.material.opacity = (0.08 + 0.2 * sig) * e; waves.forEach((m, i) => { const u = (t * 0.55 + i / 3) % 1; m.scale.setScalar(0.4 + u * 2.4); m.material.opacity = (0.30 + 0.5 * sig) * (1 - u) * clamp01((t - 1.4) * 2) * e; }); mast.rotation.y = Math.sin(t * 0.3) * 0.12;
+    [snd, rcv].forEach((p, i) => { const h = Math.sin(p.k * Math.PI); p.b.position.y = p.pl.userData.top + 0.010 * h; p.b.rotation.z = Math.sin(p.k * 26) * 0.035 * p.k; p.sm.emissiveIntensity = 0.26 + 0.3 * h; p.pl.userData.glow.material.opacity = (0.14 + 0.4 * h) * e; });
+    keys.forEach((k, i) => { const a = mode === k.m ? 1 : 0; k.hit = Math.max(0, k.hit - dt * 1.2); const h = Math.sin(k.hit * Math.PI); k.it.position.y = k.o.userData.top + 0.036 + 0.018 * h + Math.sin(t * 1.8 + i * 2) * 0.0024; k.it.rotation.y = Math.sin(t * 0.9 + i) * 0.35 + smooth(1 - k.hit) * (k.hit > 0 ? TAU : 0); k.o.userData.glow.material.opacity = (0.10 + 0.22 * a + 0.05 * Math.sin(t * 2.6 + i) + 0.35 * h) * e; k.o.userData.pad.material.emissiveIntensity = 0.08 + 0.4 * a; const q = clamp01((t - 1.3) * 2.2) * e; k.tag.visible = q > 0.02; setSpr(k.tag, k.w, q); });
+    const pk = easeBack(clamp01((t - 0.9) / 0.6)) * e; if (tch) { pose(tch.as[0], -1.1 - 0.5 * Math.sin(snd.k * Math.PI), -1.0, 0, dt, 5); pose(tch.as[1], -0.9, -1.1, 0, dt, 5); tch.head.rotation.y = Math.sin(t * 0.6) * 0.2 + 0.3; tch.g.scale.setScalar(Math.max(0.0001, 0.94 * pk)); } if (std) { const h = Math.sin(rcv.k * Math.PI); pose(std.as[0], -0.6 - 2.1 * h, -0.8 + 0.7 * h, 0, dt, 9); pose(std.as[1], -0.6, -0.8, 0, dt, 5); std.head.rotation.y = Math.sin(t * 0.7) * 0.25; std.body.position.y = 0.004 * h; std.g.scale.setScalar(Math.max(0.0001, pk)); }
   });
   return { update: S.update };
 }

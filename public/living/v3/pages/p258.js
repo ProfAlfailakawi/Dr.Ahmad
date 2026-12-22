@@ -1,8 +1,8 @@
 // p258: three years of spending as three stacks of turned discs, true to scale. Touch a stack and the part that was added
 // that year lifts off, flies to its tray at the front and leaves its place in glass, so the three rises stand side by side.
-import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, words, setSpr, many, band, TAU } from '../lib/atelier.js?v=46';
-import { props, prop } from '../lib/props.js?v=46';
-import { lightTube } from '../../kit.js?v=46';
+import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, words, setSpr, many, band, TAU } from '../lib/atelier.js?v=47';
+import { props, prop } from '../lib/props.js?v=47';
+import { lightTube } from '../../kit.js?v=47';
 
 export const meta = { free: true, center: [0.5, 0.58], typeLabel: 'قراءة الأرقام', title: 'نموّ الإنفاق على التعليم الإلكتروني' };
 const YEARS = [

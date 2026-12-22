@@ -1,155 +1,57 @@
-// p331 — التلاحم العضوي الوظيفي: a glass head (the mind), a phone (the machines) and a globe (the network) on a blue hexagon; touch each and light joins them.
-import * as THREE from 'three';
-import { P, ease, easeBack, clamp01, glow, lightTube } from '../../kit.js?v=46';
-import { rb, lathe, std, lit, gloss, glass, brass, add, grp, hit, Seq, Pulse, touch, chip, blob, at, TAU, GOLD } from '../lib/a2.js?v=46';
+// p331: mind, machine and web grow into one body. A brain on brass, the tablet of the printed page with the world coming
+// out of its glass, and a web of living nodes; light runs in the inlaid channels between them until a spark is born.
+import { THREE, scene, V, brass, wood, enamel, glow, easeBack, clamp01, smooth, contact, lay, sunlight, mesh, lathe, box, words, setSpr, picture, band, TAU } from '../lib/atelier.js?v=47';
+import { props, prop } from '../lib/props.js?v=47';
 
 export const meta = { free: true, center: [0.46, 0.66], typeLabel: 'مجسّم تفاعلي' };
-
-const BLUE = 0x2f5fb3, SKY = 0x4a97d8, CYAN = 0x7fd4ff;
+const GOLD = 0xd4ad55, TOP = 0.024, SPOT = [V(0.186, TOP, 0.034), V(0, TOP, -0.074), V(-0.186, TOP, 0.034)], CORE = V(0, TOP, 0.112);
 const INFO = [
   { name: 'العقل', title: 'العقل البشري', body: 'العصر الحالي هو عصر التلاحم العضوي الوظيفي بين العقل البشري والحاسبات الآلية.', col: 0xe8a33d },
-  { name: 'الحاسب', title: 'الحاسبات الآلية', body: 'مع انتشار الإنترنت الواسع تغيّرت طريقة التفكير بالنسبة للتعلم عما كانت عليه سابقاً.', col: SKY },
+  { name: 'الحاسب', title: 'الحاسبات الآلية', body: 'مع انتشار الإنترنت الواسع تغيّرت طريقة التفكير بالنسبة للتعلم عما كانت عليه سابقاً.', col: 0x4aa8ff },
   { name: 'الشبكة', title: 'الشبكة العنكبوتية', body: 'لم تعد المؤسسات التعليمية البيئة التعليمية الوحيدة لتقديم خدمات التعليم والتعلم.', col: 0x3fb7a4 },
 ];
 
-function screenTex() {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 480; const g = c.getContext('2d');
-  const gr = g.createLinearGradient(0, 0, 0, 480); gr.addColorStop(0, '#2b6fd0'); gr.addColorStop(1, '#16397d'); g.fillStyle = gr; g.fillRect(0, 0, 256, 480);
-  g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 7; g.lineCap = 'round';
-  [[40, 70, 120], [40, 100, 90], [40, 130, 105]].forEach(([x, y, w]) => { g.beginPath(); g.moveTo(x, y); g.lineTo(x + w, y); g.stroke(); });
-  g.lineWidth = 5; g.beginPath(); g.arc(128, 300, 80, 0, TAU); g.stroke();
-  g.beginPath(); g.ellipse(128, 300, 34, 80, 0, 0, TAU); g.stroke(); g.beginPath(); g.moveTo(48, 300); g.lineTo(208, 300); g.stroke();
-  g.beginPath(); g.moveTo(128, 220); g.lineTo(128, 380); g.stroke();
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
+// only the ball of the globe: the triangles that lie on its sphere
+function ball(geo) { const g = geo.clone(), p = g.attributes.position, ix = g.index ? g.index.array : Array.from({ length: p.count }, (_, i) => i); g.computeBoundingBox(); const top = g.boundingBox.max.y; let best = null; for (let r = 0.018; r < 0.06; r += 0.0005) for (let y = top - r - 0.012; y <= top - r + 0.002; y += 0.001) { let n = 0; for (let i = 0; i < p.count; i += 5) if (Math.abs(Math.hypot(p.getX(i), p.getY(i) - y, p.getZ(i)) - r) < 0.0006) n++; if (!best || n > best.n) best = { n, r, y }; } const keep = []; for (let i = 0; i < ix.length; i += 3) if ([0, 1, 2].every((k) => { const v = ix[i + k], d = Math.hypot(p.getX(v), p.getY(v) - best.y, p.getZ(v)); return d < best.r * 1.05; })) keep.push(ix[i], ix[i + 1], ix[i + 2]); g.setIndex(keep); const q = g.toNonIndexed(); q.computeBoundingBox(); return q; }
 
 export default function build(ctx) {
-  const g = new THREE.Group(); g.position.copy(P(meta.center[0], meta.center[1])); g.scale.setScalar(1.15); ctx.stage.add(g);
-  const seq = new Seq(), pulse = new Pulse();
-  blob(g, 0.8, 0.6, 0.3, 0, 0.02);
+  const S = scene(ctx, meta), g = S.g, gold = brass(), pale = brass(0xf0ddb0), walnut = wood(0x6b3f24, { scale: 2.2 }), oak = wood(0x9a6136, { scale: 2.6 }), hoop = (...q) => { const b = band(...q); b.rotation.x = Math.PI / 2; return b; };
+  lay(S, sunlight(1.05, 0.95, { turn: 0.4, tile: 0.9, k: 0.8 }), { delay: 0.2 }); lay(S, contact(0.84, 0.70, 0.62), { delay: 0.1 });
+  const on = (o) => { o.traverse((m) => { if (m.isMesh && !m.material.transparent) m.castShadow = m.receiveShadow = true; }); return o; }, zone = (w, h, d, p) => { const m = mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ visible: false }), p.x, p.y, p.z); g.add(m); return m; };
+  const hex = (r, h, bevel, m) => { const s = new THREE.Shape(); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } s.closePath(); return new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 3 }).rotateX(-Math.PI / 2), m); }, base = new THREE.Group(), rim = [[0.306, 0.014, 0.003, 0.003, walnut], [0.288, 0.003, 0.001, 0.0185, gold], [0.281, 0.0040, 0.001, 0.0185, enamel(0x4d8fdc, { roughness: 0.4 })], [0.256, 0.0046, 0.0008, 0.0185, gold], [0.252, 0.0052, 0.0008, 0.0185, enamel(0x1b3c8c, { roughness: 0.62, clearcoat: 0.2 })]]; rim.forEach(([r, h, b, y, m]) => { const q = hex(r, h, b, m); q.position.y = y; base.add(q); }); base.scale.z = 0.88; base.position.z = 0.016; S.part(on(base), 0, { dur: 0.8, rise: 0.04 });
 
-  // ---- hexagonal stage, echoing the printed hexagon
-  const hx = (r, y0, h, col, o = {}) => { const m = add(g, new THREE.CylinderGeometry(r, r, h, 6), std(col, { roughness: 0.4, ...o }), 0, y0 + h / 2, 0, true); m.rotation.y = Math.PI / 6; return m; };
-  const base = grp(g, 0, 0, 0);
-  const b1 = hx(0.29, 0, 0.02, SKY), b2 = hx(0.265, 0.02, 0.014, 0xeaf1fb), b3 = hx(0.245, 0.034, 0.012, BLUE);
-  [b1, b2, b3].forEach((m) => { g.remove(m); base.add(m); });
-  const ring = add(base, new THREE.TorusGeometry(0.245, 0.004, 6, 6), brass(), 0, 0.047, 0); ring.rotation.set(Math.PI / 2, 0, Math.PI / 6);
-  base.scale.setScalar(0.85); seq.add(base, 0.1, 0.9, { rise: 0.05 });
-  const Y = 0.046;
+  // ---------------- brass channels in the blue, and the light that runs in them
+  const chan = [], lane = (pts, col) => { const c = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.12), groove = new THREE.Mesh(new THREE.TubeGeometry(c, 60, 0.0030, 8), gold), l = new THREE.Mesh(new THREE.TubeGeometry(c, 60, 0.0040, 8), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, uniforms: { uT: { value: 0 }, uK: { value: 0 }, uC: { value: new THREE.Color(col) } }, vertexShader: 'varying float vU; void main(){ vU = uv.x; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying float vU; uniform float uT, uK; uniform vec3 uC; void main(){ float d = fract(vU * 2.0 - uT); float a = exp(-pow((d - 0.5) / 0.13, 2.0)); gl_FragColor = vec4(mix(uC, vec3(1.0), a * 0.8), step(vU, uK) * (0.35 + 1.3 * a) * step(0.001, uK)); }' })); groove.receiveShadow = true; groove.scale.y = 1; l.renderOrder = 5; S.part(groove, 0.5, { rise: 0.01 }); g.add(l); chan.push({ l, k: 0 }); }, Y = TOP + 0.0006; lane([V(0.186, Y, 0.060), V(0.150, Y, 0.112), V(0.090, Y, 0.112), V(0.044, Y, 0.112)], INFO[0].col); lane([V(0, Y, -0.030), V(0, Y, 0.010), V(0, Y, 0.040), V(0, Y, 0.072)], INFO[1].col); lane([V(-0.186, Y, 0.060), V(-0.150, Y, 0.112), V(-0.090, Y, 0.112), V(-0.044, Y, 0.112)], INFO[2].col); lane([V(0.160, Y, 0.000), V(0.120, Y, -0.052), V(0.090, Y, -0.066), V(0.064, Y, -0.070)], 0xffd27a); lane([V(-0.064, Y, -0.070), V(-0.090, Y, -0.066), V(-0.120, Y, -0.052), V(-0.160, Y, 0.000)], 0xffd27a);
 
-  // ---- the mind: a glass head in profile, facing the phone
-  const head = grp(g, -0.155, Y, -0.01);
-  const hg = glass(0xcfe8ff, 0.32);
-  add(head, new THREE.CylinderGeometry(0.03, 0.04, 0.05, 20), std(0x1e2f55, { roughness: 0.4 }), 0, 0.025, 0, true);
-  add(head, new THREE.CylinderGeometry(0.044, 0.05, 0.012, 24), brass(), 0, 0.006, 0);
-  const cran = add(head, new THREE.SphereGeometry(0.066, 20, 14), hg, -0.005, 0.145, 0); cran.scale.set(1.0, 0.95, 0.86);
-  const jaw = add(head, rb(0.07, 0.05, 0.075, 0.02, 3), hg, 0.022, 0.1, 0);
-  const nose = add(head, new THREE.ConeGeometry(0.012, 0.03, 10), hg, 0.07, 0.125, 0); nose.rotation.z = -Math.PI / 2 - 0.25;
-  const neck = add(head, new THREE.CylinderGeometry(0.026, 0.032, 0.05, 14), hg, -0.012, 0.062, 0);
-  const wire = add(head, new THREE.TorusGeometry(0.066, 0.0016, 6, 40), brass(), -0.005, 0.145, 0); wire.scale.set(1.0, 0.95, 1);
-  const wire2 = add(head, new THREE.TorusGeometry(0.066, 0.0016, 6, 40), brass(), -0.005, 0.145, 0); wire2.scale.set(1.0, 0.95, 1); wire2.rotation.y = Math.PI / 2;
-  const brainMat = lit(0xffb457, 0.4, { roughness: 0.3 });
-  const brain = add(head, new THREE.IcosahedronGeometry(0.036, 1), brainMat, -0.005, 0.15, 0);
-  const brainRing = add(head, new THREE.TorusGeometry(0.05, 0.0025, 6, 36), brass(), -0.005, 0.15, 0);
-  const brainHalo = glow(0xffb457, 0.2, 0.0); brainHalo.position.set(-0.005, 0.15, 0); head.add(brainHalo);
-  head.rotation.y = 0.2;
-  head.scale.setScalar(1.2); seq.add(head, 0.5, 0.9, { rise: 0.08 });
+  // ---------------- three stands
+  const stand = (p, col, r = 0.052) => { const o = new THREE.Group(); o.position.copy(p); const b = lathe([[0, 0], [r, 0], [r + 0.003, 0.003], [r + 0.002, 0.009], [r - 0.008, 0.013], [r - 0.010, 0.020], [r - 0.006, 0.025], [r - 0.006, 0.030], [0, 0.030]], oak, 64), pad = lathe([[0, 0.030], [r - 0.009, 0.030], [r - 0.009, 0.0322], [0, 0.0322]], enamel(col, { roughness: 0.3 }), 60), q = hoop(r - 0.007, 0.003, 0.003, gold); q.position.y = 0.0308; o.add(on(b), pad, q); const h = glow(col, 0.30, 0); h.position.y = 0.09; h.renderOrder = 1; o.add(h); S.part(o, 0.4 + p.x, { rise: 0.05 }); return { o, pad, h, k: 0, hit: 0 }; }, st = [stand(SPOT[0], INFO[0].col), stand(SPOT[1], INFO[1].col, 0.060), stand(SPOT[2], INFO[2].col)];
+  const bh = new THREE.Group(), cup = lathe([[0, 0.032], [0.020, 0.032], [0.021, 0.035], [0.008, 0.040], [0.0052, 0.046], [0.0052, 0.052], [0.014, 0.058], [0.022, 0.066], [0.0205, 0.0665], [0.013, 0.060], [0, 0.057]], gold, 44); st[0].o.add(on(cup), bh); bh.position.y = 0.058; let brain = null, bm = null;
 
-  // ---- the machine: a phone standing on a dock
-  const ph = grp(g, 0.0, Y, 0.03);
-  add(ph, rb(0.1, 0.012, 0.06, 0.005, 2), brass(), 0, 0.006, 0, true);
-  const body = grp(ph, 0, 0.012, 0); body.rotation.x = -0.12;
-  add(body, rb(0.082, 0.15, 0.012, 0.012, 3), std(0xf2f5fa, { roughness: 0.25, metalness: 0.2 }), 0, 0.077, 0, true);
-  const scr = add(body, new THREE.PlaneGeometry(0.07, 0.126), new THREE.MeshStandardMaterial({ map: screenTex(), emissive: 0xffffff, emissiveMap: null, emissiveIntensity: 0, roughness: 0.3 }), 0, 0.083, 0.0065);
-  scr.material.emissive.set(0x3a7ee0);
-  const scrBack = add(body, new THREE.PlaneGeometry(0.07, 0.126), std(0x1c2c55), 0, 0.083, -0.0065); scrBack.rotation.y = Math.PI;
-  const btn = add(body, new THREE.CylinderGeometry(0.005, 0.005, 0.002, 12), std(0x1c2c55), 0, 0.012, 0.0066); btn.rotation.x = Math.PI / 2;
-  const phHalo = glow(0x6fb4ff, 0.2, 0.0); phHalo.position.set(0, 0.09, 0.02); ph.add(phHalo);
-  ph.scale.setScalar(1.2); seq.add(ph, 0.7, 0.9, { rise: 0.08 });
+  // ---------------- the tablet; the world leaves its glass
+  const tab = new THREE.Group(); tab.position.set(0, 0.034, 0); tab.rotation.x = -0.10; st[1].o.add(tab); const TW = 0.128, TH = 0.176, sh = box(TW, TH, 0.012, 0.010, enamel(0xf7f8fb, { roughness: 0.22 })), ed = box(TW + 0.003, TH + 0.003, 0.0052, 0.003, gold), home = lathe([[0, 0], [0.0052, 0], [0.0056, 0.0006], [0.0044, 0.0010], [0, 0.0004]], pale, 28), cam = lathe([[0, 0], [0.0014, 0], [0, 0.0004]], enamel(0x2a3348), 14); sh.position.y = ed.position.y = TH / 2; home.rotation.x = cam.rotation.x = Math.PI / 2; home.position.set(0, 0.0105, 0.0061); cam.position.set(0, TH - 0.008, 0.0061); let hot = 0; const screenT = picture(560, 720, (c, w, h) => { const q = c.createLinearGradient(0, 0, w, h); q.addColorStop(0, '#2b66d8'); q.addColorStop(1, '#132f86'); c.fillStyle = q; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(255,255,255,.10)'; c.lineWidth = 2; for (let i = 0; i < 14; i++) { c.beginPath(); c.moveTo(0, i * 54); c.lineTo(w, i * 54); c.moveTo(i * 54, 0); c.lineTo(i * 54, h); c.stroke(); } c.fillStyle = 'rgba(255,255,255,.94)'; [[70, 220], [70, 160], [70, 190]].forEach(([x, l], i) => { c.beginPath(); c.roundRect(w - x - l, 76 + i * 44, l, 20, 10); c.fill(); }); ['#ffd05a', '#6fdc9a', '#ff8b7a'].forEach((k, i) => { c.fillStyle = k; c.beginPath(); c.roundRect(w - 150 - i * 112, h - 132, 84, 70, 16); c.fill(); }); }), scr = mesh(new THREE.PlaneGeometry(TW - 0.014, TH - 0.034), new THREE.MeshStandardMaterial({ map: screenT, roughness: 0.18, emissive: 0xffffff, emissiveMap: screenT, emissiveIntensity: 0.30 }), 0, TH / 2 + 0.004, 0.0064); tab.add(on(sh), on(ed), home, cam, scr); const world = new THREE.Group(); world.position.set(-0.026, TH / 2 + 0.002, 0.008); tab.add(world); let earth = null; const ringW = band(0.052, 0.003, 0.003, gold), port = new THREE.Mesh(new THREE.RingGeometry(0.040, 0.054, 64), new THREE.MeshBasicMaterial({ color: 0x8fd8ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); port.position.z = 0.0005; world.add(ringW, port);
 
-  // ---- the network: a wire globe on a brass cradle
-  const gl = grp(g, 0.165, Y, -0.01);
-  add(gl, new THREE.CylinderGeometry(0.03, 0.04, 0.012, 20), brass(), 0, 0.006, 0, true);
-  add(gl, new THREE.CylinderGeometry(0.004, 0.004, 0.06, 8), brass(), 0, 0.04, 0);
-  const sph = grp(gl, 0, 0.125, 0); sph.rotation.z = 0.35;
-  const coreMat = new THREE.MeshStandardMaterial({ color: 0x2c8c82, emissive: 0x3fb7a4, emissiveIntensity: 0.15, roughness: 0.3, transparent: true, opacity: 0.9 });
-  add(sph, new THREE.SphereGeometry(0.058, 18, 12), coreMat, 0, 0, 0);
-  const wmat = lit(0xeafffb, 0.6);
-  for (let i = 0; i < 3; i++) { const t = add(sph, new THREE.TorusGeometry(0.064, 0.0022, 5, 32), wmat, 0, 0, 0); t.rotation.y = (i * Math.PI) / 3; }
-  [-0.035, 0.035].forEach((y) => { const r = Math.sqrt(0.064 * 0.064 - y * y); const t = add(sph, new THREE.TorusGeometry(r, 0.002, 6, 40), wmat, 0, y, 0); t.rotation.x = Math.PI / 2; });
-  const eq = add(sph, new THREE.TorusGeometry(0.064, 0.0022, 5, 32), wmat, 0, 0, 0); eq.rotation.x = Math.PI / 2;
-  const glHalo = glow(0x5fe0cb, 0.2, 0.0); glHalo.position.set(0, 0.125, 0); gl.add(glHalo);
-  gl.scale.setScalar(1.2); seq.add(gl, 0.9, 0.9, { rise: 0.08 });
+  // ---------------- the web: nodes on a sphere, really tied to their neighbours
+  const web = new THREE.Group(); web.position.y = 0.100; st[2].o.add(web); const pst = lathe([[0, 0.032], [0.020, 0.032], [0.021, 0.035], [0.007, 0.039], [0.0040, 0.044], [0, 0.044]], gold, 40); st[2].o.add(on(pst)); const N = 46, R = 0.054, P = Array.from({ length: N }, (_, i) => { const y = 1 - 2 * (i + 0.5) / N, r = Math.sqrt(1 - y * y), a = i * 2.39996; return V(Math.cos(a) * r, y, Math.sin(a) * r).multiplyScalar(R); }), links = []; for (let i = 0; i < N; i++) { P.map((p, j) => [p.distanceTo(P[i]), j]).sort((a, b) => a[0] - b[0]).slice(1, 5).forEach(([, j]) => { if (!links.some(([a, b]) => (a === j && b === i) || (a === i && b === j))) links.push([i, j]); }); } const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = V(0, 1, 0), wire = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.0008, 0.0008, 1, 6), gold, links.length); links.forEach(([a, b], i) => { const d = P[b].clone().sub(P[a]), l = d.length(); Q.setFromUnitVectors(UP, d.normalize()); M4.compose(P[a].clone().add(P[b]).multiplyScalar(0.5), Q, V(1, l, 1)); wire.setMatrixAt(i, M4); }); const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.0034, 14, 10), new THREE.MeshPhysicalMaterial({ roughness: 0.2, clearcoat: 1 }), N), DC = [0x49d6c2, 0xffd05a, 0x6fb6ff, 0xff8b7a].map((c) => new THREE.Color(c)); P.forEach((p, i) => { M4.makeTranslation(p.x, p.y, p.z); if (i % 5 === 0) M4.scale(V(1.7, 1.7, 1.7)); dots.setMatrixAt(i, M4); dots.setColorAt(i, DC[i % 4]); }); wire.castShadow = dots.castShadow = true; const heart = mesh(new THREE.SphereGeometry(0.036, 40, 28), new THREE.MeshPhysicalMaterial({ color: 0x1d9c93, emissive: 0x19b8aa, emissiveIntensity: 0.25, roughness: 0.15, clearcoat: 1, transparent: true, opacity: 0.42, depthWrite: false }), 0, 0, 0); web.add(wire, dots, heart); const runners = Array.from({ length: 7 }, (_, i) => { const s = glow(0xffffff, 0.022, 0); s.renderOrder = 6; web.add(s); return { s, l: links[(i * 11) % links.length], u: i / 7 }; });
+  props('ac').then((M) => { brain = prop(M, 'brain', {}, { k: 1.24 }); const b = new THREE.Box3().setFromObject(brain); brain.position.y = -b.min.y; bh.add(brain); bm = brain.children[0].material; earth = prop(M, 'globe', {}, { k: 1 }); const inner = earth; inner.children.forEach((m) => { m.geometry = ball(m.geometry); }); const eb = new THREE.Box3().setFromObject(inner), c = eb.getCenter(new THREE.Vector3()); inner.children.forEach((m) => m.position.set(-c.x, -c.y, -c.z)); const w = new THREE.Group(); w.add(inner); w.rotation.z = 0.3; w.scale.setScalar(0.088 / (eb.max.y - eb.min.y)); w.position.z = 0.012; world.add(w); earth = inner; });
 
-  // ---- labels painted on the front rim of the stage
-  const parts = [head, ph, gl];
-  const lblX = [-0.155, 0.0, 0.165];
-  INFO.forEach((it, i) => {
-    const c = chip(it.name, 0, 0x1e2f55, { k: 0.8 }); c.position.set(lblX[i], Y + 0.045, 0.19); g.add(c); seq.add(c, 1.6 + i * 0.12, 0.5, { rise: 0.01 });
+  // ---------------- the spark in its bowl
+  const bowl = lathe([[0, 0], [0.030, 0], [0.032, 0.003], [0.026, 0.007], [0.012, 0.011], [0.010, 0.016], [0.020, 0.022], [0.034, 0.032], [0.0325, 0.0335], [0.018, 0.0255], [0, 0.022]], gold, 60), bo = new THREE.Group(); bo.position.copy(CORE); bo.add(on(bowl)); const bi = lathe([[0, 0.0224], [0.018, 0.0258], [0.0318, 0.0332], [0.0318, 0.0326], [0.018, 0.0250], [0, 0.0218]], enamel(0x173a72, { roughness: 0.3 }), 60); bo.add(bi); S.part(bo, 0.6, { rise: 0.03 }); const core = new THREE.Group(); core.position.set(0, 0.052, 0); bo.add(core); const gem = new THREE.Mesh(new THREE.IcosahedronGeometry(0.017, 0), new THREE.MeshPhysicalMaterial({ color: 0xffe29a, emissive: 0xffb93a, emissiveIntensity: 0.8, roughness: 0.08, clearcoat: 1, flatShading: true })), c1 = band(0.026, 0.0018, 0.0018, gold), c2 = band(0.031, 0.0014, 0.0014, gold), ch = glow(0xffd27a, 0.24, 0); ch.renderOrder = 7; core.add(gem, c1, c2, ch); core.scale.setScalar(0.0001);
+  const tags = INFO.map((I, i) => { const w = 0.128, s = words(I.name, w, { border: I.col, size: 88, px: 460 }); s.position.set(SPOT[i].x, TOP + 0.010, SPOT[i].z + (i === 1 ? 0.074 : 0.070)); if (i === 1) s.position.set(0, TOP + 0.010, 0.006); g.add(s); return { s, w }; });
+
+  const got = [false, false, false]; let n = 0, coreOn = false, ck = 0, over = false, boom = 0; const later = [], at = (d, f) => later.push([S.now + d, f]);
+  const touch = (i) => { if (S.now < 1.6) return; if (!got[i]) { got[i] = true; n++; } st[i].hit = 1; ctx.sfx.good?.(); S.burst(SPOT[i].clone().add(V(0, 0.11, 0.02)), INFO[i].col, 22, 0.32, 0.026); ctx.ui.card({ tag: 'التلاحم', title: INFO[i].title, body: INFO[i].body, color: INFO[i].col }); if (n === 3 && !coreOn) at(0.9, () => { coreOn = true; ctx.sfx.whoosh?.(); ctx.ui.hud('المس الشرارة'); }); else if (n < 3) ctx.ui.hud('المس بقية الأجزاء'); };
+  ctx.tap(zone(0.13, 0.16, 0.10, SPOT[0].clone().add(V(0, 0.08, 0.01))), () => touch(0)); ctx.tap(zone(0.16, 0.22, 0.08, SPOT[1].clone().add(V(0, 0.12, 0.01))), () => touch(1)); ctx.tap(zone(0.13, 0.17, 0.10, SPOT[2].clone().add(V(0, 0.085, 0.01))), () => touch(2));
+  ctx.tap(zone(0.12, 0.09, 0.08, CORE.clone().add(V(0, 0.045, 0.01))), () => { if (!coreOn) return; boom = 1; ctx.sfx.pop?.(); ctx.ui.card({ tag: 'التلاحم', title: 'عقل وحاسوب معاً', body: 'شبكات التواصل الاجتماعي تضيف وسائل جديدة لنقل الأفكار والمعلومات بين جميع الأطراف المشاركة في العملية التعليمية.', color: GOLD }); if (!over) { over = true; S.burst(CORE.clone().add(V(0, 0.06, 0)), 0xffd27a, 50, 0.5, 0.034); ctx.ui.done(); } }); let said = false;
+
+  S.loop((t, dt, e) => {
+    for (let i = later.length - 1; i >= 0; i--) if (t >= later[i][0]) { const f = later[i][1]; later.splice(i, 1); f(); } if (!said && t > 2.2) { said = true; ctx.ui.hud('المس العقل والجهاز والشبكة'); }
+    st.forEach((s, i) => { s.k = THREE.MathUtils.damp(s.k, got[i] ? 1 : 0, 3, dt); s.hit = Math.max(0, s.hit - dt * 1.2); s.h.material.opacity = (0.10 + 0.05 * Math.sin(t * 2 + i) + 0.22 * s.k + 0.35 * s.hit + 0.3 * boom) * e; s.pad.material.emissive.setHex(INFO[i].col); s.pad.material.emissiveIntensity = 0.1 + 0.4 * s.k; }); boom = Math.max(0, boom - dt * 0.7);
+    chan.forEach((c, i) => { const want = i < 3 ? got[i] : i === 3 ? got[0] && got[1] : got[1] && got[2]; c.k = Math.max(0, Math.min(1.02, c.k + dt * (want ? 0.9 : -1))); c.l.visible = c.k > 0.01 && e > 0.4; c.l.material.uniforms.uK.value = c.k; c.l.material.uniforms.uT.value = t * 1.1 + i * 0.3; });
+    bh.position.y = 0.0635 + Math.sin(t * 1.5) * 0.0016 + 0.014 * Math.sin(clamp01(st[0].hit) * Math.PI); bh.rotation.y = -0.4 + Math.sin(t * 0.5) * 0.5 + smooth(1 - st[0].hit) * (st[0].hit > 0 ? TAU : 0); if (bm && bm.emissive) { bm.emissive.setHex(0xff9a5a); bm.emissiveIntensity = (0.04 + 0.16 * st[0].k * (0.7 + 0.3 * Math.sin(t * 5))); }
+    scr.material.emissiveIntensity = 0.24 + 0.30 * st[1].k; world.position.z = 0.008 + 0.022 * smooth(st[1].k) + 0.010 * Math.sin(clamp01(st[1].hit) * Math.PI); world.scale.setScalar(0.80 + 0.22 * smooth(st[1].k)); port.material.opacity = (0.30 + 0.12 * Math.sin(t * 3) + 0.3 * st[1].k) * e; if (earth) earth.rotation.y = t * 0.5; tab.rotation.y = Math.sin(t * 0.45) * 0.10;
+    web.rotation.y = t * (0.35 + 0.5 * st[2].k); web.rotation.x = 0.25; web.position.y = 0.102 + Math.sin(t * 1.3) * 0.002; web.scale.setScalar(1 + 0.05 * st[2].k + 0.06 * Math.sin(clamp01(st[2].hit) * Math.PI)); heart.material.emissiveIntensity = 0.25 + 0.5 * st[2].k; runners.forEach((r, i) => { r.u += dt * (0.7 + 0.6 * st[2].k); if (r.u >= 1) { r.u = 0; const end = r.l[1], nx = links.filter((l) => l.includes(end)); const p = nx[Math.floor(Math.abs(Math.sin(t * 13 + i)) * nx.length) % nx.length]; r.l = p[0] === end ? p : [p[1], p[0]]; } r.s.position.lerpVectors(P[r.l[0]], P[r.l[1]], r.u); r.s.material.opacity = (0.35 + 0.6 * st[2].k) * e; });
+    ck = THREE.MathUtils.damp(ck, coreOn ? 1 : 0, 4, dt); core.visible = ck > 0.01; core.scale.setScalar(Math.max(0.0001, easeBack(ck) * (1 + 0.10 * Math.sin(t * 4) + 0.5 * boom))); core.position.y = 0.054 + Math.sin(t * 2) * 0.003; gem.rotation.set(t * 0.8, t * 1.2, 0); c1.rotation.set(t * 1.3, t * 0.7, 0); c2.rotation.set(-t * 0.8, t * 1.1, 1); ch.material.opacity = (0.55 + 0.2 * Math.sin(t * 5) + 0.4 * boom) * ck * e;
+    tags.forEach((q, i) => { const k = clamp01((t - 1.3 - i * 0.12) * 2.2) * e; q.s.visible = k > 0.02; setSpr(q.s, q.w, k); });
   });
-
-  // ---- pulses & hit targets
-  const hy = [0.12, 0.09, 0.12];
-  parts.forEach((o, i) => { hit(o, 0.085, 0, hy[i], 0); pulse.add(o, INFO[i].col, 0.2, 0, hy[i], 0, { op: 0.3, additive: true }); });
-
-  // ---- light tubes between the parts
-  const cp = (a, b, lift) => {
-    const A = new THREE.Vector3(a.x, Y + 0.1, a.z), B = new THREE.Vector3(b.x, Y + 0.1, b.z);
-    return new THREE.CatmullRomCurve3([A, A.clone().lerp(B, 0.5).setY(Y + 0.1 + lift), B], false, 'catmullrom', 0.5);
-  };
-  const pos = { 0: { x: -0.155, z: -0.01 }, 1: { x: 0, z: 0.03 }, 2: { x: 0.165, z: -0.01 } };
-  const pairs = [[0, 1, 0.025, 0xffc46a], [1, 2, 0.025, 0x7fe3d0]];
-  const tubes = pairs.map(([a, b, lift, col]) => {
-    const A = new THREE.Vector3(pos[a].x, Y + 0.17, pos[a].z), B = new THREE.Vector3(pos[b].x, Y + 0.17, pos[b].z), M = A.clone().lerp(B, 0.5); M.y += lift;
-    const tb = lightTube(new THREE.CatmullRomCurve3([A, M, B], false, 'catmullrom', 0.5), { radius: 0.005, color: col, speed: 0.7, glass: false });
-    tb.userData.fill(0); g.add(tb); return { tb, fill: 0, a, b };
-  });
-
-  // ---- the fusion core appears above the centre when all three are lit
-  const core = grp(g, 0, Y + 0.31, 0.0);
-  add(core, new THREE.SphereGeometry(0.03, 16, 12), gloss(0xffe29a, { emissive: 0xffc94a, emissiveIntensity: 0.9 }), 0, 0, 0);
-  const cr1 = add(core, new THREE.TorusGeometry(0.048, 0.003, 8, 40), brass(), 0, 0, 0);
-  const cr2 = add(core, new THREE.TorusGeometry(0.058, 0.002, 8, 40), brass(), 0, 0, 0);
-  const coreHalo = glow(0xffd27a, 0.2, 0.7); core.add(coreHalo);
-  hit(core, 0.075, 0, 0, 0);
-  core.scale.setScalar(1e-4); core.visible = false;
-
-  // ---- sparks orbiting the hexagon from the first second
-  const sparks = [0, 1, 2, 3].map((k) => { const s = glow(k % 2 ? 0x9fd6ff : 0xffd27a, 0.045, 0.0); g.add(s); return s; });
-
-  // ---- state
-  const lit_ = [0, 0, 0], on = [false, false, false]; let litN = 0, coreOn = false, coreT = 0, finished = false, hint = 0;
-  parts.forEach((o, i) => touch(ctx, o, () => {
-    on[i] = true; litN = on.filter(Boolean).length;
-    ctx.ui.card({ tag: 'التلاحم', title: INFO[i].title, body: INFO[i].body, color: INFO[i].col });
-    if (litN === 3 && !coreOn) { coreOn = true; core.visible = true; coreT = 0; ctx.ui.hud('المس الشرارة'); }
-    else if (litN < 3) ctx.ui.hud('المس بقية الأجزاء');
-  }, INFO[i].col));
-  touch(ctx, core, () => {
-    if (!coreOn) return;
-    ctx.ui.card({ tag: 'التلاحم', title: 'عقل وحاسوب معاً', body: 'شبكات التواصل الاجتماعي تضيف وسائل جديدة لنقل الأفكار والمعلومات بين جميع الأطراف المشاركة في العملية التعليمية.', color: GOLD });
-    if (!finished) { finished = true; ctx.fx.burst(at(ctx, core), 0xffd27a, 26, 0.5, 0.035); ctx.ui.done(); }
-  }, GOLD);
-  const seqStart = 2.2;
-
-  return {
-    update(t, dt, e) {
-      seq.update(t, e); pulse.update(t, e);
-      if (hint === 0 && t > seqStart) { hint = 1; ctx.ui.hud('المس العقل والجهاز والشبكة'); }
-      // idle life
-      brain.rotation.y = t * 0.7; brain.rotation.x = t * 0.4; brainRing.rotation.x = t * 1.1; brainRing.rotation.z = t * 0.6;
-      sph.rotation.y = t * 0.5; scr.material.emissiveIntensity = 0.12 + 0.2 * lit_[1];
-      sparks.forEach((s, k) => { const a = t * 0.7 + k * (TAU / 4), r = 0.255; s.position.set(Math.cos(a) * r, Y + 0.02, Math.sin(a) * r); s.material.opacity = 0.6 * e * clamp01((t - 1.2) / 1.0); });
-      // lighting of parts
-      for (let i = 0; i < 3; i++) lit_[i] += ((on[i] ? 1 : 0) - lit_[i]) * Math.min(1, dt * 4);
-      brainMat.emissiveIntensity = 0.4 + 0.9 * lit_[0] + 0.15 * Math.sin(t * 3); brainHalo.scale.setScalar(0.2 + 0.1 * lit_[0]); brainHalo.material.opacity = (0.15 + 0.6 * lit_[0]) * e;
-      coreMat.emissiveIntensity = 0.15 + 0.9 * lit_[2]; glHalo.material.opacity = 0.6 * lit_[2] * e; phHalo.material.opacity = 0.6 * lit_[1] * e;
-      tubes.forEach((q) => { const tgt = on[q.a] && on[q.b] ? 1 : 0; q.fill += (tgt - q.fill) * Math.min(1, dt * 1.6); q.tb.userData.fill(q.fill * e); q.tb.userData.update(dt); });
-      if (coreOn) {
-        coreT += dt; const k = easeBack(clamp01(coreT / 0.8)) * e; core.scale.setScalar(Math.max(1e-4, k));
-        core.position.y = Y + 0.31 + Math.sin(t * 2) * 0.008; cr1.rotation.x = t * 1.5; cr1.rotation.y = t * 0.7; cr2.rotation.y = t * 1.1; cr2.rotation.z = t * 0.9;
-        coreHalo.material.opacity = e * (0.55 + 0.25 * Math.sin(t * 3));
-      }
-    },
-  };
+  return { update: S.update };
 }

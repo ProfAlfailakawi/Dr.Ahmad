@@ -120,6 +120,8 @@ jobs:
 
       - name: Commit external audio migration
         if: ${{ inputs.finalize }}
+        env:
+          MAIN_PUSH_KEY: ${{ secrets.MAIN_PUSH_KEY }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -127,11 +129,11 @@ jobs:
           if git diff --cached --quiet; then
             echo "No migration changes to commit."
           else
-            git commit -m "chore: move audio assets to Cloudflare R2"
+            git commit -m "chore: move audio assets to Cloudflare R2" -m "[skip ci]"
             # إعادةُ محاولةٍ فوق أحدث main: التصادم مع دفعةٍ متزامنة عارضٌ لا عطل.
             pushed=0
             for attempt in 1 2 3; do
-              if git pull --rebase --autostash origin main && git push origin HEAD:main; then pushed=1; break; fi
+              if git pull --rebase --autostash origin main && bash "$GITHUB_WORKSPACE/.github/scripts/push-main.sh"; then pushed=1; break; fi
               sleep $((attempt * 5))
             done
             if [ "$pushed" != 1 ]; then echo "::error::تعذّر تثبيت ترحيل الصوت بعد ثلاث محاولات."; exit 1; fi

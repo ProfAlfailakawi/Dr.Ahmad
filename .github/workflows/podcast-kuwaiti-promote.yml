@@ -97,6 +97,8 @@ jobs:
 
       - name: Commit only public audio manifests
         shell: bash
+        env:
+          MAIN_PUSH_KEY: ${{ secrets.MAIN_PUSH_KEY }}
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
@@ -107,10 +109,10 @@ jobs:
           if git diff --cached --quiet; then
             echo "No manifest changes to commit."
           else
-            git commit -m "chore: publish approved Kuwaiti Majlis pilot"
+            git commit -m "chore: publish approved Kuwaiti Majlis pilot" -m "[skip ci]"
             pushed=0
             for attempt in 1 2 3; do
-              if git pull --rebase --autostash origin main && git push origin HEAD:main; then pushed=1; break; fi
+              if git pull --rebase --autostash origin main && bash "$GITHUB_WORKSPACE/.github/scripts/push-main.sh"; then pushed=1; break; fi
               sleep $((attempt * 5))
             done
             [ "$pushed" = 1 ] || { echo "::error::تعذر تثبيت manifest؛ سنرجع R2"; exit 1; }

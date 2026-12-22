@@ -25,13 +25,15 @@ jobs:
       - name: قياس الأعداد وتحديث الملف
         run: node scripts/refresh-academic-presence.mjs
       - name: حفظ التغيير إن وُجد
+        env:
+          MAIN_PUSH_KEY: ${{ secrets.MAIN_PUSH_KEY }}
         run: |
           if [ -n "$(git status --porcelain src/data/academic-presence.json)" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "github-actions[bot]@users.noreply.github.com"
             git add src/data/academic-presence.json
-            git commit -m "تحديث آلي: حضور الملفات الأكاديمية"
-            git push
+            git commit -m "تحديث آلي: حضور الملفات الأكاديمية" -m "[skip ci]"
+            bash "$GITHUB_WORKSPACE/.github/scripts/push-main.sh"
           else
             echo "لا تغيير."
           fi

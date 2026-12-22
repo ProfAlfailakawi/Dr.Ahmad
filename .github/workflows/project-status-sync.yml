@@ -49,6 +49,8 @@ jobs:
       # Failing the build made a person repeat work a machine had just finished.
       # So commit it instead, and say plainly in the log that it happened.
       - name: Commit the regenerated file
+        env:
+          MAIN_PUSH_KEY: ${{ secrets.MAIN_PUSH_KEY }}
         run: |
           if git diff --quiet PROJECT-STATUS.md; then
             echo "PROJECT-STATUS.md was already up to date."
@@ -59,12 +61,12 @@ jobs:
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add PROJECT-STATUS.md
-          git commit -m "chore: تحديث PROJECT-STATUS.md تلقائياً بعد ${{ github.sha }}"
+          git commit -m "chore: تحديث PROJECT-STATUS.md تلقائياً بعد ${{ github.sha }}" -m "[skip ci]"
           # main can move while this job runs. Rebasing the single generated-file
           # commit onto it keeps the push a fast-forward instead of turning the
           # job red — which would reintroduce the failure this step exists to end.
           git pull --rebase origin main
-          git push origin HEAD:main
+          bash "$GITHUB_WORKSPACE/.github/scripts/push-main.sh"
 
       # This one stays a hard failure. A stale file is a chore; a generator that
       # produces different output on identical input is a real bug, and committing

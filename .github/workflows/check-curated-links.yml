@@ -86,12 +86,14 @@ jobs:
         run: rm -f sa.json
 
       - name: Commit link registries if changed
+        env:
+          MAIN_PUSH_KEY: ${{ secrets.MAIN_PUSH_KEY }}
         run: |
           if ! git diff --quiet -- src/data/curated-dead-links.json src/data/dead-links.json; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add src/data/curated-dead-links.json src/data/dead-links.json
-            git commit -m "chore: repair or hide dead source cards"
+            git commit -m "chore: repair or hide dead source cards" -m "[skip ci]"
             # main يتحرّك تحت أقدامنا: الدكتور يرفع، وورشٌ أخرى تكتب سجلاتها.
             # الدفع العاري كان يُرفض عند أول تصادم فيحمرّ الفحص بلا عطلٍ حقيقي
             # (تشغيلة ٣١ يوليو ٢١:٣٠). نعيد المحاولة فوق أحدث main، وإن عجزنا
@@ -106,7 +108,7 @@ jobs:
               git cherry-pick --abort >/dev/null 2>&1 || true
               git fetch origin main
               git reset --hard origin/main
-              if git cherry-pick -X theirs "$bot_commit" && git push origin HEAD:main; then
+              if git cherry-pick -X theirs "$bot_commit" && bash "$GITHUB_WORKSPACE/.github/scripts/push-main.sh"; then
                 pushed=1
                 break
               fi

@@ -26,8 +26,8 @@ for attempt in 1 2 3 4 5; do
       --failed-rounds=3 --failed-takes="$failed_takes" --reason="$reason"
     git add scripts/data/kuwaiti-production-quality-holds-v1.json
     if git diff --cached --quiet; then exit 20; fi
-    git commit -m "chore: defer exhausted Kuwaiti quality candidate"
-    git push origin HEAD:main
+    git commit -m "chore: defer exhausted Kuwaiti quality candidate" -m "[skip ci]"
+    bash "$GITHUB_WORKSPACE/.github/scripts/push-main.sh"
   ) || status=$?
   git worktree remove --force "$worktree" >/dev/null 2>&1 || true
   if [ "$status" -eq 0 ] || [ "$status" -eq 20 ]; then

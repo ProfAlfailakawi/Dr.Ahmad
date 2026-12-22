@@ -218,6 +218,7 @@ jobs:
         if: always() && steps.queue.conclusion == 'success' && steps.package_upload.conclusion == 'success' && steps.queue.outputs.code == '2' && inputs.chain_remaining == true
         shell: bash
         env:
+          MAIN_PUSH_KEY: ${{ secrets.MAIN_PUSH_KEY }}
           GH_TOKEN: ${{ github.token }}
           REQUESTED_QUALITY_ATTEMPTS: ${{ inputs.quality_attempts || '6' }}
           REQUESTED_INCLUDE_QUALITY_HOLDS: ${{ inputs.include_quality_holds }}
@@ -318,6 +319,7 @@ jobs:
         id: ledger_commit
         if: steps.queue.outputs.code == '0' && inputs.publish_to_site == true
         env:
+          MAIN_PUSH_KEY: ${{ secrets.MAIN_PUSH_KEY }}
           KUWAITI_LEDGER_COMMIT_MESSAGE: 'chore: publish verified Kuwaiti dialogue'
         run: bash scripts/commit-kuwaiti-public-ledger.sh
 

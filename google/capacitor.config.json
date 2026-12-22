@@ -8,8 +8,7 @@
     "allowNavigation": [
       "dr-alfailakawi.com",
       "dr-alfailakawi.web.app",
-      "*.r2.dev",
-      "*.googleapis.com"
+      "pub-e2ce7a54469544ecab38d55cd80787aa.r2.dev"
     ]
   },
   "plugins": {

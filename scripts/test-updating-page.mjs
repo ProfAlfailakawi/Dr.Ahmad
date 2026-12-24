@@ -7,8 +7,8 @@
  *       والنجاحُ يمرّ كما هو؛ ودون اتصالٍ حقيقي تبقى القراءة من الذاكرة كما كانت.
  *   U2) لا يمسّ /api ولا غيرَ GET، ولا يحفظ جوابَ 5xx في أيّ ذاكرة.
  *   U3) التثبيتُ يحفظ الصفحة ومنطقَها؛ وتنقّلٌ ناجح يعيدهما إن مُسحا.
- *   U4) الصفحة: مستقلّة بلا طلبٍ خارجي ولا سكربتٍ مضمّن (CSP)، RTL، النهار أصلٌ
- *       والليل باختيار الزائر، فصحى بلفظ «الموقع»، تسأل /api/version وتتباطأ ولا تدور.
+ *   U4) الصفحة: مستقلّة بلا طلبٍ خارجي ولا سكربتٍ مضمّن (CSP)، RTL، الليل باختيار
+ *       الزائر وإلا فبوضع جهازه، فصحى بلفظ «الموقع»، تسأل /api/version وتتباطأ ولا تدور.
  *   U5) داخل الصفحة: 5xx بغير JSON على /api ← شريطٌ هادئ، دون تبديل الجواب.
  */
 import assert from 'node:assert/strict'
@@ -189,7 +189,7 @@ for (const status of [500, 502, 503, 504]) {
   ok(/<html lang="ar" dir="rtl">/.test(PAGE), 'U4 الصفحة عربية RTL')
   ok(!/<script(?![^>]*\bsrc=)[^>]*>/i.test(PAGE) && PAGE.includes('<script src="/updating.js"></script>'), 'U4 بلا سكربتٍ مضمّن (CSP): منطقُها في /updating.js')
   ok(!/https?:\/\//.test(PAGE.replace(/<!--[\s\S]*?-->/g, '')) && !/https?:\/\//.test(SCRIPT), 'U4 بلا أيّ طلبٍ خارجي')
-  ok(!/prefers-color-scheme/.test(PAGE) && /html\.dark\{/.test(PAGE) && SCRIPT.includes("localStorage.getItem('theme-choice') === 'dark'"), 'U4 النهار أصلٌ والليل باختيار الزائر وحده')
+  ok(!/prefers-color-scheme/.test(PAGE) && /html\.dark\{/.test(PAGE) && SCRIPT.includes("choice === 'dark' || (choice !== 'light' && window.matchMedia"), 'U4 الليل باختيار الزائر، وإلا فبوضع جهازه')
   ok(PAGE.includes('نُجدّد الموقع، ونعود بعد قليل') && PAGE.includes('تجد ما كنت تقرؤه في موضعه') && PAGE.includes('ستعود هذه الصفحة وحدها') && PAGE.includes('افتح الصفحة الآن') && !/البرنامج|✨/.test(PAGE + SCRIPT), 'U4 النصّ بلفظ «الموقع» قصيراً: يُجدَّد، ويعود وحده، ويُفتح الآن')
   ok(SCRIPT.includes("'انقطع الاتصال بالإنترنت'") && SCRIPT.includes('سنعيد المحاولة كل نصف دقيقة'), 'U4 ودون اتصالٍ تقول ذلك، وإن طال التجديد قالت ذلك')
   ok(/<title>الموقع قيد التحديث · د\. أحمد الفيلكاوي<\/title>/.test(PAGE), 'U4 العنوان باسم الموقع')

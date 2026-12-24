@@ -2,8 +2,8 @@
  * منطق صفحة «الموقع قيد التحديث» (public/updating.html).
  *
  * ملفٌّ خارجي لأن سياسة CSP في الموقع تمنع السكربت المضمّن. يُحمَّل في <head>
- * بلا defer: يضع سمة الليل قبل أول رسمٍ إن اختارها الزائر بنفسه (theme-choice،
- * كما في boot.js)، ثم ينتظر اكتمال الصفحة.
+ * بلا defer: يضع سمة الليل قبل أول رسم: اختيار الزائر (theme-choice)، وإلا فوضع
+ * جهازه، كما في boot.js، ثم ينتظر اكتمال الصفحة.
  *
  * يسأل /api/version كل ثلاث ثوانٍ (ويتباطأ إلى خمس عشرة)، فإذا أجاب أعاد فتح
  * الصفحة المطلوبة. وإن عادت الصفحةُ تتعثّر والخادمُ سليم ثلاثَ مرّاتٍ في دقيقتين،
@@ -13,7 +13,9 @@
   'use strict';
 
   try {
-    if (localStorage.getItem('theme-choice') === 'dark') {
+    var choice = null;
+    try { choice = localStorage.getItem('theme-choice'); } catch (error) { /* التخزين المحلي اختياري */ }
+    if (choice === 'dark' || (choice !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
       document.documentElement.classList.add('dark');
       var meta = document.querySelector('meta[name="theme-color"]');
       if (meta) meta.setAttribute('content', '#111215');
@@ -48,6 +50,8 @@
 
   var HEADLINE = 'نُجدّد الموقع، ونعود بعد قليل';
   function describe() {
+    var kicker = document.getElementById('kicker');
+    if (kicker) kicker.textContent = navigator.onLine === false ? 'بانتظار الاتصال' : 'تحت الطبع';
     if (navigator.onLine === false) {
       title.textContent = 'انقطع الاتصال بالإنترنت';
       lead.textContent = 'ما كنت تقرؤه باقٍ في موضعه؛ ستعود الصفحة وحدها حين يعود الاتصال.';

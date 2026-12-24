@@ -35,6 +35,8 @@
       { "path": "site_cv_files/{docId}/chunks", "criticality": "critical", "note": "بايتات ملفات السيرة المجزّأة base64 — أعلى قيمة، تفوتها النسخة العليا" },
       { "path": "article_highlight_members/{highlightKey}/readers", "criticality": "medium", "note": "عضوية القرّاء لكل تظليل — إشارة الرنين" }
     ],
+    "incrementalNote": "مجموعات كبيرة يحمل كل مستند فيها طابع خادم يتغيّر مع كل كتابة، فيقرأ النسخ اليومي المتغيّر وحده ويدمجه في النسخة السابقة. لا تُضف مجموعة قد تُكتب بلا تحديث حقلها.",
+    "incrementalCollections": { "analytics_events": "createdAt", "views": "updatedAt" },
     "sensitive": ["admin_publication_signing_keys", "subscribers", "messages", "admin_push_tokens", "myspace_sync", "admin_mihwar", "admin_mihwar_backups"],
     "codeOnlyNotInRules": ["admin_control_backups", "admin_control_probes", "control_center_incidents", "whatsapp_reply_rules", "pronunciation_lexicon", "pronunciation_pending", "site_idea_life", "site_health"]
   },

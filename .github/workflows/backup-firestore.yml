@@ -5,6 +5,11 @@ on:
     # يومياً 03:00 UTC = 06:00 صباح الكويت (RPO ≈ ٢٤ ساعة). النسخة صغيرة فالكلفة صفر.
     - cron: '0 3 * * *'
   workflow_dispatch:
+    inputs:
+      full:
+        description: 'قراءة كاملة من Firestore بلا اعتماد على النسخة السابقة'
+        type: boolean
+        default: false
 
 concurrency:
   group: backup-firestore
@@ -40,8 +45,22 @@ jobs:
       - name: تحضير حساب الخدمة
         run: echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT_DRAHMAD_8E9E2 }}' > sa.json
 
+      # أساس القراءة التزايدية. غيابه أو تلفه لا يُفشل النسخ: السكربت يعود للقراءة الكاملة.
+      - name: جلب النسخة السابقة من R2 (لقراءة المتغيّر وحده)
+        if: ${{ !inputs.full }}
+        continue-on-error: true
+        run: |
+          mkdir -p .backup-base
+          for f in firestore-latest.json.gz firestore-latest.manifest.json; do
+            aws s3 cp "s3://${{ vars.CLOUDFLARE_R2_BACKUP_BUCKET }}/backups/$f" ".backup-base/$f" --endpoint-url "${{ secrets.CLOUDFLARE_R2_BACKUP_ENDPOINT }}" --no-progress
+          done
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.CLOUDFLARE_R2_BACKUP_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.CLOUDFLARE_R2_BACKUP_SECRET_ACCESS_KEY }}
+          AWS_EC2_METADATA_DISABLED: 'true'
+
       - name: النسخ العودي + Manifest + بروفة استرجاع معزولة مبرهنة
-        run: node scripts/backup-firestore.mjs --drill
+        run: node scripts/backup-firestore.mjs --drill --base=.backup-base/firestore-latest.json.gz
         env:
           FIREBASE_SERVICE_ACCOUNT: sa.json
           FIREBASE_PROJECT_ID: drahmad-8e9e2
